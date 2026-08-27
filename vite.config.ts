@@ -59,9 +59,8 @@ export default defineConfig({
           ) {
             return 'fighter-content';
           }
-          if (id.includes('/src/game/campaign/') || id.includes('/src/content/stages/')) {
-            return 'campaign';
-          }
+          if (id.includes('/src/content/stages/')) return 'stage-content';
+          if (id.includes('/src/game/campaign/')) return 'campaign-progression';
           if (id.includes('/src/content/items/') || id.includes('/src/game/items/')) return 'items';
           return undefined;
         },

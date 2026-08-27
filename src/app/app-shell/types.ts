@@ -39,6 +39,7 @@ export interface SettingsState {
   spectatorDetail: SpectatorDetailLevel;
   menuTab: SettingsMenuTab;
   selectedIndex: number;
+  keybindingPlayer: 1 | 2;
   keybindingEdit: KeybindingEditState | null;
   bindings: {
     player1: InputBinding;

@@ -49,32 +49,38 @@ export function renderSettings(ctx: CanvasRenderingContext2D, settings: Settings
     });
   } else {
     ctx.textAlign = 'left';
-    ctx.font = `700 15px ${ARCADE_UI_FONT}`;
+    ctx.font = `700 14px ${ARCADE_UI_FONT}`;
+    const targetActive = settings.selectedIndex === 0;
+    ctx.fillStyle = targetActive ? ETHIC_UI.text : ETHIC_UI.muted;
+    ctx.fillText(
+      `${targetActive ? '> ' : ''}EDIT TARGET: PLAYER ${settings.keybindingPlayer}  // ENTER switches`,
+      96,
+      170
+    );
     ctx.fillStyle = ETHIC_UI.accent;
-    ctx.fillText('ACTION', 96, 174);
-    ctx.fillStyle = '#39FF14';
-    ctx.fillText('PLAYER 1', 370, 174);
-    ctx.fillStyle = ETHIC_UI.warning;
-    ctx.fillText('PLAYER 2', 560, 174);
+    ctx.fillText('ACTION', 96, 194);
+    ctx.fillStyle = settings.keybindingPlayer === 1 ? ETHIC_UI.text : '#39FF14';
+    ctx.fillText('PLAYER 1', 370, 194);
+    ctx.fillStyle = settings.keybindingPlayer === 2 ? ETHIC_UI.text : ETHIC_UI.warning;
+    ctx.fillText('PLAYER 2', 560, 194);
 
-    ctx.font = `14px ${ARCADE_UI_FONT}`;
+    ctx.font = `13px ${ARCADE_UI_FONT}`;
     GAME_ACTIONS.forEach((action, index) => {
-      const y = 203 + index * 25;
-      const active = settings.selectedIndex === index;
+      const y = 218 + index * 22;
+      const active = settings.selectedIndex === index + 1;
       ctx.fillStyle = active ? ETHIC_UI.text : ETHIC_UI.muted;
       ctx.fillText(active ? `> ${GAME_ACTION_LABELS[action]}` : GAME_ACTION_LABELS[action], 96, y);
-      ctx.fillStyle = active ? ETHIC_UI.text : '#39FF14';
+      ctx.fillStyle = active && settings.keybindingPlayer === 1 ? ETHIC_UI.text : '#39FF14';
       ctx.fillText(formatBindingForDisplay(settings.bindings.player1, action), 370, y);
-      ctx.fillStyle = ETHIC_UI.warning;
+      ctx.fillStyle = active && settings.keybindingPlayer === 2 ? ETHIC_UI.text : ETHIC_UI.warning;
       ctx.fillText(formatBindingForDisplay(settings.bindings.player2, action), 560, y);
     });
 
-    const resetY = 203 + GAME_ACTIONS.length * 25;
-    ctx.fillStyle = settings.selectedIndex === GAME_ACTIONS.length ? ETHIC_UI.text : ETHIC_UI.muted;
+    const resetIndex = GAME_ACTIONS.length + 1;
+    const resetY = 218 + GAME_ACTIONS.length * 22;
+    ctx.fillStyle = settings.selectedIndex === resetIndex ? ETHIC_UI.text : ETHIC_UI.muted;
     ctx.fillText(
-      settings.selectedIndex === GAME_ACTIONS.length
-        ? '> Reset All Bindings'
-        : 'Reset All Bindings',
+      settings.selectedIndex === resetIndex ? '> Reset All Bindings' : 'Reset All Bindings',
       96,
       resetY
     );

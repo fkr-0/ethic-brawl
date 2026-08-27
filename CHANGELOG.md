@@ -2,19 +2,88 @@
 
 All notable changes to Ethic Brawl are documented here.
 
-## [1.8.0] - Planned
+## [1.10.0] - Planned
 
-- Add physical-device and sustained-session evidence before considering a native-renderer default change.
+- Add physical-device evidence before considering a native-renderer default change; sustained browser-session evidence is already green for the 1.9.2 candidate.
 
-## [1.7.5] - Unreleased
+## [1.9.4] - Unreleased
+
+- Reserved for post-1.9.3 correctness, artifact, evidence, and release-automation maintenance.
+
+## [1.9.3] - 2026-08-27
+
+### Added
+
+- Added deterministic first-class `.atls` authoring projects for all 18 fighters, generated from the existing `sprite-grid-manifest.json` authorities without replacing Ethic Brawl's richer runtime timing/animation ownership.
+- Added `assets:atls` / `assets:atls:check` generation and drift gates plus focused feed-contract tests.
+- Preserved missing-asset truth in the authoring protocol: materialized grids are runtime-resolved, real source images are used as authoring fallbacks where available, and Kierkegaard/Stirner remain explicitly runtime-unresolved instead of receiving invented geometry.
+
+### Validation
+
+- Deterministic generation check verifies 18/18 fighter `.atls` projects.
+- Focused `.atls` tests pass 2/2; TypeScript and Biome gates pass.
+- All 18 fighter projects validate through the shared `@arcade/atlas-tools/atls` protocol, with 16 runtime-resolved and 2 intentionally unresolved.
+
+## [1.9.2] - Release candidate
+
+### Added
+
+- Added deterministic Babylon campaign regression coverage for start/resume, all three encounter clears, defeat/retry/abandon, trial/reward/upgrade completion, stale callback replay, migration boundaries, and release-roster constraints.
+- Added stable campaign flow checkpoints that pair the authoritative controller snapshot with the exact resumable scene and persisted fight result/reward context.
+- Added release-UX regression coverage for Versus, the 18-fighter AI Showcase laboratory, Story roster clamping, pause/settings/keybinding round-trips, FightController pause continuity, AI rematches, explicit Story abandon, persisted reload/resume, and deliberate non-destructive new-run entry.
+- Added an explicit Player 1 / Player 2 keybinding edit target in the Configuration Lab.
+- Added production-mounted sustained-session certification across repeated Versus, AI Showcase, complete Story progression, pause/settings, reload/resume, defeat/retry, abandon/new-run, reward/upgrade, and terminal return, including malformed-current-save recovery that preserves unrelated save data.
+- Added deterministic production replay evidence that compares AI actions and authoritative combat state at matching `FightController` frames across a real AI Showcase rematch.
+- Added exact Phase-6 pre-bump AppImage baseline evidence: the built 1.9.1 artifact is 326,905,282 bytes with SHA-256 `624d9e61ad3d43ffd3ffcfc0741faa0875ebcf186ac8890fb8683790856b005f`, extracts with the tracked application identity/icon, and boots through the existing desktop smoke contract; Phase 7 rebuilds the final 1.9.2 candidate from the reconciled source state.
+
+### Changed
+
+- Story fight initialization now applies campaign-derived level bonuses and canonical upgrades through the existing `FightRuntime` stat override seam without mutating fighter definitions or bypassing `FightController` combat authority.
+- Scene-manager transitions now encode the release product's actual ownership boundaries: the required trial can only proceed to upgrade, upgrade can only proceed to terminal results, and AI Showcase results are explicitly allowed to start a fresh fight.
+- Campaign/session/reward modules remain lazy-loaded, and the settings renderer is now lazy as well; the verified default Vite closure is 403,941 bytes against the unchanged 409,600-byte release budget, with the optional Pixi closure at 642,906 bytes against 655,360 bytes.
+- Removed the unreachable legacy start splash renderer so the routed main menu is the single player-facing start surface.
+- Production certification keeps Canvas2D authoritative: a 60-second Chromium Canvas run held steady resources/transfers with 0.8 ms render p95, while 60-second opt-in Pixi lifecycle runs pass in Chromium and Firefox with context loss/restore, teardown, zero settled upload bytes, and no missing roster assets; Firefox does not expose the heap metric used by Chromium.
+- The verified release closure remains below unchanged bundle budgets at 91,110 / 92,160 B entry, 403,969 / 409,600 B initial, and 642,906 / 655,360 B optional Pixi, with Pixi absent from the initial graph. Canonical `release:check` passes 70 files / 243 unit tests, packaged Linux desktop smoke, and 34 browser passes / 2 intentional Firefox visual-capture skips (36 total).
+
+### Fixed
+
+- Replayed victory, defeat, retry, and reward callbacks can no longer advance a later encounter or duplicate XP, trials, rewards, upgrades, or completion archival.
+- Current-format campaign saves now reject contradictory half-complete scene/state combinations while preserving unrelated settings and score data; explicit abandon clears both resumable storage and the in-memory run before a new campaign starts.
+- Returning from pause or pause-owned settings now resumes the existing FightController state instead of re-entering fight initialization and resetting the match or reloading matchup sprites.
+- AI Showcase's results-screen rematch control now reaches a legal fresh-fight transition instead of silently targeting a forbidden scene edge.
+- Held Attack input can no longer repeatedly activate settings, and stale navigation/confirm key presses are drained before keybinding capture so entering the editor cannot overwrite a binding by accident.
+- Direct campaign completion from the trial boundary is rejected; reward resolution is required before upgrade/decline and terminal archival.
+- Character-select cancel now has exclusive precedence over a simultaneous confirm input, preventing one frame from both backing out and scheduling a second selection or transition.
+
+## [1.9.1] - 2026-08-20
+
+### Added
+
+- Added live campaign session persistence helpers that save and restore validated campaign-controller snapshots at stable scene boundaries.
+- Added campaign-flow regression coverage for canonical XP thresholds, upgrade application, stage-clear separation, and live session restore rejection.
+
+### Changed
+
+- Merged compatible domain fixes from the divergent `ebB` and old release worktrees into the current mainline instead of replacing the newer 1.7.x app state.
+- Bumped the package and release train to 1.9.1.
+
+### Fixed
+
+- Projectile hits now trigger the fight controller `onHit` callback, matching melee-hit presentation/event behavior.
+- Stoic Endurance now boosts `maxHealth` instead of the transient `health` field.
+- Save-data hydration now rejects malformed array/progress shapes before merging stored payloads.
+
+## [1.7.5] - 2026-08-20
 
 ### Added
 
 - Added a deterministic 512×512 Ethic Brawl desktop icon using the game's established cyan/magenta terminal palette, plus a reproducibility check so packaged Linux builds cannot silently drift from the tracked icon source.
+- Added a packaged-desktop smoke mode that boots the production Electron bundle, waits for the renderer's runtime probe to become ready, reports its scene/frame/canvas/backend evidence, and exits with an explicit success marker for CI.
 
 ### Changed
 
 - Electron/AppImage Linux packaging now uses the project-owned Ethic Brawl icon instead of Electron's default application icon.
+- The canonical release gate now packages and boots the unpacked Linux application, while AppImage release CI extracts and boots the exact built artifact before it can be uploaded to GitHub Releases.
 
 ## [1.7.4] - 2026-08-20
 
@@ -308,4 +377,3 @@ All notable changes to Ethic Brawl are documented here.
 
 - Character-selection state now indexes the curated release roster rather than the legacy 18-fighter development catalog.
 - Every release fighter now resolves to an extended animation bank instead of silently falling back to a 16-frame core sheet.
-

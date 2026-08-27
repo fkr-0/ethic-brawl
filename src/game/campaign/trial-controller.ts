@@ -519,41 +519,49 @@ const FALLBACK_TRIALS: readonly [TrialDefinition] = [
  * Generate a trial for a stage
  */
 export function generateStageTrial(theme: StageTheme, stageIndex: number): TrialDefinition {
-  const rand = Math.random();
-  let trials: TrialDefinition[];
+  // Campaign trials are authored content, not combat entropy. The stage index selects
+  // the challenge family deterministically so save/reload and replay reconstruct the
+  // same route without consuming Math.random() outside the seeded fight systems.
+  const banks = [MORAL_DILEMMAS, LOGIC_PUZZLES, ACCUSATIONS] as const;
+  const bank = banks[Math.abs(stageIndex) % banks.length] ?? MORAL_DILEMMAS;
+  const trials =
+    bank[theme] ?? MORAL_DILEMMAS[theme] ?? MORAL_DILEMMAS.neon_streets ?? FALLBACK_TRIALS;
+  const index = trials.length > 0 ? Math.abs(stageIndex) % trials.length : 0;
+  return trials[index] ?? trials[0] ?? FALLBACK_TRIALS[0];
+}
 
-  if (stageIndex < 2) {
-    // Early stages: mostly moral dilemmas
-    if (rand < 0.7) {
-      trials = MORAL_DILEMMAS[theme] ?? [];
-    } else {
-      trials = LOGIC_PUZZLES[theme] ?? [];
-    }
-  } else if (stageIndex < 3) {
-    // Mid stages: mix
-    if (rand < 0.4) {
-      trials = MORAL_DILEMMAS[theme] ?? [];
-    } else if (rand < 0.7) {
-      trials = LOGIC_PUZZLES[theme] ?? [];
-    } else {
-      trials = ACCUSATIONS[theme] ?? [];
-    }
-  } else {
-    // Final stage: harder challenges
-    if (rand < 0.3) {
-      trials = MORAL_DILEMMAS[theme] ?? [];
-    } else if (rand < 0.5) {
-      trials = LOGIC_PUZZLES[theme] ?? [];
-    } else {
-      trials = ACCUSATIONS[theme] ?? [];
-    }
-  }
+/**
+ * Score one of the authored multiple-choice responses.
+ *
+ * Logic puzzles have an explicit correct option. Moral dilemmas and accusations
+ * intentionally do not: every authored option is a legitimate philosophical
+ * stance, so the trial's creative score is used and its authored consequence
+ * carries the gameplay distinction.
+ */
+export function scoreTrialOption(
+  optionId: string,
+  trial: TrialDefinition
+): {
+  score: number;
+  stance: TrialOption['stance'];
+  consequence: TrialOption['consequence'];
+  selectedOption: string;
+} | null {
+  const option = trial.options.find((candidate) => candidate.id === optionId);
+  if (!option) return null;
 
-  if (trials.length === 0) {
-    trials = MORAL_DILEMMAS.neon_streets ?? FALLBACK_TRIALS;
-  }
+  const score = trial.correctOption
+    ? option.id === trial.correctOption
+      ? trial.points.correct
+      : trial.points.partial
+    : trial.points.creative;
 
-  return trials[Math.floor(Math.random() * trials.length)] ?? trials[0] ?? FALLBACK_TRIALS[0];
+  return {
+    score: Math.min(100, Math.max(0, score)),
+    stance: option.stance,
+    consequence: option.consequence,
+    selectedOption: option.id,
+  };
 }
 
 /**

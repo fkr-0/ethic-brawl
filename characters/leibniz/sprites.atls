@@ -1,0 +1,270 @@
+{
+  "schema": "arcade-atlas-project/v1",
+  "version": 1,
+  "id": "ethic-brawl-leibniz",
+  "runtime": {
+    "manifestFile": "sprites.runtime.json",
+    "manifest": {
+      "version": "1.0.0",
+      "sheets": [
+        {
+          "id": "leibniz-authoring-source",
+          "file": "../../assets/sprites/roster/leibniz/source/leibniz_core_4x4.png",
+          "frameSize": [
+            128,
+            128
+          ],
+          "grid": {
+            "columns": 4,
+            "rows": 4
+          },
+          "animations": {
+            "source_grid": {
+              "frames": 16,
+              "fps": 12,
+              "order": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              "loop": false,
+              "tags": [
+                "ethic-brawl",
+                "authoring-source"
+              ]
+            }
+          },
+          "source": {
+            "adapter": "ethic-brawl-source-authoring",
+            "sourceManifest": "sprite-grid-manifest.json",
+            "expectedSourceLabel": "4x4",
+            "exactGridGeometry": true,
+            "timingAuthority": "ethic-brawl-local-sprite-manifest"
+          }
+        }
+      ]
+    }
+  },
+  "instructions": [
+    {
+      "id": "leibniz-authoring-source-sheet-role",
+      "namespace": "core",
+      "kind": "sheet-role",
+      "mode": "required",
+      "target": {
+        "sheet": "leibniz-authoring-source"
+      },
+      "data": {
+        "role": "fighter"
+      }
+    },
+    {
+      "id": "leibniz-authoring-source-ground-anchor",
+      "namespace": "core",
+      "kind": "anchor-point",
+      "mode": "default",
+      "target": {
+        "sheet": "leibniz-authoring-source",
+        "animation": "*"
+      },
+      "data": {
+        "role": "ground-contact",
+        "policy": "feet-center"
+      }
+    },
+    {
+      "id": "facing-policy",
+      "namespace": "app.ethic-brawl",
+      "kind": "fighter-facing-policy",
+      "mode": "required",
+      "target": {
+        "sheet": "leibniz-authoring-source"
+      },
+      "data": {
+        "default": "right",
+        "mirroringOwnedByGame": true
+      }
+    }
+  ],
+  "extensions": {
+    "app.ethic-brawl": {
+      "character": "leibniz",
+      "orientationDefault": "right",
+      "promptPack": "characters/leibniz/prompts.yml",
+      "datasheet": "characters/leibniz/datasheet.yml",
+      "authoringProjection": "4x4-grid-addressing",
+      "authoringPreviewFps": 12,
+      "timingAuthority": "ethic-brawl-local-sprite-manifest",
+      "sourceStatus": "canonical core + extended sheets and complete Animation-v2 bank are present",
+      "runtimeResolvable": true,
+      "plannedGrids": [
+        {
+          "id": "leibniz_grid01_movement",
+          "output": "characters/leibniz/sprites/leibniz_grid01_movement.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "idle": [
+              1,
+              2
+            ],
+            "hurt": [
+              3,
+              4
+            ],
+            "walk": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "run": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "jump": [
+              13,
+              14
+            ],
+            "run_jump": [
+              15
+            ],
+            "ko": [
+              16
+            ]
+          }
+        },
+        {
+          "id": "leibniz_grid02_fighting",
+          "output": "characters/leibniz/sprites/leibniz_grid02_fighting.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "monad_jab": [
+              1,
+              2,
+              3
+            ],
+            "calculus_palm": [
+              4,
+              5,
+              6
+            ],
+            "possible_worlds_arc": [
+              7,
+              8,
+              9
+            ],
+            "running_evasion_block": [
+              10,
+              11,
+              12
+            ],
+            "block": [
+              13,
+              14
+            ],
+            "win": [
+              15,
+              16
+            ]
+          }
+        },
+        {
+          "id": "leibniz_grid03_throws_consumes_swings",
+          "output": "characters/leibniz/sprites/leibniz_grid03_throws_consumes_swings.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "throw": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "consume_use": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "swing": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "special_keyposes": [
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        },
+        {
+          "id": "leibniz_grid04_specials",
+          "output": "characters/leibniz/sprites/leibniz_grid04_specials.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "BFA_leibniz_monad_bolt": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "BBA_leibniz_possible_world_mirror": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "BUJ_leibniz_monad_orbit": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "BDJ_leibniz_best_world_engine": [
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        }
+      ],
+      "missingOutputs": [
+        "characters/leibniz/sprites/leibniz_grid01_movement.png",
+        "characters/leibniz/sprites/leibniz_grid02_fighting.png",
+        "characters/leibniz/sprites/leibniz_grid03_throws_consumes_swings.png",
+        "characters/leibniz/sprites/leibniz_grid04_specials.png"
+      ]
+    }
+  },
+  "provenance": {
+    "producer": "scripts/generate-atls-projects.mjs",
+    "source": "sprite-grid-manifest.json",
+    "sourceReferences": [
+      "assets/sprites/roster/leibniz/source/leibniz_core_4x4.png",
+      "assets/sprites/roster/leibniz/source/leibniz_extended_4x4.png",
+      "assets/sprites/roster/leibniz/source/animation-v2/manifest.json"
+    ]
+  }
+}

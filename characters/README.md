@@ -38,11 +38,11 @@ The old basic 16-frame sheet remains useful as Grid 00 / legacy reference, but t
 
 ## Source references
 
-- Existing production source sheets for the first four runtime characters live under `public/assets/sprites/<character>/source/`.
-- Existing roster placeholder source sheets for Aristotle, Aquinas, Anselm, and Hegel live under `assets/sprites/roster/<character>/source/`.
-- Nietzsche has runtime stats/specials now, but remains source-art-light; no source sheet was found.
-- Runtime stats and authored attacks for existing runtime characters are mirrored from `src/content/characters/character-data.ts` and `src/content/characters/character-loader.ts`.
-- Special move data is now runtime-backed in `src/content/specials/special-data.ts` for all detailed packs listed above.
+- Canonical runtime source banks live under `assets/sprites/roster/<character>/source/`; all 18 canonical fighters have core and extended 4x4 sheets.
+- Nietzsche has a production 1024x1024 extended bank assembled without resampling from authored Nietzsche Animation-v2 render cells, with cell provenance recorded in `characters/nietzsche/sprite-grid-manifest.json`.
+- Diogenes and Leibniz now carry the same datasheet + sprite-grid-manifest metadata contract as the other 16 fighters.
+- Runtime stats and authored attacks are mirrored from `src/content/characters/character-data.ts` and `src/content/characters/character-loader.ts`.
+- Special move data is runtime-backed in `src/content/specials/special-data.ts` for all detailed packs listed above.
 ## Animation v2 full render-job coverage
 
 `docs/prompts/fighter-animation-v2/` generates 13 independent 4×4 jobs per character: five locomotion/defense sheets plus normal attacks, combat mobility/throw, item interactions, detailed guard/parry/break, reactions/knockdown/get-up, four special caster rows, four isolated special-effect rows, and intro/taunt/victory/defeat.
@@ -54,5 +54,5 @@ Current generated scope:
 - 234 render-job Markdown files;
 - 208 prompted frames per character, 3,744 prospective frames total.
 
-The first five sheets have runtime integration support. The eight full-action additions are ready for rendering and later atlas/runtime mapping.
+Runtime sprite descriptors map the available locomotion/defense banks and authored action sheets into Canvas2D atlases; focused sprite contracts verify per-character action-sheet coverage and frame offsets. Pixi remains a compatibility bridge rather than the authoritative fighter renderer.
 

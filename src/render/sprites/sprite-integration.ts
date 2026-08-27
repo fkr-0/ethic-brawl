@@ -279,6 +279,7 @@ export const CHARACTER_SPRITE_PATHS: Record<CharacterId, CharacterSpriteDescript
       'assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_lane_guard_crouch_4x4.png',
       'assets/sprites/roster/nietzsche/source/nietzsche_core_4x4.png',
     ],
+    extendedPath: 'assets/sprites/roster/nietzsche/source/nietzsche_extended_4x4.png',
     authoredActionSheets: authoredActionSheets('nietzsche', [
       'normal_attacks',
       'mobility_throw',
@@ -951,6 +952,31 @@ function upsertClip(manifest: SpriteManifest, clip: AnimationClip): void {
   manifest.clips = [...manifest.clips.filter(({ id }) => id !== clip.id), clip];
 }
 
+const NIETZSCHE_EXTENDED_POSE_CLIPS = [
+  ['nietzsche_extended_guard_hold', 'Extended Guard Hold'],
+  ['nietzsche_extended_crouch_guard', 'Extended Crouch Guard'],
+  ['nietzsche_extended_parry', 'Extended Parry Contact'],
+  ['nietzsche_extended_guard_break', 'Extended Guard-Break Recoil'],
+  ['nietzsche_extended_hit_light', 'Extended Light Hit'],
+  ['nietzsche_extended_hit_heavy', 'Extended Heavy Hit'],
+  ['nietzsche_extended_knockback', 'Extended Knockback'],
+  ['nietzsche_extended_knockdown', 'Extended Grounded Knockdown'],
+  ['nietzsche_extended_item_pickup', 'Extended Item Pickup'],
+  ['nietzsche_extended_item_carry', 'Extended Item Carry'],
+  ['nietzsche_extended_item_throw', 'Extended Item Throw'],
+  ['nietzsche_extended_item_swing', 'Extended Item Swing'],
+  ['nietzsche_extended_intro', 'Extended Intro'],
+  ['nietzsche_extended_taunt', 'Extended Taunt'],
+  ['nietzsche_extended_victory', 'Extended Victory'],
+  ['nietzsche_extended_defeat', 'Extended Defeat'],
+] as const;
+
+function addNietzscheExtendedPoseClips(manifest: SpriteManifest, frameOffset: number): void {
+  NIETZSCHE_EXTENDED_POSE_CLIPS.forEach(([id, name], localIndex) => {
+    upsertClip(manifest, createClip(id, name, [frameOffset + localIndex], 'once', 4));
+  });
+}
+
 function appendActionFrames(
   manifest: SpriteManifest,
   kind: AnimationV2ActionKind,
@@ -1198,6 +1224,13 @@ export function createCharacterSpriteManifest(
     const profile = descriptor.animationV2Profile ?? 'complete';
     legacySpecialFrameOffset = getAnimationV2LegacyFrameOffset(profile);
     manifest = createAnimationV2Manifest(characterId, profile, hasExtended, hasLegacyCombatBank);
+    if (characterId === 'nietzsche' && hasExtended && hasLegacyCombatBank) {
+      // The generated Nietzsche extended job is a semantic pose bank rather than the
+      // older run-attack fallback layout. Keep its 16 cells directly addressable by
+      // exact runtime clip IDs while the richer authored Animation-v2 action sheets
+      // remain authoritative for state mappings.
+      addNietzscheExtendedPoseClips(manifest, legacySpecialFrameOffset + 16);
+    }
   } else if (descriptor.layout === 'roster') {
     manifest = createRosterManifest(characterId, hasExtended);
     if (characterId === 'diogenes') {

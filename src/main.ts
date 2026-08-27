@@ -104,9 +104,12 @@ async function main() {
     }
   };
 
-  const transitionToScene = async (target: SceneName): Promise<boolean> => {
-    await prepareSpritesForScene(target);
-    return sceneManagerRef?.transitionTo(target) ?? false;
+  const transitionToScene = async (
+    target: SceneName,
+    params?: Record<string, unknown>
+  ): Promise<boolean> => {
+    if (params?.resume !== true) await prepareSpritesForScene(target);
+    return sceneManagerRef?.transitionTo(target, params) ?? false;
   };
 
   const loadAllSpritesForReview = async (): Promise<void> => {
@@ -168,23 +171,28 @@ async function main() {
       inputManager.update();
       latestInput = inputManager.getState();
 
-      if (sceneManager.getCurrentScene() === 'settings' && appState.settings.keybindingEdit) {
-        const keyCode = keyboard.consumeLatestPressedKey([
-          'Enter',
-          'Space',
-          'Backspace',
-          'Escape',
-          'ShiftLeft',
-          'ShiftRight',
-        ]);
-        if (keyCode && captureKeybindingEdit(appState.settings, keyCode)) {
-          inputManager.setBindings(appState.settings.bindings);
-          const saved = saveAppSettings(appState.settings);
-          notices.push({
-            topic: 'input',
-            message: saved ? `KEY BINDING SAVED // ${keyCode}` : 'KEY BINDING SAVE FAILED',
-            kind: saved ? 'success' : 'danger',
-          });
+      if (sceneManager.getCurrentScene() === 'settings') {
+        if (appState.settings.keybindingEdit) {
+          const keyCode = keyboard.consumeLatestPressedKey([
+            'Enter',
+            'Space',
+            'Backspace',
+            'Escape',
+            'ShiftLeft',
+            'ShiftRight',
+          ]);
+          if (keyCode && captureKeybindingEdit(appState.settings, keyCode)) {
+            inputManager.setBindings(appState.settings.bindings);
+            const saved = saveAppSettings(appState.settings);
+            notices.push({
+              topic: 'input',
+              message: saved ? `KEY BINDING SAVED // ${keyCode}` : 'KEY BINDING SAVE FAILED',
+              kind: saved ? 'success' : 'danger',
+            });
+          }
+        } else {
+          // Navigation/confirm presses must never become the next remapped key.
+          while (keyboard.consumeLatestPressedKey()) {}
         }
       }
 
@@ -347,6 +355,10 @@ async function main() {
         stageEncounterIndex: appState.stageEncounterIndex,
         stageEncounterWins: appState.stageEncounterWins,
         gameMode: appState.gameMode,
+        storyMenuOpen: appState.storyMenuOpen,
+        storyMenuIndex: appState.storyMenuIndex,
+        pauseMenuIndex: appState.pauseMenuIndex,
+        settingsReturnScene: appState.settingsReturnScene,
         skipStageIntro: appState.settings.skipStageIntro,
         impactMotion: appState.settings.impactMotion,
         combatFlashes: appState.settings.combatFlashes,
@@ -384,6 +396,7 @@ async function main() {
         fighterFlashScale: presentationOptions.fighterFlashScale ?? 1,
       },
       fight: {
+        frameCount: fightState?.frameCount ?? 0,
         player1Character: fightState?.player1.characterId ?? null,
         player2Character: fightState?.player2.characterId ?? null,
         player1Health: fightState?.player1.health ?? null,

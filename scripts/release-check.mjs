@@ -9,6 +9,8 @@ const commands = [
   ['pnpm', ['test:run']],
   ['pnpm', ['build']],
   ['pnpm', ['bundle:check']],
+  ['pnpm', ['desktop:package']],
+  ['pnpm', ['desktop:smoke']],
   ['pnpm', ['test:e2e']],
 ];
 

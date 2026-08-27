@@ -1,9 +1,90 @@
 # ETHIC BRAWL — IMPLEMENTATION PLAN
-## Phase 3: Milestone-Based Development Roadmap
+## Feature-Complete Release Roadmap
+
+The original M0–M6 milestone plan remains below as historical architecture context. The active release work is now tracked by the current-state phases in this section; those phases reflect the code and release gates that actually exist in the repository as of 2026-08-21.
 
 ---
 
-## 1. MILESTONE OVERVIEW
+## CURRENT RELEASE ROADMAP — 2026-08-21
+
+### Release invariants
+
+- Vendored `@arcade/runtime` stays on the verified `1.12.0` bytes unless a later phase explicitly performs and validates a runtime upgrade.
+- The canonical runtime/content roster is **18** unique `CharacterId`s. The polished release-selection roster is the deliberate **13-character** subset in `src/content/characters/release-roster.ts`; neither historical 16-character expectations nor the old 10-entry sprite subset are release authority.
+- Canvas2D remains the authoritative gameplay renderer. Pixi stays an optional compatibility/presentation capability and must not leak into the default eager bundle graph.
+- Release work must preserve unrelated dirty edits, deterministic combat/AI authority, save compatibility, and the strict asset gate.
+- The default initial Vite import graph remains budgeted at **400 KiB / 409,600 bytes**; fix accidental eager loading before considering any budget change.
+
+### Active phase ledger
+
+| Phase | Status | Scope | Exit evidence / target |
+|---|---|---|---|
+| P1 | DONE | Release baseline, runtime consumption, asset inventory, release gating | Baseline project gates established; sprite audit had 0 hard errors |
+| P2 | DONE | Strong deterministic enemy AI | 18 explicit fighter profiles, authored special selection, deterministic traces, full suite green |
+| P3 | DONE | Production sprite/content completion | 18 canonical packs complete; Nietzsche production extended sheet integrated; 299 declared assets, 0 hard errors; full suite 68 files / 221 tests |
+| P4 | DONE | Deterministic campaign/progression completion + eager release-graph repair | Three-encounter Babylon loop + deterministic resume/retry/reward/upgrade flow; initial graph 403,446 B; 69 files / 236 tests; full release check green |
+| P5 | DONE | Release UX and gameplay integration audit | Release routes, roster boundaries, pause/settings/keybindings, Story resume/new-run/abandon, AI rematch, and terminal semantics verified; 70 files / 243 unit tests green |
+| P6 | DONE | Production validation and sustained-session QA | 60s Canvas + opt-in Pixi certification, production-mounted deterministic replay, storage recovery, exact AppImage smoke, full release gate green |
+| P7 | RC_READY | Final release closure | Package/lock/train reconciled to 1.9.2; canonical gates green; exact AppImage/source binding verified separately; no tag/publish/deploy |
+
+### Phase 4 — deterministic campaign/progression + release graph
+
+Phase 4 owns the old milestone M5 contract but must finish the *current* live architecture rather than recreating the old design sketch.
+
+**Required implementation outcomes:**
+
+1. A deterministic, reachable Story loop from release-roster character selection through the three authored Babylon encounters, with intermediate victory advancing to the next encounter and the final clear entering trial/reward/upgrade before terminal results; defeat/retry and abandon/new-run are explicit paths.
+2. One authoritative campaign state machine. Scene/UI code may present and route state, but it must not duplicate campaign progression or combat authority.
+3. Save schema/versioning that round-trips the authoritative campaign snapshot plus stable resume-scene data, migrates compatible older saves, rejects unsupported future versions, and clears only invalid resumable campaign state rather than unrelated settings/scores.
+4. Idempotent victory/trial/reward/upgrade handling: re-entry or replay of a scene boundary must never duplicate XP, rewards, upgrades, stage advancement, or completion archival.
+5. Explicit defeat semantics: retry reconstructs the same current encounter deterministically; abandon/new-run clears resumable campaign state without leaking rewards from the old run.
+6. Release-roster boundaries at every polished selection/opponent generation edge. All 18 runtime fighters remain valid for developer/direct scenarios and compatible old state.
+7. Campaign-only UI/session modules are lazy where practical so Story functionality does not bloat the default Canvas startup graph. The inherited Phase-3 measurement was 415,598 B; removing only Phase-3 runtime diffs still measured 414,630 B, proving the budget blocker predates sprite completion.
+8. XP, level bonuses, supported trial effects, and applied stat upgrades must feed the real `Fighter` initialization for subsequent playable encounters through one explicit campaign-to-fight stat input; campaign progression must not exist only in metadata/UI.
+
+**Phase-4 verification matrix:**
+
+- focused campaign start → fight → trial → upgrade → next-stage → final-results path;
+- deterministic trial generation/scoring and deterministic upgrade choices;
+- defeat → retry and defeat → abandon/new-run paths;
+- persistence round-trip after every stable scene boundary;
+- malformed/legacy/future save handling;
+- reward/unlock/upgrade idempotence under repeated callbacks/re-entry;
+- campaign-derived fighter stats are applied to a real subsequent fight without mutating canonical character definitions;
+- release-roster subset assertions and runtime-roster compatibility;
+- scene-transition reachability with no duplicate owner transitions;
+- measured Vite initial import closure before/after code splitting;
+- `pnpm assets:check`, focused tests, `pnpm test:run`, `pnpm typecheck`, `pnpm build`, `pnpm lint`, `pnpm bundle:check`, and `pnpm release:check`.
+
+**Completion evidence (2026-08-20):** the focused campaign matrix passes 5 files / 30 tests, the full unit suite passes 69 files / 236 tests, and the canonical release check passes packaging, desktop smoke, 28 browser E2E checks with 2 intentional Firefox visual-capture skips, asset validation, and release-train verification. The initial static Vite closure is 403,446 bytes (fighter content 211,863 B + arcade runtime 98,462 B + entry 90,582 B + stage content 2,539 B), below the unchanged 409,600-byte budget. Campaign/session/reward code remains dynamically loaded and therefore outside that default closure.
+
+### Phase 5 — release UX integration
+
+Phase 5 audited the player-facing routes as one product rather than isolated screens. Scene-manager transition edges now match the live ownership model: campaign progression remains in the campaign runtime/controller, combat remains in `FightController`, trial cannot bypass required reward resolution, upgrade/decline converges on terminal results, and AI Showcase has an explicit legal fresh-fight rematch edge.
+
+Pause now pauses the existing FightController and resumes that same state through an explicit transition parameter, including the pause → settings → pause round-trip; resuming no longer reconstructs the fight or reloads matchup sprites. Settings activation is edge-triggered, keybinding editing exposes an explicit Player 1 / Player 2 target, and pre-edit navigation/confirm presses are drained before capture so a stale key cannot overwrite the selected action. Character-select cancel now owns a conflicting confirm frame, preventing one input frame from both backing out and selecting; the unreachable legacy start splash renderer was removed so the main menu is the single player-facing start route.
+
+The polished release boundary remains 13 fighters for Versus and Story. AI Showcase intentionally exposes all 18 runtime fighters as a labeled developer/runtime laboratory, and moving from that path into a polished selector clamps stale indices to the release roster without deleting runtime compatibility. Story resume/new-run remains deliberate: a resumable checkpoint opens a choice, entering New Run does not overwrite it until fighter confirmation, reload returns to the same stable boundary, defeat has retry/abandon semantics, and final clear requires trial/reward before upgrade-or-decline and terminal archival.
+
+**Completion evidence (2026-08-21):** focused unit coverage passes 5 files / 35 tests and focused Chromium release UX + complete Story E2E passes 2/2. The full unit suite passes 70 files / 243 tests. The canonical release gate passes 30 browser E2E checks with 2 intentional Firefox visual-capture skips plus packaged Linux desktop smoke. Asset validation remains 299 declared / 264 fighter / 0 hard errors / 266 warning-bearing assets. The final default Vite closure is 403,941 bytes (entry 91,082 B) against the unchanged 409,600-byte initial and 92,160-byte entry budgets; the optional Pixi closure is 642,906 B / 655,360 B. Campaign/session/reward and settings rendering remain lazy, Canvas2D remains authoritative, and vendored `@arcade/runtime` remains 1.12.0.
+
+### Phase 6 — production validation
+
+Phase 6 exercised the actual release shapes without changing renderer or gameplay authority: default Canvas browser, opt-in Pixi, packaged Linux desktop, and a real AppImage. The production-mounted sustained test repeatedly crosses Versus, AI Showcase, complete Story progression, pause/settings, reload/resume, defeat/retry, abandon/new-run, reward/upgrade, and terminal return while requiring flat steady-state resource/transfer counts, no sprite-load failures, no unexpected Pixi fetches on Canvas, and deterministic AI/combat replay at matching `FightController` frames. Malformed current-format Story checkpoints recover by clearing only the resumable campaign state while unrelated settings, scores, unlocks, and other storage remain intact; persistence remains restricted to stable campaign boundaries rather than transient combat frames.
+
+**Completion evidence (2026-08-21):** explicit long-session certification passes a 60-second Chromium Canvas fight window with 3,601 sustained fight frames, 56 → 56 steady resource entries, flat 29,359,868 transfer bytes / 29,343,068 decoded bytes, and 0.8 ms render p95 after the production-mounted replay check. The real AI Showcase rematch produced 136 matching sampled `FightController` frames with identical observed AI action, fighter state, health, position/lane, energy, and active attack. Opt-in Pixi lifecycle certification passes 60 seconds in Chromium and Firefox including resize, pause/resume, synthetic context loss/restore, teardown, zero steady upload bytes, and no missing roster assets; Chromium exposed a flat 103 MB heap and 0.8 ms bridge p95, while Firefox does not expose the heap metric and reported 2 ms bridge p95. Canvas2D therefore remains authoritative.
+
+The actual `release/Ethic Brawl-1.9.1-x86_64.AppImage` was built with the pinned packaging path, measured at **326,905,282 bytes**, SHA-256 **624d9e61ad3d43ffd3ffcfc0741faa0875ebcf186ac8890fb8683790856b005f**, extracted, and booted through the exact-artifact desktop smoke contract (`ready=true`, `scene=start`, 960×540, `canvas2d`). The embedded icon hash exactly matched the tracked icon. Final bundle closure remains below unchanged budgets at **91,110 / 92,160 B entry**, **403,969 / 409,600 B initial**, and **642,906 / 655,360 B optional Pixi**, with Pixi absent from the initial graph. Assets remain **299 declared / 264 fighter / 0 hard errors / 266 warning-bearing**, including 30 `missing_optional`, with no player-facing runtime dependency proven. The canonical `pnpm release:check` passes **70 files / 243 unit tests**, packaged Linux desktop smoke, **34 browser passes / 2 intentional Firefox visual-capture skips (36 total)**, release-train verification for 1.9.2 patch / 1.10.0 minor, and vendored Runtime 1.12.0 provenance remains exact.
+
+### Phase 7 — release closure
+
+Phase 7 reconciles the release package itself rather than changing gameplay or renderer authority. The package and lockfile are now 1.9.2, `release-train.json` treats 1.9.2 as current with 1.9.3 as the next correctness-only patch and 1.10.0 as the next minor, and the changelog keeps the next patch explicitly Unreleased. The AppImage workflow continues to require an exact annotated tag whose version matches `package.json`, validates Runtime provenance, builds with `--publish never`, extracts the exact artifact, verifies its embedded identity/icon, and boots that extracted payload through the desktop smoke contract before any release upload step.
+
+**Phase-7 release-candidate evidence (2026-08-21):** the canonical 1.9.2 `pnpm release:check` is green with 70 files / 243 unit tests, packaged Linux desktop smoke, 34 browser passes / 2 intentional Firefox visual-capture skips, unchanged bundle budgets, zero hard asset errors, and Runtime 1.12.0 provenance. The final 1.9.2 AppImage checksum/size and exact dirty-source binding are recorded in the Phase-7 closure evidence after the final source freeze. Canvas2D remains authoritative; the 266 warning-bearing assets including 30 `missing_optional` remain visible non-blockers because no player-facing runtime dependency is present. Physical-device renderer evidence remains future architecture work. No Phase-7 commit, tag, push, publication, or deployment is part of this closure.
+
+---
+
+## 1. HISTORICAL MILESTONE OVERVIEW
 
 The implementation is divided into **7 milestones**, each building on the previous:
 
@@ -838,5 +919,5 @@ This is **playable** but lacks campaign depth. The M5 additions make it a **comp
 
 ---
 
-*End of Phase 3 Implementation Plan*
-*Next: Implementation (Phase 4)*
+*Historical M0–M6 plan retained for architecture context.*
+*Active execution status is maintained in the Current Release Roadmap at the top of this file.*

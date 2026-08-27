@@ -1,4 +1,4 @@
-export type RuntimeSpriteSourceContract = 'animation-v2' | 'legacy-roster';
+export type RuntimeSpriteSourceContract = 'animation-v2' | 'legacy-roster' | 'production-extended';
 
 export interface RuntimeSpriteAsset {
   path: string;

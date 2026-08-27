@@ -40,11 +40,6 @@ export const PROMPT_CHARACTER_DATA: PromptCharacterData[] = [
     stats: { intelligence: 7, strength: 6, agility: 7, vitality: 8, energy: 6 },
   },
   {
-    id: 'focault',
-    title: 'Michel Foucault',
-    stats: { intelligence: 10, strength: 4, agility: 6, vitality: 6, energy: 8 },
-  },
-  {
     id: 'aristotle',
     title: 'Aristotle',
     stats: { intelligence: 9, strength: 7, agility: 5, vitality: 8, energy: 6 },

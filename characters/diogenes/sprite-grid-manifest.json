@@ -1,0 +1,59 @@
+{
+  "character": "diogenes",
+  "orientationDefault": "right",
+  "promptPack": "characters/diogenes/prompts.yml",
+  "datasheet": "characters/diogenes/datasheet.yml",
+  "sourceReferences": [
+    "assets/sprites/roster/diogenes/source/diogenes_core_4x4.png",
+    "assets/sprites/roster/diogenes/source/diogenes_extended_4x4.png",
+    "assets/sprites/roster/diogenes/source/animation-v2/manifest.json"
+  ],
+  "sourceStatus": "canonical core + extended sheets and complete Animation-v2 bank are present",
+  "grids": [
+    {
+      "id": "diogenes_grid01_movement",
+      "output": "characters/diogenes/sprites/diogenes_grid01_movement.png",
+      "clips": {
+        "idle": [1, 2],
+        "hurt": [3, 4],
+        "walk": [5, 6, 7, 8],
+        "run": [9, 10, 11, 12],
+        "jump": [13, 14],
+        "run_jump": [15],
+        "ko": [16]
+      }
+    },
+    {
+      "id": "diogenes_grid02_fighting",
+      "output": "characters/diogenes/sprites/diogenes_grid02_fighting.png",
+      "clips": {
+        "barrel_flick": [1, 2, 3],
+        "lantern_swipe": [4, 5, 6],
+        "dogs_kick": [7, 8, 9],
+        "running_evasion_block": [10, 11, 12],
+        "block": [13, 14],
+        "win": [15, 16]
+      }
+    },
+    {
+      "id": "diogenes_grid03_throws_consumes_swings",
+      "output": "characters/diogenes/sprites/diogenes_grid03_throws_consumes_swings.png",
+      "clips": {
+        "throw": [1, 2, 3, 4],
+        "consume_use": [5, 6, 7, 8],
+        "swing": [9, 10, 11, 12],
+        "special_keyposes": [13, 14, 15, 16]
+      }
+    },
+    {
+      "id": "diogenes_grid04_specials",
+      "output": "characters/diogenes/sprites/diogenes_grid04_specials.png",
+      "clips": {
+        "BFA_diogenes_lantern_truth_flash": [1, 2, 3, 4],
+        "BDA_diogenes_barrel_roll_quake": [5, 6, 7, 8],
+        "BFJ_diogenes_beggars_scramble": [9, 10, 11, 12],
+        "BBJ_diogenes_tub_retreat": [13, 14, 15, 16]
+      }
+    }
+  ]
+}

@@ -11,12 +11,12 @@ import {
   STAGE_ONE_ENCOUNTERS,
   STAGE_ONE_REWARD_IDS,
   getStageOneEncounter,
-  isFinalStageOneEncounter,
 } from '@/content/stages/stage-one-vertical-slice';
 import { type Scene, type SceneName, createScene } from '@/core';
 import { resetBindingForPlayer, updateBindingForAction } from '@/core/input/input-binding';
 import type { InputState } from '@/core/input/input-manager';
 import type { FightPresentationOptions } from '@/render';
+import type { TrialDefinition } from '@/game/campaign';
 import {
   createIndexedGridFocus,
   type IndexedGridFocus,
@@ -27,17 +27,68 @@ import {
   renderCharacterSelect,
   renderLoading,
   renderMainMenu,
-  renderPauseScreen,
   renderResults,
   renderStageIntro,
   renderStageProgress,
-  renderTrial,
-  renderUpgrade,
 } from '@/ui/screens/app-shell-renderers';
 import { renderAiShowcaseStatus } from '@/ui/hud/ai-showcase-overlay';
-import { renderSettings } from '@/ui/screens/settings-screen';
 import type { FightOutcomeSummary, GameMode, MatchSelection, SettingsState } from './types';
 import { activateSettingsSelection, cycleSettingsTab, getSettingsRowCount } from './settings-model';
+import type { CampaignUpgradeChoice, LiveCampaignView } from '../campaign-runtime';
+
+type CampaignRuntimeModule = typeof import('../campaign-runtime');
+type CampaignRewardRenderers = typeof import('@/ui/screens/campaign-reward-renderers');
+type TransientMenuRenderers = typeof import('@/ui/screens/transient-menu-renderers');
+type SettingsScreenRenderers = typeof import('@/ui/screens/settings-screen');
+
+let campaignRuntimePromise: Promise<CampaignRuntimeModule> | null = null;
+let campaignRewardRenderers: CampaignRewardRenderers | null = null;
+let transientMenuRenderers: TransientMenuRenderers | null = null;
+let settingsScreenRenderers: SettingsScreenRenderers | null = null;
+
+function loadCampaignRuntime(): Promise<CampaignRuntimeModule> {
+  campaignRuntimePromise ??= import('../campaign-runtime');
+  return campaignRuntimePromise;
+}
+
+async function loadTransientMenuRenderers(): Promise<TransientMenuRenderers> {
+  if (!transientMenuRenderers) {
+    transientMenuRenderers = await import('@/ui/screens/transient-menu-renderers');
+  }
+  return transientMenuRenderers;
+}
+
+async function loadSettingsScreenRenderers(): Promise<SettingsScreenRenderers> {
+  if (!settingsScreenRenderers) {
+    settingsScreenRenderers = await import('@/ui/screens/settings-screen');
+  }
+  return settingsScreenRenderers;
+}
+
+function preloadCampaignRewardRenderers(): void {
+  if (campaignRewardRenderers) return;
+  void import('@/ui/screens/campaign-reward-renderers').then((module) => {
+    campaignRewardRenderers = module;
+  });
+}
+
+function applyCampaignView(appState: AppShellState, view: LiveCampaignView): void {
+  appState.stageNumber = 1;
+  appState.stageEncounterIndex = view.encounterIndex;
+  appState.stageEncounterWins = view.encounterWins;
+  appState.pendingSelection = {
+    player1: view.playerCharacter,
+    player2: view.opponent,
+  };
+  appState.latestResult = view.latestResult;
+  appState.selectedRewardItemId = view.rewardItemId;
+  appState.campaignTrial = view.trial;
+  appState.campaignUpgradeChoices = view.upgradeChoices;
+  appState.campaignUpgradeIndex = Math.min(
+    appState.campaignUpgradeIndex,
+    Math.max(0, view.upgradeChoices.length - 1)
+  );
+}
 
 /**
  * Scene update handlers - extracted for better organization
@@ -45,7 +96,7 @@ import { activateSettingsSelection, cycleSettingsTab, getSettingsRowCount } from
 interface SceneUpdateContext {
   appState: AppShellState;
   input: InputState;
-  transitionTo: (target: SceneName) => Promise<boolean>;
+  transitionTo: (target: SceneName, params?: Record<string, unknown>) => Promise<boolean>;
   fightRuntime: FightRuntime;
   onSettingsChanged?: (settings: SettingsState) => void;
   getFightPresentationOverrides?: () => Partial<FightPresentationOptions>;
@@ -65,6 +116,38 @@ interface SceneUpdateContext {
  */
 function updateStartScene(ctx: SceneUpdateContext): void {
   const { appState, input, transitionTo } = ctx;
+  if (appState.campaignBusy) return;
+
+  if (appState.storyMenuOpen) {
+    const action = transientMenuRenderers?.updateStoryMenu(appState, input.player1);
+    if (action === 'cancel') {
+      appState.storyMenuOpen = false;
+      return;
+    }
+    if (action) {
+      appState.storyMenuOpen = false;
+      if (action === 'new-run') {
+        void transitionTo('character-select');
+        return;
+      }
+      appState.campaignBusy = true;
+      void loadCampaignRuntime()
+        .then(async (campaign) => {
+          const resumed = campaign.resumeLiveCampaign();
+          if (!resumed) {
+            await transitionTo('character-select');
+            return;
+          }
+          applyCampaignView(appState, resumed);
+          await transitionTo(resumed.scene);
+        })
+        .finally(() => {
+          appState.campaignBusy = false;
+        });
+    }
+    return;
+  }
+
   const directions = ctx.navigation.start.step({
     up: input.player1.moveUp,
     down: input.player1.moveDown,
@@ -74,7 +157,7 @@ function updateStartScene(ctx: SceneUpdateContext): void {
     appState.startMenuIndex = ctx.navigation.startFocus.move(direction as RuntimeGridDirection);
   }
 
-  if (input.player1.confirm || input.player1.attack) {
+  if (input.player1.confirm || input.player1.attackPressed) {
     if (appState.startMenuIndex === 0) {
       appState.gameMode = 'vs';
       void transitionTo('character-select');
@@ -83,8 +166,24 @@ function updateStartScene(ctx: SceneUpdateContext): void {
       void transitionTo('character-select');
     } else if (appState.startMenuIndex === 2) {
       appState.gameMode = 'stage';
-      void transitionTo('character-select');
+      appState.campaignBusy = true;
+      void loadCampaignRuntime()
+        .then(async (campaign) => {
+          const resumed = campaign.resumeLiveCampaign();
+          if (!resumed) {
+            await transitionTo('character-select');
+            return;
+          }
+          await loadTransientMenuRenderers();
+          appState.storyMenuIndex = 0;
+          appState.storyMenuOpen = true;
+          appState.stageRewardNextLatch = false;
+        })
+        .finally(() => {
+          appState.campaignBusy = false;
+        });
     } else {
+      appState.settingsReturnScene = 'start';
       void transitionTo('settings');
     }
   }
@@ -159,7 +258,7 @@ function updateSettingsScene(ctx: SceneUpdateContext): void {
     commitSettingsChange(ctx);
   }
 
-  if (input.player1.confirm || input.player1.attack) {
+  if (input.player1.confirm || input.player1.attackPressed) {
     appState.settings = activateSettingsSelection(appState.settings);
     commitSettingsChange(ctx);
     return;
@@ -168,7 +267,7 @@ function updateSettingsScene(ctx: SceneUpdateContext): void {
   if (input.player1.cancel || input.player1.pause) {
     appState.settings.keybindingEdit = null;
     commitSettingsChange(ctx);
-    void transitionTo('start');
+    void transitionTo(appState.settingsReturnScene);
   }
 }
 
@@ -177,6 +276,7 @@ function updateSettingsScene(ctx: SceneUpdateContext): void {
  */
 function updateCharacterSelectScene(ctx: SceneUpdateContext, characterIds: CharacterId[]): void {
   const { appState, input, transitionTo } = ctx;
+  if (appState.campaignBusy) return;
   const activeIndexKey =
     appState.characterSelectPhase === 1 ? 'player1SelectIndex' : 'player2SelectIndex';
 
@@ -204,6 +304,9 @@ function updateCharacterSelectScene(ctx: SceneUpdateContext, characterIds: Chara
     } else {
       void transitionTo('start');
     }
+    // Cancel owns this frame. Do not let a simultaneous confirm schedule a
+    // second selection/transition after backing out of the current phase.
+    return;
   }
 
   if (input.player1.confirm) {
@@ -214,17 +317,27 @@ function updateCharacterSelectScene(ctx: SceneUpdateContext, characterIds: Chara
           appState.player1SelectIndex,
           'camus'
         );
-        const encounter = getStageOneEncounter(0);
         appState.stageNumber = 1;
         appState.stageEncounterIndex = 0;
         appState.stageEncounterWins = 0;
         appState.stageRewardIndex = 0;
         appState.selectedRewardItemId = null;
-        appState.pendingSelection = {
-          player1: selectedP1,
-          player2: encounter.enemyCharacterId,
-        };
-        void transitionTo(appState.settings.skipStageIntro ? 'fight' : 'stage-intro');
+        appState.campaignUpgradeIndex = 0;
+        appState.campaignBusy = true;
+        void loadCampaignRuntime()
+          .then(async (campaign) => {
+            const view = campaign.startNewLiveCampaign(selectedP1);
+            applyCampaignView(appState, view);
+            if (appState.settings.skipStageIntro) {
+              campaign.saveFightBoundary();
+              await transitionTo('fight');
+            } else {
+              await transitionTo('stage-intro');
+            }
+          })
+          .finally(() => {
+            appState.campaignBusy = false;
+          });
         return;
       }
       appState.characterSelectPhase = 2;
@@ -255,10 +368,26 @@ function updateCharacterSelectScene(ctx: SceneUpdateContext, characterIds: Chara
  */
 function updateStageIntroScene(ctx: SceneUpdateContext): void {
   const { appState, input, transitionTo } = ctx;
+  if (appState.campaignBusy) return;
 
   appState.stageIntroTimerFrames = Math.max(0, appState.stageIntroTimerFrames - 1);
   if (input.player1.confirm || appState.stageIntroTimerFrames === 0) {
-    void transitionTo('fight');
+    if (appState.gameMode !== 'stage') {
+      void transitionTo('fight');
+      return;
+    }
+    appState.campaignBusy = true;
+    void loadCampaignRuntime()
+      .then(async (campaign) => {
+        if (!campaign.saveFightBoundary()) {
+          throw new Error('Failed to persist Babylon fight boundary');
+        }
+        await transitionTo('fight');
+      })
+      .finally(() => {
+        appState.campaignBusy = false;
+      });
+    return;
   }
 }
 
@@ -268,11 +397,9 @@ function updateStageIntroScene(ctx: SceneUpdateContext): void {
 function updateFightScene(ctx: SceneUpdateContext, deltaTime: number): void {
   const { appState, input, transitionTo, fightRuntime } = ctx;
 
-  if (input.player1.pause) {
+  if (input.player1.pause || input.player1.cancel) {
     void transitionTo('pause');
-  }
-  if (input.player1.cancel) {
-    void transitionTo('results');
+    return;
   }
 
   const aiShowcase = appState.gameMode === 'ai-vs-ai';
@@ -296,20 +423,24 @@ function updateFightScene(ctx: SceneUpdateContext, deltaTime: number): void {
     };
     appState.fightResolvedThisMatch = true;
 
-    if (appState.gameMode === 'stage' && result.winner === 1) {
-      appState.stageEncounterWins++;
-      if (isFinalStageOneEncounter(appState.stageEncounterIndex)) {
-        void transitionTo('trial');
-      } else {
-        appState.stageEncounterIndex++;
-        const nextEncounter = getStageOneEncounter(appState.stageEncounterIndex);
-        appState.pendingSelection = {
-          player1: appState.pendingSelection.player1,
-          player2: nextEncounter.enemyCharacterId,
-        };
-        appState.latestResult = null;
-        void transitionTo(appState.settings.skipStageIntro ? 'fight' : 'stage-intro');
-      }
+    if (appState.gameMode === 'stage') {
+      const summary = appState.latestResult;
+      if (!summary) return;
+      appState.campaignBusy = true;
+      void loadCampaignRuntime()
+        .then(async (campaign) => {
+          const advance =
+            result.winner === 1
+              ? campaign.recordLiveCampaignVictory(summary)
+              : campaign.recordLiveCampaignDefeat(summary);
+          const nextLatestResult = advance.scene === 'stage-intro' ? null : summary;
+          const view = campaign.getLiveCampaignView(advance.scene, nextLatestResult);
+          applyCampaignView(appState, view);
+          await transitionTo(advance.scene);
+        })
+        .finally(() => {
+          appState.campaignBusy = false;
+        });
     } else {
       void transitionTo('results');
     }
@@ -332,6 +463,7 @@ function updateFightScene(ctx: SceneUpdateContext, deltaTime: number): void {
  */
 function updateTrialScene(ctx: SceneUpdateContext): void {
   const { appState, input, transitionTo } = ctx;
+  if (appState.campaignBusy) return;
 
   if ((input.player1.moveLeft || input.player1.moveUp) && !appState.stageRewardPreviousLatch) {
     appState.stageRewardIndex =
@@ -351,11 +483,19 @@ function updateTrialScene(ctx: SceneUpdateContext): void {
   }
 
   if (input.player1.confirm) {
-    appState.selectedRewardItemId = STAGE_ONE_REWARD_IDS[appState.stageRewardIndex] ?? null;
-    void transitionTo('upgrade');
-  }
-  if (input.player1.cancel) {
-    void transitionTo('results');
+    const reward = STAGE_ONE_REWARD_IDS[appState.stageRewardIndex];
+    if (!reward) return;
+    appState.campaignBusy = true;
+    void loadCampaignRuntime()
+      .then(async (campaign) => {
+        const view = campaign.chooseLiveCampaignReward(reward, appState.latestResult);
+        applyCampaignView(appState, view);
+        await transitionTo('upgrade');
+      })
+      .finally(() => {
+        appState.campaignBusy = false;
+      });
+    return;
   }
 }
 
@@ -364,10 +504,55 @@ function updateTrialScene(ctx: SceneUpdateContext): void {
  */
 function updateUpgradeScene(ctx: SceneUpdateContext): void {
   const { appState, input, transitionTo } = ctx;
+  if (appState.campaignBusy) return;
+
+  const choiceCount = appState.campaignUpgradeChoices.length;
+  if ((input.player1.moveLeft || input.player1.moveUp) && !appState.stageRewardPreviousLatch) {
+    if (choiceCount > 0) {
+      appState.campaignUpgradeIndex =
+        (appState.campaignUpgradeIndex - 1 + choiceCount) % choiceCount;
+    }
+    appState.stageRewardPreviousLatch = true;
+  }
+  if (!input.player1.moveLeft && !input.player1.moveUp) {
+    appState.stageRewardPreviousLatch = false;
+  }
+  if ((input.player1.moveRight || input.player1.moveDown) && !appState.stageRewardNextLatch) {
+    if (choiceCount > 0) {
+      appState.campaignUpgradeIndex = (appState.campaignUpgradeIndex + 1) % choiceCount;
+    }
+    appState.stageRewardNextLatch = true;
+  }
+  if (!input.player1.moveRight && !input.player1.moveDown) {
+    appState.stageRewardNextLatch = false;
+  }
 
   if (input.player1.confirm) {
-    appState.stageNumber++;
-    void transitionTo('results');
+    const upgradeId = appState.campaignUpgradeChoices[appState.campaignUpgradeIndex]?.id ?? null;
+    appState.campaignBusy = true;
+    void loadCampaignRuntime()
+      .then(async (campaign) => {
+        campaign.completeLiveCampaign(upgradeId);
+        appState.stageNumber++;
+        await transitionTo('results');
+      })
+      .finally(() => {
+        appState.campaignBusy = false;
+      });
+    return;
+  }
+
+  if (input.player1.cancel) {
+    appState.campaignBusy = true;
+    void loadCampaignRuntime()
+      .then(async (campaign) => {
+        campaign.completeLiveCampaign(null);
+        appState.stageNumber++;
+        await transitionTo('results');
+      })
+      .finally(() => {
+        appState.campaignBusy = false;
+      });
   }
 }
 
@@ -375,11 +560,39 @@ function updateUpgradeScene(ctx: SceneUpdateContext): void {
  * Update pause scene
  */
 function updatePauseScene(ctx: SceneUpdateContext): void {
-  const { input, transitionTo } = ctx;
+  const { appState, input, transitionTo } = ctx;
+  if (appState.campaignBusy) return;
 
   if (input.player1.pause || input.player1.cancel) {
-    void transitionTo('fight');
+    void transitionTo('fight', { resume: true });
+    return;
   }
+
+  const action = transientMenuRenderers?.updatePauseMenu(appState, input.player1);
+  if (action === 'resume') {
+    void transitionTo('fight', { resume: true });
+    return;
+  }
+  if (action === 'settings') {
+    appState.settingsReturnScene = 'pause';
+    void transitionTo('settings');
+    return;
+  }
+  if (action === 'menu' && appState.gameMode === 'stage') {
+    appState.campaignBusy = true;
+    void loadCampaignRuntime()
+      .then(async (campaign) => {
+        if (!campaign.abandonLiveCampaignRun()) {
+          throw new Error('Failed to abandon Babylon campaign');
+        }
+        await transitionTo('start');
+      })
+      .finally(() => {
+        appState.campaignBusy = false;
+      });
+    return;
+  }
+  if (action === 'menu') void transitionTo('start');
 }
 
 /**
@@ -387,11 +600,21 @@ function updatePauseScene(ctx: SceneUpdateContext): void {
  */
 function updateResultsScene(ctx: SceneUpdateContext): void {
   const { appState, input, transitionTo } = ctx;
+  if (appState.campaignBusy) return;
 
   if (input.player1.confirm) {
     if (appState.gameMode === 'stage' && appState.latestResult?.winner === 2) {
-      appState.latestResult = null;
-      void transitionTo(appState.settings.skipStageIntro ? 'fight' : 'stage-intro');
+      appState.campaignBusy = true;
+      void loadCampaignRuntime()
+        .then(async (campaign) => {
+          const advance = campaign.retryLiveCampaignEncounter();
+          const view = campaign.getLiveCampaignView(advance.scene);
+          applyCampaignView(appState, view);
+          await transitionTo('stage-intro');
+        })
+        .finally(() => {
+          appState.campaignBusy = false;
+        });
       return;
     }
     if (appState.gameMode === 'ai-vs-ai') {
@@ -407,14 +630,28 @@ function updateResultsScene(ctx: SceneUpdateContext): void {
     ((appState.gameMode === 'stage' && appState.latestResult?.winner === 2) ||
       appState.gameMode === 'ai-vs-ai')
   ) {
-    void transitionTo('start');
+    if (appState.gameMode === 'stage') {
+      appState.campaignBusy = true;
+      void loadCampaignRuntime()
+        .then(async (campaign) => {
+          if (!campaign.abandonLiveCampaignRun()) {
+            throw new Error('Failed to abandon Babylon campaign');
+          }
+          await transitionTo('start');
+        })
+        .finally(() => {
+          appState.campaignBusy = false;
+        });
+    } else {
+      void transitionTo('start');
+    }
   }
 }
 
 interface BuildScenesDeps {
   fightRuntime: FightRuntime;
   getLatestInput: () => InputState;
-  transitionTo: (target: SceneName) => Promise<boolean>;
+  transitionTo: (target: SceneName, params?: Record<string, unknown>) => Promise<boolean>;
   getCharacterIdsList?: () => CharacterId[];
   onSettingsChanged?: (settings: SettingsState) => void;
   getFightPresentationOverrides?: () => Partial<FightPresentationOptions>;
@@ -429,6 +666,10 @@ export interface AppShellState {
   stageEncounterWins: number;
   stageRewardIndex: number;
   selectedRewardItemId: ItemId | null;
+  campaignTrial: TrialDefinition | null;
+  campaignUpgradeChoices: CampaignUpgradeChoice[];
+  campaignUpgradeIndex: number;
+  campaignBusy: boolean;
   stageRewardPreviousLatch: boolean;
   stageRewardNextLatch: boolean;
   stageIntroTimerFrames: number;
@@ -438,6 +679,10 @@ export interface AppShellState {
   pendingSelection: MatchSelection;
   gameMode: GameMode;
   startMenuIndex: number;
+  storyMenuOpen: boolean;
+  storyMenuIndex: number;
+  pauseMenuIndex: number;
+  settingsReturnScene: 'start' | 'pause';
   settings: SettingsState;
 }
 
@@ -474,6 +719,10 @@ export function createInitialAppShellState(): AppShellState {
     stageEncounterWins: 0,
     stageRewardIndex: 0,
     selectedRewardItemId: null,
+    campaignTrial: null,
+    campaignUpgradeChoices: [],
+    campaignUpgradeIndex: 0,
+    campaignBusy: false,
     stageRewardPreviousLatch: false,
     stageRewardNextLatch: false,
     stageIntroTimerFrames: 0,
@@ -486,6 +735,10 @@ export function createInitialAppShellState(): AppShellState {
     },
     gameMode: 'vs',
     startMenuIndex: 0,
+    storyMenuOpen: false,
+    storyMenuIndex: 0,
+    pauseMenuIndex: 0,
+    settingsReturnScene: 'start',
     settings: {
       skipStageIntro: false,
       impactMotion: 'full',
@@ -493,6 +746,7 @@ export function createInitialAppShellState(): AppShellState {
       spectatorDetail: 'tactical',
       menuTab: 'gameplay',
       selectedIndex: 0,
+      keybindingPlayer: 1,
       keybindingEdit: null,
       bindings: {
         player1: resetBindingForPlayer(1),
@@ -575,30 +829,40 @@ export function buildAppScenes(deps: BuildScenesDeps, appState: AppShellState): 
     createScene('start', {
       enter: () => {
         appState.latestResult = null;
+        appState.storyMenuOpen = false;
         navigation.start.reset();
+        appState.stageRewardNextLatch = false;
       },
       update: () => {
         updateStartScene(createUpdateContext());
       },
       render: (ctx) => {
         renderMainMenu(ctx, appState.startMenuIndex);
+        if (appState.storyMenuOpen) {
+          transientMenuRenderers?.renderStoryResumeMenu(ctx, appState.storyMenuIndex);
+        }
       },
     }),
     createScene('settings', {
-      enter: () => {
+      enter: async () => {
         navigation.settingsRows.reset();
         navigation.settingsTabs.reset();
+        await loadSettingsScreenRenderers();
       },
       update: () => {
         updateSettingsScene(createUpdateContext());
       },
       render: (ctx) => {
-        renderSettings(ctx, appState.settings);
+        settingsScreenRenderers?.renderSettings(ctx, appState.settings);
       },
     }),
     createScene('character-select', {
       enter: () => {
         appState.characterSelectPhase = 1;
+        const activeCharacterIds = getActiveCharacterIds();
+        const lastIndex = Math.max(0, activeCharacterIds.length - 1);
+        appState.player1SelectIndex = Math.min(appState.player1SelectIndex, lastIndex);
+        appState.player2SelectIndex = Math.min(appState.player2SelectIndex, lastIndex);
         navigation.character.reset();
       },
       update: () => {
@@ -618,7 +882,7 @@ export function buildAppScenes(deps: BuildScenesDeps, appState: AppShellState): 
     }),
     createScene('stage-intro', {
       enter: () => {
-        appState.stageIntroTimerFrames = 75;
+        appState.stageIntroTimerFrames = appState.settings.skipStageIntro ? 0 : 75;
       },
       update: () => {
         updateStageIntroScene(createUpdateContext());
@@ -646,13 +910,22 @@ export function buildAppScenes(deps: BuildScenesDeps, appState: AppShellState): 
       },
     }),
     createScene('fight', {
-      enter: () => {
+      enter: async (params) => {
+        if (params?.resume === true) {
+          deps.fightRuntime.resume();
+          return;
+        }
         appState.fightResolvedThisMatch = false;
         appState.roundEndTimerFrames = 0;
         const encounter = getStageOneEncounter(appState.stageEncounterIndex);
+        const campaignStats =
+          appState.gameMode === 'stage'
+            ? (await loadCampaignRuntime()).getLiveCampaignFighterStats()
+            : null;
         deps.fightRuntime.reset(appState.pendingSelection, {
           ...(appState.gameMode === 'ai-vs-ai' ? { player1AIDifficulty: 'medium' as const } : {}),
           player2AIDifficulty: appState.gameMode === 'stage' ? encounter.aiDifficulty : 'medium',
+          ...(campaignStats ? { player1Stats: campaignStats } : {}),
           ...(appState.gameMode === 'stage'
             ? { fightRules: encounter.mode.fightRules }
             : appState.gameMode === 'ai-vs-ai'
@@ -700,28 +973,63 @@ export function buildAppScenes(deps: BuildScenesDeps, appState: AppShellState): 
       enter: () => {
         appState.stageRewardPreviousLatch = false;
         appState.stageRewardNextLatch = false;
+        preloadCampaignRewardRenderers();
       },
       update: () => {
         updateTrialScene(createUpdateContext());
       },
       render: (ctx) => {
-        renderTrial(ctx, STAGE_ONE_REWARD_IDS, appState.stageRewardIndex);
+        const renderers = campaignRewardRenderers;
+        const trial = appState.campaignTrial;
+        if (!renderers || !trial) {
+          renderLoading(ctx);
+          return;
+        }
+        renderers.renderCampaignTrial(
+          ctx,
+          STAGE_ONE_REWARD_IDS,
+          appState.stageRewardIndex,
+          trial.prompt,
+          trial.options.map(({ text, stance }) => ({ text, stance }))
+        );
       },
     }),
     createScene('upgrade', {
+      enter: () => {
+        appState.stageRewardPreviousLatch = false;
+        appState.stageRewardNextLatch = false;
+        preloadCampaignRewardRenderers();
+      },
       update: () => {
         updateUpgradeScene(createUpdateContext());
       },
       render: (ctx) => {
-        renderUpgrade(ctx, appState.selectedRewardItemId);
+        const renderers = campaignRewardRenderers;
+        if (!renderers) {
+          renderLoading(ctx);
+          return;
+        }
+        renderers.renderCampaignUpgrade(
+          ctx,
+          appState.selectedRewardItemId,
+          appState.campaignUpgradeChoices,
+          appState.campaignUpgradeIndex
+        );
       },
     }),
     createScene('pause', {
+      enter: async () => {
+        deps.fightRuntime.pause();
+        appState.pauseMenuIndex = 0;
+        appState.stageRewardPreviousLatch = false;
+        appState.stageRewardNextLatch = false;
+        await loadTransientMenuRenderers();
+      },
       update: () => {
         updatePauseScene(createUpdateContext());
       },
       render: (ctx) => {
-        renderPauseScreen(ctx);
+        transientMenuRenderers?.renderPauseMenu(ctx, appState.pauseMenuIndex, appState.gameMode);
       },
     }),
     createScene('results', {

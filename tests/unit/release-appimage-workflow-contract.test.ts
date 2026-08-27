@@ -19,6 +19,7 @@ describe('AppImage release workflow', () => {
     expect(workflow).toContain(
       'python3 -m pip install --disable-pip-version-check -r scripts/requirements.txt'
     );
+    expect(workflow).toContain('sudo apt-get install -y xvfb');
     expect(workflow).toContain('node scripts/verify-release-train.mjs');
     expect(workflow).toContain('node scripts/verify-runtime-consumption.mjs');
     expect(workflow).toContain('pnpm desktop:icon:check');
@@ -26,6 +27,9 @@ describe('AppImage release workflow', () => {
     expect(workflow).toContain('electron-builder --linux AppImage --publish never');
     expect(packageJson.scripts['desktop:appimage']).toMatch(/--publish never$/);
     expect(workflow).toContain('--appimage-version');
+    expect(workflow).toContain('--appimage-extract');
+    expect(workflow).toContain('ETHIC_DESKTOP_SMOKE_OK');
+    expect(workflow).toContain('Icon=ethic-brawl');
     expect(workflow).toContain('sha256sum');
     expect(workflow).toContain('actions/upload-artifact@v4');
     expect(workflow).toContain('gh release create');

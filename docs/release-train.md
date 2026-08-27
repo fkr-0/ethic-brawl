@@ -1,24 +1,30 @@
 # Ethic Brawl release train
 
-Ethic Brawl 1.7.1 was prepared on 2026-07-23 against Arcade Runtime 1.10.0.
+Ethic Brawl package candidate 1.9.2 was prepared on 2026-08-21 against the vendored Arcade Runtime 1.12.0 bytes. Phase 7 does not create a tag, push, publication, or deployment.
 
-| Released | Next patch | Next minor |
+| Current candidate | Next patch | Next minor |
 |---:|---:|---:|
-| 1.7.1 | 1.7.2 | 1.8.0 |
+| 1.9.2 | 1.9.3 | 1.10.0 |
 
-The next patch is restricted to correctness, AI-showcase tuning, asset consistency, and browser-isolation fixes. The next minor may incorporate physical-device and sustained-session evidence, but renderer defaults remain an explicit game-owned decision.
+The next patch is restricted to correctness-only maintenance and release-evidence corrections discovered after candidate closure. The next minor may incorporate physical-device calibration evidence; sustained Chromium/Firefox browser-session evidence is already green, but renderer defaults remain an explicit game-owned decision and Canvas2D remains authoritative.
 
 ```sh
 pnpm release:plan:check
-pnpm prompts:v2:check
-pnpm prompts:items:check
-pnpm assets:audit
-pnpm assets:check
+pnpm test:run
+pnpm typecheck
 pnpm build
+pnpm lint
+pnpm assets:check
 pnpm bundle:check
+pnpm test:e2e
+pnpm desktop:package
+pnpm desktop:smoke
+pnpm desktop:appimage
 pnpm release:check
 ```
 
-The bundle gate treats the Pixi bridge as an optional capability. The default Canvas import graph must remain below 400 KiB and must not contain or preload native-renderer assets.
+The bundle gate treats the Pixi bridge as an optional capability. The default Canvas import graph must remain below 400 KiB / 409,600 bytes and must not contain or preload native-renderer assets; the optional Pixi closure remains separately budgeted.
 
-The sprite gate is intentionally fail-closed. `assets:audit` refreshes human- and machine-readable evidence; `assets:check` must remain red while any declared runtime asset is missing or structurally invalid. Prompt coverage does not waive that requirement.
+The sprite gate remains fail-closed for hard structural/runtime errors. Visual-review warnings remain explicit evidence rather than being silently discarded: the 1.9.2 candidate has 299 declared assets, 0 hard errors, and 266 warning-bearing assets including 30 `missing_optional`. Those warnings are non-blocking only while production validation proves there is no player-facing runtime dependency.
+
+The AppImage release workflow requires an existing annotated `vX.Y.Z` tag whose version exactly matches `package.json`, checks out that tag detached, validates release-train and Runtime provenance, builds with electron-builder `--publish never`, extracts and smoke-tests the exact artifact, verifies its embedded icon/desktop identity, records a SHA-256 checksum, and only then reaches its separately explicit GitHub Release upload steps. Phase 7 validates that contract locally without creating the tag or invoking publication.

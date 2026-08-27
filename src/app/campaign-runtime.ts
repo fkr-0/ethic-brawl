@@ -1,0 +1,287 @@
+import type { FightOutcomeSummary } from '@/app/app-shell/types';
+import { STAGE_ONE_REWARD_IDS } from '@/content/stages/stage-one-vertical-slice';
+import type { CharacterId } from '@/content/characters/character-data';
+import type { ItemId } from '@/content/items/item-data';
+import {
+  abandonLiveCampaign,
+  finalizeLiveCampaign,
+  loadLiveCampaignSession,
+  saveLiveCampaignSession,
+} from './campaign-session';
+import {
+  applyUpgrade,
+  claimCampaignReward,
+  completeCurrentStage,
+  getCampaignFighterStats,
+  getCampaignState,
+  getCurrentStage,
+  getUpgradeChoices,
+  handleFightDefeat,
+  initCampaign,
+  processTrialResult,
+  recordFightVictory,
+  retryStage,
+  type CampaignState,
+  type TrialDefinition,
+} from '@/game/campaign';
+import type { FighterStats } from '@/game';
+import { scoreTrialOption } from '@/game/campaign/trial-controller';
+
+export type LiveCampaignScene = 'stage-intro' | 'fight' | 'trial' | 'upgrade' | 'results';
+
+export interface LiveCampaignView {
+  scene: LiveCampaignScene;
+  playerCharacter: CharacterId;
+  encounterIndex: number;
+  encounterWins: number;
+  opponent: CharacterId;
+  latestResult: FightOutcomeSummary | null;
+  rewardItemId: ItemId | null;
+  trial: TrialDefinition;
+  upgradeChoices: CampaignUpgradeChoice[];
+}
+
+function sameFightOutcome(left: FightOutcomeSummary, right: FightOutcomeSummary): boolean {
+  return (
+    left.winner === right.winner &&
+    left.rounds === right.rounds &&
+    left.totalTime === right.totalTime &&
+    left.maxCombo === right.maxCombo &&
+    left.score === right.score &&
+    left.perfect === right.perfect
+  );
+}
+
+function requirePersistedLiveBoundary() {
+  const session = loadLiveCampaignSession();
+  if (!session) throw new Error('No resumable Babylon campaign boundary');
+  return session;
+}
+
+export interface CampaignUpgradeChoice {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface CampaignAdvanceResult {
+  scene: LiveCampaignScene;
+  state: CampaignState;
+}
+
+export function startNewLiveCampaign(playerCharacter: CharacterId): LiveCampaignView {
+  initCampaign({
+    playerCharacter,
+    difficulty: 'normal',
+    randomizeOpponents: false,
+  });
+  if (!saveLiveCampaignSession('stage-intro')) {
+    throw new Error('Failed to persist new Babylon campaign');
+  }
+  return requireLiveView('stage-intro', null, null);
+}
+
+export function resumeLiveCampaign(): LiveCampaignView | null {
+  const session = loadLiveCampaignSession();
+  if (!session) return null;
+  const rewardItemId = isRewardItemId(session.rewardItemId) ? session.rewardItemId : null;
+  return requireLiveView(session.resumeScene, session.latestResult, rewardItemId);
+}
+
+export function saveFightBoundary(): boolean {
+  return saveLiveCampaignSession('fight');
+}
+
+/** Progression-adjusted stats used by the next authoritative FightRuntime reset. */
+export function getLiveCampaignFighterStats(): FighterStats | null {
+  return getCampaignFighterStats();
+}
+
+export function recordLiveCampaignVictory(result: FightOutcomeSummary): CampaignAdvanceResult {
+  const boundary = requirePersistedLiveBoundary();
+  if (boundary.resumeScene !== 'fight') {
+    return { scene: boundary.resumeScene, state: requireCampaignState() };
+  }
+  recordFightVictory({
+    perfect: result.perfect,
+    maxCombo: result.maxCombo,
+    timeBonus: deterministicTimeBonus(result.totalTime),
+  });
+  const state = requireCampaignState();
+  if (state.currentStageIndex < state.stages.length - 1) {
+    if (!completeCurrentStage()) throw new Error('Cleared Babylon encounter could not advance');
+    if (!saveLiveCampaignSession('stage-intro', { latestResult: null })) {
+      throw new Error('Failed to persist advanced Babylon encounter');
+    }
+    return { scene: 'stage-intro', state: requireCampaignState() };
+  }
+
+  if (!saveLiveCampaignSession('trial', { latestResult: result })) {
+    throw new Error('Failed to persist Babylon clear trial boundary');
+  }
+  return { scene: 'trial', state };
+}
+
+export function recordLiveCampaignDefeat(result: FightOutcomeSummary): CampaignAdvanceResult {
+  const boundary = requirePersistedLiveBoundary();
+  if (boundary.resumeScene !== 'fight') {
+    return { scene: boundary.resumeScene, state: requireCampaignState() };
+  }
+  handleFightDefeat();
+  const state = requireCampaignState();
+  if (!saveLiveCampaignSession('results', { latestResult: result })) {
+    throw new Error('Failed to persist Babylon defeat boundary');
+  }
+  return { scene: 'results', state };
+}
+
+export function retryLiveCampaignEncounter(): CampaignAdvanceResult {
+  const boundary = requirePersistedLiveBoundary();
+  if (boundary.resumeScene !== 'results') {
+    return { scene: boundary.resumeScene, state: requireCampaignState() };
+  }
+  if (boundary.latestResult?.winner !== 2) {
+    throw new Error('Babylon retry requires a persisted defeat result');
+  }
+  retryStage();
+  const state = requireCampaignState();
+  if (!saveLiveCampaignSession('stage-intro')) {
+    throw new Error('Failed to persist Babylon retry boundary');
+  }
+  return { scene: 'stage-intro', state };
+}
+
+export function chooseLiveCampaignReward(
+  rewardItemId: ItemId,
+  latestResult: FightOutcomeSummary | null
+): LiveCampaignView {
+  if (!isRewardItemId(rewardItemId)) throw new Error(`Invalid Babylon reward: ${rewardItemId}`);
+  const boundary = requirePersistedLiveBoundary();
+  if (boundary.resumeScene === 'upgrade') {
+    if (boundary.rewardItemId !== rewardItemId) {
+      throw new Error(`Babylon reward already fixed at ${boundary.rewardItemId ?? 'none'}`);
+    }
+    return requireLiveView('upgrade', boundary.latestResult, rewardItemId);
+  }
+  if (boundary.resumeScene !== 'trial') {
+    throw new Error(`Babylon reward selection is not reachable from ${boundary.resumeScene}`);
+  }
+  const persistedResult = boundary.latestResult;
+  if (persistedResult?.winner !== 1) {
+    throw new Error('Babylon reward selection requires the persisted final victory');
+  }
+  if (latestResult && !sameFightOutcome(latestResult, persistedResult)) {
+    throw new Error('Babylon reward selection received a stale fight result');
+  }
+  const state = requireCampaignState();
+  const stage = getCurrentStage();
+  if (!stage) throw new Error('No active Babylon stage for trial');
+  const optionIndex = STAGE_ONE_REWARD_IDS.indexOf(rewardItemId);
+  const option = stage.trial.options[optionIndex % Math.max(1, stage.trial.options.length)];
+  if (!option) throw new Error('Current Babylon trial has no selectable option');
+  const scored = scoreTrialOption(option.id, stage.trial);
+  if (!scored) throw new Error('Current Babylon trial option could not be scored');
+
+  if (!claimCampaignReward(rewardItemId, STAGE_ONE_REWARD_IDS)) {
+    throw new Error('Babylon reward could not be claimed');
+  }
+  processTrialResult({
+    trialId: stage.trial.id,
+    stageIndex: state.currentStageIndex,
+    selectedOption: scored.selectedOption,
+    score: scored.score,
+    stance: scored.stance,
+    consequence: scored.consequence,
+    timestamp: state.currentStageIndex,
+  });
+  if (!saveLiveCampaignSession('upgrade', { rewardItemId, latestResult: persistedResult })) {
+    throw new Error('Failed to persist Babylon reward boundary');
+  }
+  return requireLiveView('upgrade', persistedResult, rewardItemId);
+}
+
+export function completeLiveCampaign(upgradeId: string | null): CampaignState {
+  const initialState = requireCampaignState();
+  if (initialState.isComplete) {
+    if (!finalizeLiveCampaign()) throw new Error('Failed to re-archive completed Babylon campaign');
+    return initialState;
+  }
+
+  const boundary = requirePersistedLiveBoundary();
+  if (boundary.resumeScene !== 'upgrade') {
+    throw new Error(`Babylon completion is not reachable from ${boundary.resumeScene}`);
+  }
+
+  if (upgradeId) {
+    const upgrade = getUpgradeChoices().find((choice) => choice.id === upgradeId);
+    if (!upgrade) throw new Error(`Unavailable campaign upgrade: ${upgradeId}`);
+    // Re-entry is safe: applyUpgrade returns null for an already-applied upgrade.
+    if (
+      !applyUpgrade(upgrade) &&
+      !requireCampaignState().playerStats.appliedUpgrades.some((entry) => entry.id === upgradeId)
+    ) {
+      throw new Error(`Campaign upgrade could not be applied: ${upgradeId}`);
+    }
+  }
+
+  const before = requireCampaignState();
+  if (before.isActive && before.currentStageCleared && !completeCurrentStage()) {
+    throw new Error('Babylon campaign could not reach its terminal state');
+  }
+  const completed = requireCampaignState();
+  if (!completed.isComplete) throw new Error('Babylon campaign did not reach completion');
+  if (!finalizeLiveCampaign()) throw new Error('Failed to archive completed Babylon campaign');
+  return completed;
+}
+
+export function abandonLiveCampaignRun(): boolean {
+  return abandonLiveCampaign();
+}
+
+export function getLiveCampaignView(
+  scene: LiveCampaignScene,
+  latestResult: FightOutcomeSummary | null = null,
+  rewardItemId: ItemId | null = null
+): LiveCampaignView {
+  return requireLiveView(scene, latestResult, rewardItemId);
+}
+
+function requireLiveView(
+  scene: LiveCampaignScene,
+  latestResult: FightOutcomeSummary | null,
+  rewardItemId: ItemId | null
+): LiveCampaignView {
+  const state = requireCampaignState();
+  const stage = getCurrentStage();
+  if (!stage) throw new Error('Babylon campaign has no current encounter');
+  return {
+    scene,
+    playerCharacter: state.playerCharacter,
+    encounterIndex: state.currentStageIndex,
+    encounterWins: state.playerStats.totalFightsWon,
+    opponent: stage.opponent,
+    latestResult,
+    rewardItemId,
+    trial: stage.trial,
+    upgradeChoices: getUpgradeChoices().map((upgrade) => ({
+      id: upgrade.id,
+      name: upgrade.name,
+      description: upgrade.description,
+    })),
+  };
+}
+
+function requireCampaignState(): CampaignState {
+  const state = getCampaignState();
+  if (!state) throw new Error('No active campaign state');
+  return state;
+}
+
+function deterministicTimeBonus(totalTime: number): number {
+  if (!Number.isFinite(totalTime)) return 0;
+  return Math.max(0, 100 - Math.floor(Math.max(0, totalTime)));
+}
+
+function isRewardItemId(value: string | null): value is ItemId {
+  return value !== null && STAGE_ONE_REWARD_IDS.some((itemId) => itemId === value);
+}

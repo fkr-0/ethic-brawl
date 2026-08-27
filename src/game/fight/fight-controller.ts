@@ -404,15 +404,10 @@ export function createFightController() {
       return;
     }
 
-    updateFighterMotorFromInput(fighter, {
-      horizontalDirection,
-      horizontalPressed,
-      verticalDirection,
-      verticalPressed,
-      jumpPressed: input.jumpPressed,
-      currentFrame,
-    });
-
+    // Resolve grounded block-direction commands before locomotion consumes a
+    // jump press. This keeps BFJ/BBJ/BUJ/BDJ command specials on the same
+    // PlayerInput boundary as attack-button specials instead of accidentally
+    // turning the command into a normal jump before combat intent sees it.
     const command = shouldUseDirectionalCommand(fighter)
       ? resolveCombatCommand({
           block: input.block,
@@ -423,6 +418,15 @@ export function createFightController() {
           facing: fighter.facing,
         })
       : null;
+
+    updateFighterMotorFromInput(fighter, {
+      horizontalDirection,
+      horizontalPressed,
+      verticalDirection,
+      verticalPressed,
+      jumpPressed: command ? false : input.jumpPressed,
+      currentFrame,
+    });
 
     applyCombatIntent(fighter, {
       attackPressed: input.attackPressed,
@@ -904,6 +908,9 @@ export function createFightController() {
 
       if (result.type !== 'miss') {
         applyHitToFighter(attacker, defender, result);
+        if (onHit) {
+          onHit(attacker.id, defender.id, result);
+        }
         commands = queueEntityDespawn(commands, projectile.id);
       }
     }

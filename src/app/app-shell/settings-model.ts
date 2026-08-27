@@ -91,7 +91,7 @@ export function getSettingsRows(settings: SettingsState): readonly SettingsRowVi
 
 export function getSettingsRowCount(settings: SettingsState): number {
   return settings.menuTab === 'keybindings'
-    ? GAME_ACTIONS.length + 1
+    ? GAME_ACTIONS.length + 2
     : getSettingsRows(settings).length;
 }
 
@@ -142,7 +142,15 @@ export function activateSettingsSelection(settings: SettingsState): SettingsStat
     };
   }
 
-  if (settings.selectedIndex === GAME_ACTIONS.length) {
+  if (settings.selectedIndex === 0) {
+    return {
+      ...settings,
+      keybindingPlayer: settings.keybindingPlayer === 1 ? 2 : 1,
+      keybindingEdit: null,
+    };
+  }
+
+  if (settings.selectedIndex === GAME_ACTIONS.length + 1) {
     return {
       ...settings,
       bindings: {
@@ -153,6 +161,8 @@ export function activateSettingsSelection(settings: SettingsState): SettingsStat
     };
   }
 
-  const action = GAME_ACTIONS[settings.selectedIndex] as GameAction | undefined;
-  return action ? { ...settings, keybindingEdit: { playerId: 1, action } } : settings;
+  const action = GAME_ACTIONS[settings.selectedIndex - 1] as GameAction | undefined;
+  return action
+    ? { ...settings, keybindingEdit: { playerId: settings.keybindingPlayer, action } }
+    : settings;
 }

@@ -45,7 +45,7 @@ describe('sprite sheet decoding', () => {
     ).toBe(true);
   });
 
-  it('uses Nietzsche curated locomotion with a 16-frame legacy combat fallback', () => {
+  it('uses Nietzsche curated locomotion with the production extended pose bank', () => {
     const descriptor = CHARACTER_SPRITE_PATHS.nietzsche;
     const manifest = createCharacterSpriteManifest('nietzsche');
     const clips = new Map(manifest.clips.map((clip) => [clip.id, clip]));
@@ -57,8 +57,11 @@ describe('sprite sheet decoding', () => {
       ...(descriptor.additionalPaths ?? []),
       ...(descriptor.extendedPath ? [descriptor.extendedPath] : []),
       ...(descriptor.authoredActionSheets ?? []).map(({ path }) => path),
-    ]).toHaveLength(6 + (descriptor.authoredActionSheets?.length ?? 0));
-    expect(manifest.frames).toHaveLength(96 + (descriptor.authoredActionSheets?.length ?? 0) * 16);
+    ]).toHaveLength(7 + (descriptor.authoredActionSheets?.length ?? 0));
+    expect(descriptor.extendedPath).toBe(
+      'assets/sprites/roster/nietzsche/source/nietzsche_extended_4x4.png'
+    );
+    expect(manifest.frames).toHaveLength(112 + (descriptor.authoredActionSheets?.length ?? 0) * 16);
     expect(clips.get('idle_v2')?.frames.map(({ frameIndex }) => frameIndex)).toEqual([
       0, 1, 2, 3, 4, 5, 6, 7,
     ]);
@@ -73,12 +76,17 @@ describe('sprite sheet decoding', () => {
     );
     expect(phaseMappings.get('@light:active')).toBe('attack_light_v2_active');
     expect(
-      clips.get('attack_light_v2_active')?.frames.every(({ frameIndex }) => frameIndex >= 96)
+      clips.get('attack_light_v2_active')?.frames.every(({ frameIndex }) => frameIndex >= 112)
     ).toBe(true);
+    expect(clips.get('nietzsche_extended_guard_hold')?.frames[0]?.frameIndex).toBe(96);
+    expect(clips.get('nietzsche_extended_crouch_guard')?.frames[0]?.frameIndex).toBe(97);
+    expect(clips.get('nietzsche_extended_knockdown')?.frames[0]?.frameIndex).toBe(103);
+    expect(clips.get('nietzsche_extended_victory')?.frames[0]?.frameIndex).toBe(110);
+    expect(clips.get('nietzsche_extended_defeat')?.frames[0]?.frameIndex).toBe(111);
     const authoredSpecialIndex =
       descriptor.authoredActionSheets?.findIndex(({ kind }) => kind === 'specials') ?? -1;
     expect(authoredSpecialIndex).toBeGreaterThanOrEqual(0);
-    const authoredSpecialOffset = 96 + authoredSpecialIndex * 16;
+    const authoredSpecialOffset = 112 + authoredSpecialIndex * 16;
     expect(
       clips
         .get('nietzsche_BFA')

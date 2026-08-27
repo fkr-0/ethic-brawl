@@ -2,8 +2,32 @@
  * Campaign controller - manages campaign flow and progression
  */
 
-import { type CharacterId, getCharacterIds } from '@/content/characters/character-data';
+import {
+  type CharacterId,
+  getCharacter,
+  getCharacterIds,
+} from '@/content/characters/character-data';
+import { getReleaseRosterIds } from '@/content/characters/release-roster';
+import {
+  STAGE_ONE_ENCOUNTERS,
+  STAGE_ONE_REWARD_IDS,
+} from '@/content/stages/stage-one-vertical-slice';
 import type { AIDifficulty } from '../ai/ai-controller';
+import type { FighterStats } from '../fight/fighter-state';
+import {
+  LEVEL_BONUSES,
+  LEVEL_THRESHOLDS,
+  getLevelFromXP,
+  getXPToNextLevel,
+} from '../progression/experience';
+import {
+  type AppliedUpgrade as ProgressionAppliedUpgrade,
+  UPGRADES,
+  type Upgrade,
+  applyUpgradeToStats,
+  canApplyUpgrade,
+  createAppliedUpgrade,
+} from '../progression/upgrades';
 import { generateStageClues } from './clue-generator';
 import { generateStageTrial } from './trial-controller';
 
@@ -127,11 +151,15 @@ export interface StageReward {
  * Campaign state
  */
 export interface CampaignState {
+  schemaVersion: 2;
+  routeId: 'babylon';
   currentStageIndex: number;
   stages: CampaignStage[];
   playerCharacter: CharacterId;
   playerStats: PlayerCampaignStats;
   trialHistory: TrialResult[];
+  claimedRewardIds: string[];
+  currentStageCleared: boolean;
   isActive: boolean;
   isComplete: boolean;
   finalScore: number;
@@ -144,22 +172,18 @@ export interface PlayerCampaignStats {
   level: number;
   xp: number;
   xpToNextLevel: number;
+  totalXP: number;
   totalFightsWon: number;
   totalTrialsPassed: number;
   maxComboAchieved: number;
-  appliedUpgrades: AppliedUpgrade[];
+  appliedUpgrades: ProgressionAppliedUpgrade[];
   activeBuffs: ActiveBuff[];
 }
 
 /**
- * Applied upgrade
+ * Applied upgrade from the canonical progression upgrade system.
  */
-export interface AppliedUpgrade {
-  id: string;
-  name: string;
-  stat: 'strength' | 'defense' | 'agility' | 'energy';
-  bonus: number;
-}
+export type AppliedUpgrade = ProgressionAppliedUpgrade;
 
 /**
  * Active buff from trials
@@ -215,6 +239,8 @@ export function initCampaign(config: CampaignConfig): void {
   const stages = generateCampaignStages(config);
 
   state = {
+    schemaVersion: 2,
+    routeId: 'babylon',
     currentStageIndex: 0,
     stages,
     playerCharacter: config.playerCharacter,
@@ -222,6 +248,7 @@ export function initCampaign(config: CampaignConfig): void {
       level: 1,
       xp: 0,
       xpToNextLevel: 150,
+      totalXP: 0,
       totalFightsWon: 0,
       totalTrialsPassed: 0,
       maxComboAchieved: 0,
@@ -229,6 +256,8 @@ export function initCampaign(config: CampaignConfig): void {
       activeBuffs: [],
     },
     trialHistory: [],
+    claimedRewardIds: [],
+    currentStageCleared: false,
     isActive: true,
     isComplete: false,
     finalScore: 0,
@@ -262,14 +291,14 @@ export function getTotalStages(): number {
 }
 
 /**
- * Advance to next stage after victory
+ * Record the current stage fight victory without advancing past its trial/upgrade flow.
  */
-export function advanceStage(fightData: {
+export function recordFightVictory(fightData: {
   perfect: boolean;
   maxCombo: number;
   timeBonus: number;
 }): void {
-  if (!state) return;
+  if (!state?.isActive || state.currentStageCleared) return;
 
   const stage = getCurrentStage();
   if (stage) {
@@ -286,6 +315,18 @@ export function advanceStage(fightData: {
     state.playerStats.maxComboAchieved = fightData.maxCombo;
   }
 
+  state.currentStageCleared = true;
+  if (onFightEnd) {
+    onFightEnd(true);
+  }
+}
+
+/**
+ * Complete the cleared stage after its trial/upgrade flow.
+ */
+export function completeCurrentStage(): boolean {
+  if (!state?.isActive || !state.currentStageCleared) return false;
+
   if (state.currentStageIndex >= state.stages.length - 1) {
     state.isComplete = true;
     state.isActive = false;
@@ -295,17 +336,34 @@ export function advanceStage(fightData: {
     }
   } else {
     state.currentStageIndex++;
+    state.currentStageCleared = false;
     const nextStage = getCurrentStage();
     if (onStageStart && nextStage) {
       onStageStart(nextStage);
     }
   }
+
+  return true;
+}
+
+/**
+ * Backwards-compatible one-shot stage advancement.
+ */
+export function advanceStage(fightData: {
+  perfect: boolean;
+  maxCombo: number;
+  timeBonus: number;
+}): void {
+  recordFightVictory(fightData);
+  completeCurrentStage();
 }
 
 /**
  * Handle fight defeat
  */
 export function handleFightDefeat(): void {
+  if (!state?.isActive) return;
+  state.currentStageCleared = false;
   if (onFightEnd) {
     onFightEnd(false);
   }
@@ -315,6 +373,8 @@ export function handleFightDefeat(): void {
  * Retry current stage
  */
 export function retryStage(): void {
+  if (!state?.isActive) return;
+  state.currentStageCleared = false;
   const stage = getCurrentStage();
   if (onStageStart && stage) {
     onStageStart(stage);
@@ -325,21 +385,48 @@ export function retryStage(): void {
  * Process trial result
  */
 export function processTrialResult(result: TrialResult): void {
-  if (!state) return;
+  if (!state?.isActive || !state.currentStageCleared) return;
+  const currentState = state;
+  if (
+    currentState.trialHistory.some(
+      (entry) =>
+        entry.stageIndex === currentState.currentStageIndex && entry.trialId === result.trialId
+    )
+  ) {
+    return;
+  }
 
-  result.stageIndex = state.currentStageIndex;
-  state.trialHistory.push(result);
+  const recordedResult: TrialResult = {
+    ...result,
+    stageIndex: currentState.currentStageIndex,
+  };
+  currentState.trialHistory.push(recordedResult);
 
-  applyConsequence(result.consequence);
+  applyConsequence(recordedResult.consequence);
 
-  if (result.score > 50) {
-    state.playerStats.totalTrialsPassed++;
-    awardXP(Math.floor(result.score / 5));
+  if (recordedResult.score >= 50) {
+    currentState.playerStats.totalTrialsPassed++;
+    awardXP(Math.floor(recordedResult.score / 5));
   }
 
   if (onTrialEnd) {
-    onTrialEnd(result);
+    onTrialEnd(recordedResult);
   }
+}
+
+/** Record a release-authored clear reward exactly once for the active run. */
+export function claimCampaignReward(
+  rewardId: string,
+  allowedRewardIds: readonly string[]
+): boolean {
+  if (!state?.isActive || !state.currentStageCleared || !allowedRewardIds.includes(rewardId)) {
+    return false;
+  }
+  if (state.claimedRewardIds.length > 0) {
+    return state.claimedRewardIds.includes(rewardId);
+  }
+  state.claimedRewardIds.push(rewardId);
+  return true;
 }
 
 /**
@@ -348,13 +435,14 @@ export function processTrialResult(result: TrialResult): void {
 function awardXP(amount: number): void {
   if (!state) return;
 
-  state.playerStats.xp += amount;
+  const totalXP = Math.max(0, state.playerStats.totalXP + amount);
+  const level = getLevelFromXP(totalXP);
+  const levelThreshold = LEVEL_THRESHOLDS[level - 1] ?? 0;
 
-  while (state.playerStats.xp >= state.playerStats.xpToNextLevel) {
-    state.playerStats.xp -= state.playerStats.xpToNextLevel;
-    state.playerStats.level++;
-    state.playerStats.xpToNextLevel = Math.floor(state.playerStats.xpToNextLevel * 1.5);
-  }
+  state.playerStats.totalXP = totalXP;
+  state.playerStats.level = level;
+  state.playerStats.xp = Math.max(0, totalXP - levelThreshold);
+  state.playerStats.xpToNextLevel = getXPToNextLevel(level);
 }
 
 /**
@@ -366,10 +454,19 @@ function applyConsequence(consequence: TrialConsequence): void {
   switch (consequence.type) {
     case 'buff':
       state.playerStats.activeBuffs.push({
-        id: `trial_buff_${Date.now()}`,
+        id: `trial_buff_${state.currentStageIndex}_${state.trialHistory.length}`,
         name: consequence.description,
         type: 'damage',
         value: consequence.value,
+        duration: 'next_fight',
+      });
+      break;
+    case 'debuff':
+      state.playerStats.activeBuffs.push({
+        id: `trial_debuff_${state.currentStageIndex}_${state.trialHistory.length}`,
+        name: consequence.description,
+        type: 'damage',
+        value: -Math.abs(consequence.value),
         duration: 'next_fight',
       });
       break;
@@ -377,7 +474,11 @@ function applyConsequence(consequence: TrialConsequence): void {
       awardXP(consequence.value);
       break;
     case 'xp_penalty':
-      state.playerStats.xp = Math.max(0, state.playerStats.xp - consequence.value);
+      awardXP(-consequence.value);
+      break;
+    case 'unlock':
+      // The authored consequence does not identify a concrete unlock target.
+      // Preserve it in trialHistory rather than inventing incompatible semantics.
       break;
   }
 }
@@ -385,24 +486,117 @@ function applyConsequence(consequence: TrialConsequence): void {
 /**
  * Apply upgrade selection
  */
-export function applyUpgrade(upgrade: AppliedUpgrade): void {
-  if (!state) return;
-  state.playerStats.appliedUpgrades.push(upgrade);
+export function applyUpgrade(upgrade: Upgrade): ProgressionAppliedUpgrade | null {
+  if (!state) return null;
+
+  const stats = getCampaignFighterStats();
+  if (!stats || !canApplyUpgrade(upgrade, state.playerStats.appliedUpgrades, stats)) {
+    return null;
+  }
+
+  if (state.playerStats.appliedUpgrades.some((applied) => applied.id === upgrade.id)) {
+    return null;
+  }
+
+  const applied = createAppliedUpgrade(
+    upgrade,
+    state.currentStageIndex + 1,
+    state.playerStats.level
+  );
+  state.playerStats.appliedUpgrades.push(applied);
+  return applied;
 }
 
 /**
  * Get available upgrades
  */
-export function getAvailableUpgrades(): AppliedUpgrade[] {
-  const upgrades: AppliedUpgrade[] = [
-    { id: 'str_1', name: 'Philosophical Force', stat: 'strength', bonus: 3 },
-    { id: 'def_1', name: 'Stoic Resolve', stat: 'defense', bonus: 3 },
-    { id: 'agi_1', name: 'Dialectical Speed', stat: 'agility', bonus: 3 },
-    { id: 'mag_1', name: 'Metaphysical Energy', stat: 'energy', bonus: 3 },
-  ];
+export function getAvailableUpgrades(): Upgrade[] {
+  if (!state) return [];
+  const currentState = state;
 
-  const appliedIds = state?.playerStats.appliedUpgrades.map((u) => u.id) ?? [];
-  return upgrades.filter((u) => !appliedIds.includes(u.id));
+  const stats = getCampaignFighterStats();
+  if (!stats) return [];
+
+  return Object.values(UPGRADES).filter(
+    (upgrade) =>
+      !currentState.playerStats.appliedUpgrades.some((applied) => applied.id === upgrade.id) &&
+      canApplyUpgrade(upgrade, currentState.playerStats.appliedUpgrades, stats)
+  );
+}
+
+/**
+ * Return a deterministic subset for the live upgrade choice screen.
+ */
+export function getUpgradeChoices(count = 3): Upgrade[] {
+  const available = getAvailableUpgrades();
+  if (!state || available.length <= count) return available.slice(0, count);
+
+  const start = state.currentStageIndex % available.length;
+  const choices: Upgrade[] = [];
+  for (let i = 0; i < count; i++) {
+    const choice = available[(start + i) % available.length];
+    if (choice) choices.push(choice);
+  }
+  return choices;
+}
+
+/**
+ * Apply level stat bonuses, canonical upgrades, and supported trial buffs to base fighter stats.
+ */
+export function getCampaignFighterStats(): FighterStats | null {
+  if (!state) return null;
+
+  let stats: FighterStats = { ...getCharacter(state.playerCharacter).baseStats };
+
+  for (const levelBonus of LEVEL_BONUSES) {
+    const bonus = levelBonus.bonus;
+    if (levelBonus.level > state.playerStats.level || bonus.type !== 'stat_boost' || !bonus.stat) {
+      continue;
+    }
+    stats = {
+      ...stats,
+      [bonus.stat]: Math.max(0, stats[bonus.stat] + bonus.value),
+    };
+  }
+
+  for (const upgrade of state.playerStats.appliedUpgrades) {
+    stats = applyUpgradeToStats(stats, upgrade);
+  }
+
+  for (const buff of state.playerStats.activeBuffs) {
+    const targetStat =
+      buff.type === 'damage'
+        ? 'strength'
+        : buff.type === 'defense'
+          ? 'defense'
+          : buff.type === 'speed'
+            ? 'agility'
+            : 'energy';
+    stats = {
+      ...stats,
+      [targetStat]: Math.max(0, stats[targetStat] + buff.value),
+    };
+  }
+
+  stats.health = stats.maxHealth;
+  return stats;
+}
+
+/** Consume one-fight trial effects after the next fight is initialized. */
+export function consumeNextFightBuffs(): void {
+  if (!state) return;
+  state.playerStats.activeBuffs = state.playerStats.activeBuffs.filter(
+    (buff) => buff.duration === 'permanent'
+  );
+}
+
+/** End the active run without pretending it was completed. */
+export function endCampaign(completed = false): void {
+  if (!state) return;
+  state.isActive = false;
+  state.isComplete = completed;
+  state.finalScore = calculateFinalScore();
+  onCampaignEnd?.(completed, state.finalScore);
 }
 
 /**
@@ -412,7 +606,7 @@ function calculateFinalScore(): number {
   if (!state) return 0;
 
   let score = 1000 * state.stages.length;
-  score += state.playerStats.xp;
+  score += state.playerStats.totalXP;
   score += state.playerStats.level * 100;
   score += state.playerStats.totalTrialsPassed * 50;
   score += state.playerStats.maxComboAchieved * 10;
@@ -428,6 +622,26 @@ function calculateFinalScore(): number {
  */
 export function getCampaignState(): CampaignState | null {
   return state;
+}
+
+/**
+ * Create a persistence-safe snapshot of the current campaign state.
+ */
+export function getCampaignSnapshot(): CampaignState | null {
+  if (!state) return null;
+  return JSON.parse(JSON.stringify(state)) as CampaignState;
+}
+
+/**
+ * Restore a persisted campaign snapshot after validating its critical domain shape.
+ */
+export function restoreCampaignState(candidate: unknown): boolean {
+  if (!isCampaignState(candidate)) {
+    return false;
+  }
+
+  state = JSON.parse(JSON.stringify(candidate)) as CampaignState;
+  return true;
 }
 
 /**
@@ -453,38 +667,39 @@ export function setOnCampaignEnd(callback: CampaignEndCallback): void {
  * Generate campaign stages
  */
 function generateCampaignStages(config: CampaignConfig): CampaignStage[] {
-  const allCharacters: CharacterId[] = getCharacterIds();
-  const availableOpponents = allCharacters.filter((c) => c !== config.playerCharacter);
+  const releaseOpponents = getReleaseRosterIds().filter((id) => id !== config.playerCharacter);
+  const themes: readonly StageTheme[] = ['neon_streets', 'data_cathedral', 'philosophers_throne'];
 
-  const difficulties: readonly AIDifficulty[] =
-    config.difficulty === 'hard'
-      ? ['medium', 'hard', 'hard', 'hard']
-      : ['easy', 'medium', 'medium', 'hard'];
+  return STAGE_ONE_ENCOUNTERS.map((encounter, index): CampaignStage => {
+    const theme = themes[index] ?? 'philosophers_throne';
+    const opponent = config.randomizeOpponents
+      ? getStageOpponent(releaseOpponents, index, config.playerCharacter)
+      : encounter.enemyCharacterId;
+    const difficulty =
+      config.difficulty === 'hard'
+        ? promoteDifficulty(encounter.aiDifficulty)
+        : encounter.aiDifficulty;
 
-  const themes: StageTheme[] = [
-    'neon_streets',
-    'data_cathedral',
-    'algorithmic_arena',
-    'philosophers_throne',
-  ];
-
-  return themes.map(
-    (theme, i): CampaignStage => ({
-      id: `stage_${i + 1}`,
-      name: getStageName(theme),
-      description: getStageDescription(theme),
+    return {
+      id: `babylon_${encounter.mode.id}`,
+      name: encounter.title,
+      description: encounter.note,
       theme,
-      opponent: getStageOpponent(availableOpponents, i, config.playerCharacter),
-      difficulty: difficulties[i] ?? difficulties.at(-1) ?? 'medium',
-      clues: generateStageClues(theme, i),
-      trial: generateStageTrial(theme, i),
+      opponent,
+      difficulty,
+      clues: generateStageClues(theme, index),
+      trial: generateStageTrial(theme, index),
       background: getStageBackground(theme),
       reward: {
-        baseXP: 100 + i * 25,
-        bonusXPForPerfect: 50 + i * 25,
+        baseXP: 100 + index * 25,
+        bonusXPForPerfect: 50 + index * 25,
       },
-    })
-  );
+    };
+  });
+}
+
+function promoteDifficulty(difficulty: AIDifficulty): AIDifficulty {
+  return difficulty === 'easy' ? 'medium' : 'hard';
 }
 
 function getStageOpponent(
@@ -497,26 +712,6 @@ function getStageOpponent(
   }
 
   return availableOpponents[index % availableOpponents.length] ?? playerCharacter;
-}
-
-function getStageName(theme: StageTheme): string {
-  const names: Record<StageTheme, string> = {
-    neon_streets: 'Neon District',
-    data_cathedral: 'Cathedral of Data',
-    algorithmic_arena: 'Algorithmic Arena',
-    philosophers_throne: "Philosopher's Throne",
-  };
-  return names[theme];
-}
-
-function getStageDescription(theme: StageTheme): string {
-  const descriptions: Record<StageTheme, string> = {
-    neon_streets: 'Where truth flickers in electric signs',
-    data_cathedral: 'Sacred algorithms watch over the faithful',
-    algorithmic_arena: 'Combat optimized for maximum spectacle',
-    philosophers_throne: 'The ultimate proving ground',
-  };
-  return descriptions[theme];
 }
 
 function getStageBackground(theme: StageTheme): StageBackground {
@@ -555,4 +750,160 @@ function getStageBackground(theme: StageTheme): StageBackground {
     },
   };
   return backgrounds[theme];
+}
+
+function isCampaignState(value: unknown): value is CampaignState {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<CampaignState>;
+  const characterIds = new Set(getCharacterIds());
+  const themes = new Set<StageTheme>([
+    'neon_streets',
+    'data_cathedral',
+    'algorithmic_arena',
+    'philosophers_throne',
+  ]);
+
+  if (
+    candidate.schemaVersion !== 2 ||
+    candidate.routeId !== 'babylon' ||
+    !Number.isInteger(candidate.currentStageIndex) ||
+    (candidate.currentStageIndex ?? -1) < 0 ||
+    (candidate.currentStageIndex ?? STAGE_ONE_ENCOUNTERS.length) >= STAGE_ONE_ENCOUNTERS.length ||
+    !candidate.playerCharacter ||
+    !characterIds.has(candidate.playerCharacter) ||
+    !Array.isArray(candidate.stages) ||
+    candidate.stages.length !== STAGE_ONE_ENCOUNTERS.length ||
+    !Array.isArray(candidate.trialHistory) ||
+    !Array.isArray(candidate.claimedRewardIds) ||
+    typeof candidate.currentStageCleared !== 'boolean' ||
+    typeof candidate.isActive !== 'boolean' ||
+    typeof candidate.isComplete !== 'boolean' ||
+    !Number.isFinite(candidate.finalScore)
+  ) {
+    return false;
+  }
+
+  if (
+    (candidate.isActive && candidate.isComplete) ||
+    (candidate.isComplete &&
+      (candidate.isActive ||
+        candidate.currentStageIndex !== STAGE_ONE_ENCOUNTERS.length - 1 ||
+        !candidate.currentStageCleared))
+  ) {
+    return false;
+  }
+
+  const releaseRoster = new Set(getReleaseRosterIds());
+  if (!candidate.stages.every((stage) => releaseRoster.has(stage.opponent))) {
+    return false;
+  }
+
+  if (
+    !candidate.stages.every(
+      (stage) =>
+        Boolean(stage) &&
+        typeof stage.id === 'string' &&
+        typeof stage.name === 'string' &&
+        themes.has(stage.theme) &&
+        characterIds.has(stage.opponent) &&
+        Array.isArray(stage.clues) &&
+        Boolean(stage.trial) &&
+        Array.isArray(stage.trial.options)
+    )
+  ) {
+    return false;
+  }
+
+  const stats = candidate.playerStats;
+  if (
+    !stats ||
+    !Number.isInteger(stats.level) ||
+    stats.level < 1 ||
+    !Number.isFinite(stats.xp) ||
+    stats.xp < 0 ||
+    !(Number.isFinite(stats.xpToNextLevel) || stats.xpToNextLevel === Number.POSITIVE_INFINITY) ||
+    !Number.isFinite(stats.totalXP) ||
+    stats.totalXP < 0 ||
+    !Number.isInteger(stats.totalFightsWon) ||
+    stats.totalFightsWon < 0 ||
+    stats.totalFightsWon > STAGE_ONE_ENCOUNTERS.length ||
+    !Number.isInteger(stats.totalTrialsPassed) ||
+    stats.totalTrialsPassed < 0 ||
+    !Number.isFinite(stats.maxComboAchieved) ||
+    stats.maxComboAchieved < 0 ||
+    !Array.isArray(stats.appliedUpgrades) ||
+    !Array.isArray(stats.activeBuffs)
+  ) {
+    return false;
+  }
+
+  const upgradeIds = new Set(Object.keys(UPGRADES));
+  const appliedUpgradeIds = new Set<string>();
+  const validAppliedUpgrades = stats.appliedUpgrades.every((upgrade) => {
+    if (
+      !upgrade ||
+      typeof upgrade.id !== 'string' ||
+      !upgradeIds.has(upgrade.id) ||
+      appliedUpgradeIds.has(upgrade.id) ||
+      !upgrade.appliedAt ||
+      !Number.isInteger(upgrade.appliedAt.stage) ||
+      !Number.isInteger(upgrade.appliedAt.level)
+    ) {
+      return false;
+    }
+    appliedUpgradeIds.add(upgrade.id);
+    return true;
+  });
+  if (!validAppliedUpgrades) return false;
+
+  if (
+    !stats.activeBuffs.every(
+      (buff) =>
+        Boolean(buff) &&
+        typeof buff.id === 'string' &&
+        typeof buff.name === 'string' &&
+        ['damage', 'defense', 'speed', 'special'].includes(buff.type) &&
+        Number.isFinite(buff.value) &&
+        (buff.duration === 'permanent' || buff.duration === 'next_fight')
+    )
+  ) {
+    return false;
+  }
+
+  if (
+    candidate.claimedRewardIds.length > 1 ||
+    !candidate.claimedRewardIds.every(
+      (rewardId) =>
+        typeof rewardId === 'string' && STAGE_ONE_REWARD_IDS.some((allowed) => allowed === rewardId)
+    )
+  ) {
+    return false;
+  }
+
+  const seenTrials = new Set<string>();
+  if (
+    !candidate.trialHistory.every((entry) => {
+      if (
+        !entry ||
+        typeof entry.trialId !== 'string' ||
+        !Number.isInteger(entry.stageIndex) ||
+        entry.stageIndex < 0 ||
+        entry.stageIndex >= STAGE_ONE_ENCOUNTERS.length ||
+        !Number.isFinite(entry.score) ||
+        !['idealist', 'pragmatist', 'cynic', 'neutral'].includes(entry.stance) ||
+        !entry.consequence ||
+        !Number.isFinite(entry.consequence.value)
+      ) {
+        return false;
+      }
+      const key = `${entry.stageIndex}:${entry.trialId}`;
+      if (seenTrials.has(key)) return false;
+      seenTrials.add(key);
+      return true;
+    })
+  ) {
+    return false;
+  }
+
+  return true;
 }

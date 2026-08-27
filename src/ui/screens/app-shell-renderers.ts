@@ -3,8 +3,6 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH } from '@/app/config';
 import type { CharacterId } from '@/content/characters/character-data';
 import { getCharacter, getCharacterNormalChain } from '@/content/characters/character-data';
 import { getEnemyVisual } from '@/content/enemies/enemy-visual-data';
-import { type ItemId, getItem } from '@/content/items/item-data';
-import { getItemIcon } from '@/content/items/item-icon-data';
 import { getSpecialsForCharacter } from '@/content/specials/special-data';
 
 import { PLAYER1_BINDINGS, PLAYER2_BINDINGS, type InputBinding, type PlayerInput } from '@/core';
@@ -57,28 +55,6 @@ function command(id: string, label: string, keyboard: string, priority = 0): Arc
   return { id, label, inputs: { keyboard }, priority };
 }
 
-const itemAtlasImages = new Map<string, HTMLImageElement>();
-
-function renderItemIcon(
-  ctx: CanvasRenderingContext2D,
-  itemId: ItemId,
-  x: number,
-  y: number,
-  size: number
-): boolean {
-  const icon = getItemIcon(itemId);
-  if (!icon) return false;
-  let atlas = itemAtlasImages.get(icon.atlasPath);
-  if (!atlas) {
-    atlas = new Image();
-    atlas.src = icon.atlasPath;
-    itemAtlasImages.set(icon.atlasPath, atlas);
-  }
-  if (!atlas.complete || atlas.naturalWidth === 0) return false;
-  ctx.drawImage(atlas, icon.column * 128, icon.row * 128, 128, 128, x, y, size, size);
-  return true;
-}
-
 function renderCharacterSpritePreview(
   ctx: CanvasRenderingContext2D,
   characterId: CharacterId,
@@ -120,70 +96,12 @@ export function renderLoading(ctx: CanvasRenderingContext2D): void {
   ctx.fillText('INITIALIZING...', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 10);
 }
 
-export function renderStartScreen(ctx: CanvasRenderingContext2D): void {
-  drawArcadeBackdrop(ctx);
-  drawArcadeScreenTitle(ctx, {
-    eyebrow: 'Babylon public argument network // channel 01',
-    title: 'Ethic Brawl',
-    subtitle: 'Philosophical arena · authored fighters · unstable convictions',
-    y: 72,
-    titleSize: 58,
-  });
-
-  drawArcadePanel(ctx, {
-    x: CANVAS_WIDTH / 2 - 220,
-    y: 250,
-    width: 440,
-    height: 132,
-    accent: ETHIC_UI.warning,
-    strong: true,
-    label: 'Open transmission',
-  });
-  ctx.font = `800 24px ${ARCADE_UI_FONT}`;
-  ctx.fillStyle = ETHIC_UI.text;
-  ctx.textAlign = 'center';
-  ctx.fillText('ENTER  //  START GAME', CANVAS_WIDTH / 2, 310);
-
-  ctx.font = `12px ${ARCADE_UI_FONT}`;
-  ctx.fillStyle = ETHIC_UI.muted;
-  ctx.fillText('ATTACK ALSO CONFIRMS', CANVAS_WIDTH / 2, 342);
-
-  drawArcadeChip(ctx, {
-    x: CANVAS_WIDTH / 2 - 154,
-    y: 406,
-    width: 92,
-    text: 'Local VS',
-    accent: ETHIC_UI.accent,
-    align: 'center',
-  });
-  drawArcadeChip(ctx, {
-    x: CANVAS_WIDTH / 2,
-    y: 406,
-    width: 116,
-    text: 'AI Review',
-    accent: ETHIC_UI.accentAlt,
-    align: 'center',
-  });
-  drawArcadeChip(ctx, {
-    x: CANVAS_WIDTH / 2 + 154,
-    y: 406,
-    width: 108,
-    text: 'Babylon',
-    accent: ETHIC_UI.warning,
-    align: 'center',
-  });
-  drawArcadeCommandBar(ctx, [
-    command('continue', 'continue', 'Enter / Attack', 10),
-    command('help', 'controls', 'Shift + /'),
-  ]);
-}
-
 export function renderMainMenu(ctx: CanvasRenderingContext2D, selectedIndex: number): void {
   const options = ['VERSUS // LOCAL', 'AI VS AI // SHOWCASE', 'STORY // BABYLON', 'SETTINGS'];
   const descriptions = [
-    'Two players · full release roster · authored command kits',
-    'Full coded roster · autonomous motion and animation review',
-    'Three encounters · persistent wave pressure · one complete route',
+    'Two players · 13 release fighters · authored command kits',
+    '18 runtime fighters · autonomous animation lab',
+    '13 release fighters · 3 encounters · stable checkpoints',
     'Gameplay, accessibility, and remappable controls',
   ];
   drawArcadeBackdrop(ctx);
@@ -213,6 +131,7 @@ export function renderMainMenu(ctx: CanvasRenderingContext2D, selectedIndex: num
   ctx.font = `12px ${ARCADE_UI_FONT}`;
   ctx.fillStyle = ETHIC_UI.muted;
   ctx.fillText(descriptions[selectedIndex] ?? '', CANVAS_WIDTH / 2, panelY + 278);
+
   drawArcadeCommandBar(ctx, [
     command('navigate', 'navigate', 'W / S', 10),
     command('confirm', 'confirm', 'Enter', 9),
@@ -242,9 +161,9 @@ export function renderCharacterSelect(
           : 'SELECT PLAYER 2';
   const subtitle =
     gameMode === 'stage'
-      ? 'Route 01/06 active · Babylon deployment roster'
+      ? `${characterIds.length} release fighters · 3 encounters · checkpoints`
       : gameMode === 'ai-vs-ai'
-        ? 'Animation lab · both sides computer controlled'
+        ? `${characterIds.length} runtime fighters · autonomous laboratory`
         : phase === 1
           ? 'Lock the first doctrine profile'
           : 'Lock the opposing doctrine profile';
@@ -253,7 +172,7 @@ export function renderCharacterSelect(
       gameMode === 'stage'
         ? 'Campaign uplink // route selection'
         : gameMode === 'ai-vs-ai'
-          ? 'Autonomous review // roster lab'
+          ? 'Autonomous review // developer runtime roster lab'
           : 'Local versus // fighter routing',
     title,
     subtitle,
@@ -622,121 +541,6 @@ export function renderStageProgress(
   ctx.restore();
 }
 
-export function renderTrial(
-  ctx: CanvasRenderingContext2D,
-  rewardItemIds: readonly ItemId[],
-  selectedIndex: number
-): void {
-  drawArcadeBackdrop(ctx);
-  drawArcadePanel(ctx, {
-    x: CANVAS_WIDTH / 2 - 300,
-    y: 78,
-    width: 600,
-    height: 374,
-    accent: ETHIC_UI.warning,
-    strong: true,
-    label: 'Intermission protocol',
-  });
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 42px "Courier New", monospace';
-  ctx.fillStyle = '#FF9F1C';
-  ctx.fillText('TRIAL OF CONVICTION', CANVAS_WIDTH / 2, 132);
-  ctx.font = '14px "Courier New", monospace';
-  ctx.fillStyle = '#D7CDE2';
-  ctx.fillText(
-    'Babylon yields one artifact. Choose what the argument leaves behind.',
-    CANVAS_WIDTH / 2,
-    162
-  );
-
-  rewardItemIds.forEach((itemId, index) => {
-    const item = getItem(itemId);
-    const active = index === selectedIndex;
-    const x = 204 + index * 188;
-    const y = 190;
-    drawArcadePanel(ctx, {
-      x,
-      y,
-      width: 176,
-      height: 184,
-      accent: active ? ETHIC_UI.accent : ETHIC_UI.muted,
-      strong: active,
-    });
-    if (!renderItemIcon(ctx, itemId, x + 56, y + 14, 64)) {
-      ctx.fillStyle = active ? ETHIC_UI.accent : ETHIC_UI.muted;
-      ctx.fillRect(x + 68, y + 28, 40, 40);
-    }
-    ctx.font = 'bold 11px "Courier New", monospace';
-    ctx.fillStyle = active ? '#FFFFFF' : '#D7CDE2';
-    ctx.textAlign = 'center';
-    ctx.fillText(item.name.toUpperCase().slice(0, 22), x + 88, y + 96);
-    ctx.font = 'bold 9px "Courier New", monospace';
-    ctx.fillStyle = active ? ETHIC_UI.warning : ETHIC_UI.muted;
-    ctx.fillText(item.category.replace('_', ' ').toUpperCase(), x + 88, y + 116);
-    ctx.font = '9px "Courier New", monospace';
-    ctx.fillStyle = '#B8A9C9';
-    drawWrappedText(ctx, item.description, x + 88, y + 138, 150, 11, 3);
-  });
-
-  ctx.font = 'bold 13px "Courier New", monospace';
-  ctx.fillStyle = '#39FF14';
-  ctx.fillText('D-PAD CHOOSE · CONFIRM CLAIM · CANCEL DECLINE', CANVAS_WIDTH / 2, 422);
-}
-
-export function renderUpgrade(ctx: CanvasRenderingContext2D, itemId: ItemId | null): void {
-  drawArcadeBackdrop(ctx);
-  drawArcadePanel(ctx, {
-    x: CANVAS_WIDTH / 2 - 270,
-    y: 90,
-    width: 540,
-    height: 350,
-    accent: ETHIC_UI.accent,
-    strong: true,
-    label: 'Doctrine modified',
-  });
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 42px "Courier New", monospace';
-  ctx.fillStyle = '#39FF14';
-  ctx.fillText('UPGRADE ACQUIRED', CANVAS_WIDTH / 2, 170);
-  const item = itemId ? getItem(itemId) : null;
-  if (item && itemId) {
-    renderItemIcon(ctx, itemId, CANVAS_WIDTH / 2 - 42, 194, 84);
-    ctx.font = 'bold 20px "Courier New", monospace';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(item.name.toUpperCase(), CANVAS_WIDTH / 2, 304);
-    ctx.font = '12px "Courier New", monospace';
-    ctx.fillStyle = '#B8A9C9';
-    drawWrappedText(ctx, item.description, CANVAS_WIDTH / 2, 328, 430, 15, 2);
-  }
-  ctx.fillStyle = '#B8A9C9';
-  ctx.font = '14px "Courier New", monospace';
-  ctx.fillText('Press CONFIRM to archive the Babylon clear', CANVAS_WIDTH / 2, 392);
-}
-
-export function renderPauseScreen(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = 'rgba(26, 10, 46, 0.8)';
-  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  drawArcadePanel(ctx, {
-    x: CANVAS_WIDTH / 2 - 230,
-    y: CANVAS_HEIGHT / 2 - 96,
-    width: 460,
-    height: 192,
-    accent: ETHIC_UI.accentAlt,
-    strong: true,
-    label: 'Simulation held',
-  });
-
-  ctx.font = 'bold 48px "Courier New", monospace';
-  ctx.fillStyle = '#FF00FF';
-  ctx.textAlign = 'center';
-  ctx.fillText('PAUSED', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
-
-  ctx.font = '20px "Courier New", monospace';
-  ctx.fillStyle = '#00F5FF';
-  ctx.fillText('Press ESC or CANCEL to resume', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 50);
-  ctx.fillText('Press Shift+/ (?) for controls', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 80);
-}
-
 export interface ResultsViewModel {
   gameMode: GameMode;
   player1Name: string;
@@ -815,11 +619,7 @@ export function renderResults(
     if (stageCleared) {
       ctx.font = 'bold 11px "Courier New", monospace';
       ctx.fillStyle = '#B8A9C9';
-      ctx.fillText(
-        'NEXT ROUTE PREVIEW: BABYLON — POSTAPOCALYPSE · LOCKED FOR A LATER RELEASE',
-        CANVAS_WIDTH / 2,
-        264
-      );
+      ctx.fillText('RUN ARCHIVED · RETURN TO THE MAIN MENU WHEN READY', CANVAS_WIDTH / 2, 264);
     }
   }
 
@@ -843,7 +643,7 @@ export function renderResults(
     ctx.fillStyle = '#39FF14';
     ctx.fillText('CONFIRM: Retry this wave', CANVAS_WIDTH / 2, 442);
     ctx.fillStyle = '#B8A9C9';
-    ctx.fillText('CANCEL: Return to menu', CANVAS_WIDTH / 2, 478);
+    ctx.fillText('CANCEL: Abandon Story run', CANVAS_WIDTH / 2, 478);
   } else if (aiShowcase) {
     ctx.fillStyle = '#39FF14';
     ctx.fillText('CONFIRM: Run another review', CANVAS_WIDTH / 2, 442);
@@ -853,10 +653,15 @@ export function renderResults(
     ctx.fillStyle = '#39FF14';
     ctx.fillText('Press CONFIRM to continue', CANVAS_WIDTH / 2, 458);
   }
-  drawArcadeCommandBar(ctx, [
-    command('confirm', 'continue', 'Confirm', 10),
-    command('cancel', 'return', 'Cancel'),
-  ]);
+  drawArcadeCommandBar(
+    ctx,
+    stageDefeat || aiShowcase
+      ? [
+          command('confirm', stageDefeat ? 'retry' : 'run again', 'Confirm', 10),
+          command('cancel', stageDefeat ? 'abandon run' : 'return', 'Cancel'),
+        ]
+      : [command('confirm', 'continue', 'Confirm', 10)]
+  );
 }
 
 function formatBindingKeys(keys: string[]): string {

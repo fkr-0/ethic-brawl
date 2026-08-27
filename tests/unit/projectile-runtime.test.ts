@@ -55,9 +55,15 @@ describe('projectile runtime', () => {
     });
 
     const before = p2.health;
+    const hits: Array<{ attacker: string; target: string; type: string }> = [];
+    controller.setOnHit((attacker, target, result) => {
+      hits.push({ attacker, target, type: result.type });
+    });
+
     controller.update(16, emptyInput, emptyInput);
 
     expect(p2.health).toBeLessThan(before);
     expect(controller.getState()?.projectiles).toHaveLength(0);
+    expect(hits).toEqual([{ attacker: 'p1', target: 'p2', type: 'hit' }]);
   });
 });

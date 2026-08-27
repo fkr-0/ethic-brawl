@@ -21,7 +21,7 @@ characters:
     role: "control zoner"
     element_mechanic: "beams, grids, reveal/silence"
     first_4_mvp_moves: ["B>A", "BvA", "B<J", "BvJ"]
-    note: "Existing repo spelling also contains focault; normalize future character pack to foucault while preserving aliases."
+    note: "Canonical ID is foucault. Historical focault filenames are retained only inside immutable render provenance where their original source hash is recorded."
   - id: deleuze_guattari
     role: "swarm / field chaos"
     element_mechanic: "rhizome chains, assemblage cyclones"
@@ -74,4 +74,4 @@ characters:
     role: "high-risk bruiser"
     element_mechanic: "hammer, abyss, lightning/fire storm"
     first_4_mvp_moves: ["B>A", "B<A", "B>J", "BvJ"]
-    note: "roadmap-derived only; no existing source sheet or prompt stats were found in repo"
+    note: "Runtime-backed with core, production extended, and complete Animation-v2 source banks; the extended bank is assembled from authored Nietzsche render cells under the generated extended_4x4 contract."

@@ -19,7 +19,7 @@ test('certifies resize, suspend/resume, context restoration, sustained memory an
   page,
   browserName,
 }) => {
-  const sessionSeconds = Math.max(2, Number(process.env.ARCADE_LONG_SESSION_SECONDS ?? 5));
+  const sessionSeconds = Math.max(20, Number(process.env.ARCADE_LONG_SESSION_SECONDS ?? 20));
   test.setTimeout(sessionSeconds * 1_000 + 75_000);
   const rendererErrors: string[] = [];
   const missingRosterAssets: string[] = [];
@@ -71,6 +71,7 @@ test('certifies resize, suspend/resume, context restoration, sustained memory an
     heap:
       (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory
         ?.usedJSHeapSize ?? null,
+    resources: performance.getEntriesByType('resource').length,
   }));
   await page.waitForTimeout(sessionSeconds * 1_000);
   const after = await page.evaluate(() => ({
@@ -84,12 +85,20 @@ test('certifies resize, suspend/resume, context restoration, sustained memory an
     uploadLast: Number(
       document.querySelector('#ethic-pixi-bridge')?.getAttribute('data-upload-last-bytes') ?? 0
     ),
+    resources: performance.getEntriesByType('resource').length,
+    bridgeSamples: window.__ETHIC_BRAWL_E2E__?.getSnapshot().renderer.bridgePerformance?.count ?? 0,
+    bridgeP95Ms:
+      window.__ETHIC_BRAWL_E2E__?.getSnapshot().renderer.bridgePerformance?.p95Ms ?? null,
   }));
   expect(after.frame).toBeGreaterThan(before.frame);
   // Context restoration is allowed to recreate GPU textures, so the cumulative
   // p95 can legitimately retain those bounded uploads. The release invariant is
   // that steady-state frames stop uploading once restoration has settled.
   expect(after.uploadLast).toBe(0);
+  expect(after.resources).toBe(before.resources);
+  expect(after.bridgeSamples).toBeGreaterThanOrEqual(120);
+  expect(after.bridgeP95Ms).not.toBeNull();
+  expect(after.bridgeP95Ms ?? Number.POSITIVE_INFINITY).toBeLessThan(80);
   if (before.heap !== null && after.heap !== null) {
     expect(after.heap - before.heap).toBeLessThan(64 * 1024 * 1024);
   }
@@ -102,6 +111,7 @@ test('certifies resize, suspend/resume, context restoration, sustained memory an
   await page.evaluate(() => window.__ETHIC_BRAWL_E2E__?.destroyBridge());
   await expect(page.locator('#ethic-pixi-bridge')).toHaveCount(0);
   expect(rendererErrors).toEqual([]);
+  expect(missingRosterAssets).toEqual([]);
   console.info('Ethic lifecycle certification', {
     browserName,
     sessionSeconds,

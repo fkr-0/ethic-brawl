@@ -1,6 +1,15 @@
-version: 1
-source: assets/sprites/prompt.yml
-purpose: Full roster animation and sprite-sheet prompt pack
+version: 2
+source: characters/roster-specialization.yml
+purpose: Canonical 18-fighter roster animation and sprite-sheet contract
+
+contracts:
+  canonical_runtime_roster: 18
+  polished_release_selection: 13
+  release_selection_source: src/content/characters/release-roster.ts
+  note: >-
+    The runtime/content roster and the curated release-selection roster are different contracts.
+    Do not remove coded fighters to make these counts match. The historical 16-fighter target and
+    the former 10-character prompt subset are obsolete.
 
 controls:
   style: little-fighter-classic
@@ -35,6 +44,10 @@ sprite_sheets:
       - [Run_Jump_Start, Run_Jump_Air, Run_Jump_Attack, Run_Jump_Land]
       - [Block_Stand, Block_Hit, Hurt_Light, Hurt_Heavy]
       - [Knockdown, Getup_1, Getup_2, Victory_Pose]
+    note: >-
+      This legacy layout remains the default compatibility profile. Character-specific generated
+      render jobs may define a different semantic extended bank; runtime descriptors must map those
+      banks explicitly rather than assuming this frame meaning.
 
 global_animation_guidelines:
   fps:
@@ -52,33 +65,21 @@ global_animation_guidelines:
     - No modern logos; period-inspired props and symbols only.
 
 roster:
-  - id: focault
-    title: Michel Foucault
-    file: characters/focault.md
-  - id: aristotle
-    title: Aristotle
-    file: characters/aristotle.md
-  - id: socrates
-    title: Socrates
-    file: characters/socrates.md
-  - id: aquinas
-    title: Thomas Aquinas
-    file: characters/aquinas.md
-  - id: anselm
-    title: Anselm of Canterbury
-    file: characters/anselm.md
-  - id: marx
-    title: Karl Marx
-    file: characters/marx.md
-  - id: bakunin
-    title: Mikhail Bakunin
-    file: characters/bakunin.md
-  - id: schmitt
-    title: Carl Schmitt
-    file: characters/schmitt.md
-  - id: kant
-    title: Immanuel Kant
-    file: characters/kant.md
-  - id: hegel
-    title: Hegel
-    file: characters/hegel.md
+  - {id: camus, title: Albert Camus, file: characters/camus/datasheet.yml}
+  - {id: leibniz, title: Gottfried Wilhelm Leibniz, file: characters/leibniz/datasheet.yml}
+  - {id: machiavelli, title: Niccolo Machiavelli, file: characters/machiavelli/datasheet.yml}
+  - {id: diogenes, title: Diogenes of Sinope, file: characters/diogenes/datasheet.yml}
+  - {id: aristotle, title: Aristotle, file: characters/aristotle/datasheet.yml}
+  - {id: aquinas, title: Thomas Aquinas, file: characters/aquinas/datasheet.yml}
+  - {id: anselm, title: Anselm of Canterbury, file: characters/anselm/datasheet.yml}
+  - {id: hegel, title: G.W.F. Hegel, file: characters/hegel/datasheet.yml}
+  - {id: nietzsche, title: Friedrich Nietzsche, file: characters/nietzsche/datasheet.yml}
+  - {id: foucault, title: Michel Foucault, file: characters/foucault/datasheet.yml}
+  - {id: deleuze_guattari, title: Gilles Deleuze / Felix Guattari, file: characters/deleuze_guattari/datasheet.yml}
+  - {id: marx, title: Karl Marx, file: characters/marx/datasheet.yml}
+  - {id: bakunin, title: Mikhail Bakunin, file: characters/bakunin/datasheet.yml}
+  - {id: schmitt, title: Carl Schmitt, file: characters/schmitt/datasheet.yml}
+  - {id: socrates, title: Socrates, file: characters/socrates/datasheet.yml}
+  - {id: kant, title: Immanuel Kant, file: characters/kant/datasheet.yml}
+  - {id: kierkegaard, title: Soren Kierkegaard, file: characters/kierkegaard/datasheet.yml}
+  - {id: stirner, title: Max Stirner, file: characters/stirner/datasheet.yml}

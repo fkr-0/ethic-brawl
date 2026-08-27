@@ -30,15 +30,17 @@ export interface SceneManagerConfig {
 
 const VALID_TRANSITIONS: Record<SceneName, SceneName[]> = {
   loading: ['start'],
-  start: ['character-select', 'settings', 'loading'],
+  // Story resume checkpoints are entered from the menu after their persisted
+  // campaign snapshot has been restored and validated by the app shell.
+  start: ['character-select', 'stage-intro', 'fight', 'trial', 'upgrade', 'results', 'settings'],
   'character-select': ['stage-intro', 'fight', 'start'],
   'stage-intro': ['fight'],
   fight: ['stage-intro', 'results', 'trial', 'pause'],
-  trial: ['results', 'upgrade'],
-  upgrade: ['stage-intro', 'results', 'start'],
-  results: ['start', 'stage-intro', 'character-select'],
-  pause: ['fight', 'start'],
-  settings: ['start'],
+  trial: ['upgrade'],
+  upgrade: ['results'],
+  results: ['start', 'stage-intro', 'fight'],
+  pause: ['fight', 'settings', 'start'],
+  settings: ['start', 'pause'],
 };
 
 export function createSceneManager(config: SceneManagerConfig) {

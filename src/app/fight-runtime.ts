@@ -5,6 +5,7 @@ import {
   type FightRuleSet,
   type FightState,
   Fighter,
+  type FighterStats,
   type PlayerInput,
   createFightController,
 } from '@/game';
@@ -49,6 +50,9 @@ export interface FightRuntimeOptions {
   player1AIDifficulty?: AIDifficulty;
   player2AIDifficulty?: AIDifficulty;
   fightRules?: FightRuleSet;
+  /** Authoritative progression-adjusted stats for the next initialized fighter. */
+  player1Stats?: FighterStats;
+  player2Stats?: FighterStats;
 }
 
 export interface FightCharacterSelection {
@@ -98,9 +102,32 @@ const EMPTY_FIGHT_INPUT: PlayerInput = {
   specialPressed: false,
 };
 
-function createInitialFighters(selection: FightCharacterSelection) {
-  const player1 = new Fighter('p1', selection.player1, 1, getCharacter(selection.player1), 240, 1);
-  const player2 = new Fighter('p2', selection.player2, 2, getCharacter(selection.player2), 720, 1);
+function createInitialFighters(
+  selection: FightCharacterSelection,
+  options: Pick<FightRuntimeOptions, 'player1Stats' | 'player2Stats'> = {}
+) {
+  const player1Character = getCharacter(selection.player1);
+  const player2Character = getCharacter(selection.player2);
+  const player1 = new Fighter(
+    'p1',
+    selection.player1,
+    1,
+    options.player1Stats
+      ? { ...player1Character, baseStats: { ...options.player1Stats } }
+      : player1Character,
+    240,
+    1
+  );
+  const player2 = new Fighter(
+    'p2',
+    selection.player2,
+    2,
+    options.player2Stats
+      ? { ...player2Character, baseStats: { ...options.player2Stats } }
+      : player2Character,
+    720,
+    1
+  );
   return { player1, player2 };
 }
 
@@ -127,7 +154,7 @@ export function createFightRuntime() {
       player2AIDifficulty = requestedDifficulty;
       player2AI = createAIController(AI_DIFFICULTY_CONFIG[player2AIDifficulty]);
     }
-    const { player1, player2 } = createInitialFighters(selection);
+    const { player1, player2 } = createInitialFighters(selection, options);
     clearFighterAnimationCache();
     player1AI.reset();
     player2AI.reset();
@@ -254,6 +281,8 @@ export function createFightRuntime() {
     update,
     render,
     reset,
+    pause: controller.pause,
+    resume: controller.resume,
     startNextRound,
     hasRoundWinner,
     getResult,

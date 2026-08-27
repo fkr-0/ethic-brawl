@@ -1,0 +1,251 @@
+{
+  "schema": "arcade-atlas-project/v1",
+  "version": 1,
+  "id": "ethic-brawl-bakunin",
+  "runtime": {
+    "manifestFile": "sprites.runtime.json",
+    "manifest": {
+      "version": "1.0.0",
+      "sheets": [
+        {
+          "id": "bakunin-authoring-source",
+          "file": "../../assets/sprites/roster/bakunin/source/bakunin_core_4x4.png",
+          "frameSize": [
+            512,
+            546
+          ],
+          "animations": {
+            "source_grid": {
+              "frames": 1,
+              "fps": 1,
+              "order": [
+                0
+              ],
+              "loop": false,
+              "tags": [
+                "ethic-brawl",
+                "authoring-reference",
+                "non-uniform-source-layout"
+              ]
+            }
+          },
+          "source": {
+            "adapter": "ethic-brawl-source-authoring",
+            "sourceManifest": "sprite-grid-manifest.json",
+            "expectedSourceLabel": "4x4",
+            "exactGridGeometry": false,
+            "timingAuthority": "ethic-brawl-local-sprite-manifest"
+          }
+        }
+      ]
+    }
+  },
+  "instructions": [
+    {
+      "id": "bakunin-authoring-source-sheet-role",
+      "namespace": "core",
+      "kind": "sheet-role",
+      "mode": "required",
+      "target": {
+        "sheet": "bakunin-authoring-source"
+      },
+      "data": {
+        "role": "fighter"
+      }
+    },
+    {
+      "id": "bakunin-authoring-source-ground-anchor",
+      "namespace": "core",
+      "kind": "anchor-point",
+      "mode": "default",
+      "target": {
+        "sheet": "bakunin-authoring-source",
+        "animation": "*"
+      },
+      "data": {
+        "role": "ground-contact",
+        "policy": "feet-center"
+      }
+    },
+    {
+      "id": "facing-policy",
+      "namespace": "app.ethic-brawl",
+      "kind": "fighter-facing-policy",
+      "mode": "required",
+      "target": {
+        "sheet": "bakunin-authoring-source"
+      },
+      "data": {
+        "default": "right",
+        "mirroringOwnedByGame": true
+      }
+    }
+  ],
+  "extensions": {
+    "app.ethic-brawl": {
+      "character": "bakunin",
+      "orientationDefault": "right",
+      "promptPack": "characters/bakunin/prompts.yml",
+      "datasheet": "characters/bakunin/datasheet.yml",
+      "authoringProjection": "4x4-grid-addressing",
+      "authoringPreviewFps": 12,
+      "timingAuthority": "ethic-brawl-local-sprite-manifest",
+      "sourceStatus": "prompt-first with roster placeholder source sheet",
+      "runtimeResolvable": true,
+      "plannedGrids": [
+        {
+          "id": "bakunin_grid01_movement",
+          "output": "characters/bakunin/sprites/bakunin_grid01_movement.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "idle": [
+              1,
+              2
+            ],
+            "hurt": [
+              3,
+              4
+            ],
+            "walk": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "run": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "jump": [
+              13,
+              14
+            ],
+            "run_jump": [
+              15
+            ],
+            "ko": [
+              16
+            ]
+          }
+        },
+        {
+          "id": "bakunin_grid02_fighting",
+          "output": "characters/bakunin/sprites/bakunin_grid02_fighting.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "basic_attack": [
+              1,
+              2,
+              3
+            ],
+            "running_attack": [
+              4,
+              5,
+              6
+            ],
+            "jumping_running_attack": [
+              7,
+              8,
+              9
+            ],
+            "running_evasion_block": [
+              10,
+              11,
+              12
+            ],
+            "block": [
+              13,
+              14
+            ],
+            "win": [
+              15,
+              16
+            ]
+          }
+        },
+        {
+          "id": "bakunin_grid03_throws_consumes_swings",
+          "output": "characters/bakunin/sprites/bakunin_grid03_throws_consumes_swings.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "throw": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "consume_use": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "swing": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "special_keyposes": [
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        },
+        {
+          "id": "bakunin_grid04_specials",
+          "output": "characters/bakunin/sprites/bakunin_grid04_specials.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "BFA_anarch_bomb": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "BDA_molotov_groundfire": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "BFJ_insurrection_dash": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "BDJ_no_masters_firestorm": [
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        }
+      ],
+      "missingOutputs": [
+        "characters/bakunin/sprites/bakunin_grid01_movement.png",
+        "characters/bakunin/sprites/bakunin_grid02_fighting.png",
+        "characters/bakunin/sprites/bakunin_grid03_throws_consumes_swings.png",
+        "characters/bakunin/sprites/bakunin_grid04_specials.png"
+      ]
+    }
+  },
+  "provenance": {
+    "producer": "scripts/generate-atls-projects.mjs",
+    "source": "sprite-grid-manifest.json",
+    "sourceReferences": [
+      "assets/sprites/roster/bakunin/source/bakunin_core_4x4.png",
+      "assets/sprites/roster/bakunin/source/bakunin_extended_4x4.png"
+    ]
+  }
+}

@@ -73,6 +73,9 @@ jobs:
       - name: Install desktop icon Python dependency
         run: python3 -m pip install --disable-pip-version-check -r scripts/requirements.txt
 
+      - name: Install packaged-app smoke dependency
+        run: command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
+
       - name: Validate tagged release metadata
         shell: bash
         env:
@@ -103,6 +106,21 @@ jobs:
           test -s "$appimage"
           chmod +x "$appimage"
           "$appimage" --appimage-version
+          (
+            cd release
+            rm -rf squashfs-root
+            "./Ethic Brawl-${RELEASE_VERSION}-x86_64.AppImage" --appimage-extract >/dev/null
+            tracked_icon_hash="$(sha256sum ../desktop/icon.png | awk '{print $1}')"
+            embedded_icon="squashfs-root/usr/share/icons/hicolor/512x512/apps/ethic-brawl.png"
+            test -s "$embedded_icon"
+            embedded_icon_hash="$(sha256sum "$embedded_icon" | awk '{print $1}')"
+            test "$tracked_icon_hash" = "$embedded_icon_hash"
+            grep -qx 'Icon=ethic-brawl' squashfs-root/dev.arcade.ethic-brawl.desktop
+            smoke_output="$(xvfb-run -a squashfs-root/AppRun --desktop-smoke-test 2>&1)"
+            printf '%s\n' "$smoke_output"
+            grep -q 'ETHIC_DESKTOP_SMOKE_OK' <<<"$smoke_output"
+            rm -rf squashfs-root
+          )
           sha256sum "$appimage" > "${appimage}.sha256"
           echo "path=$appimage" >> "$GITHUB_OUTPUT"
           echo "checksum=${appimage}.sha256" >> "$GITHUB_OUTPUT"

@@ -1,0 +1,81 @@
+version: 1
+id: diogenes
+title: Diogenes of Sinope
+subtitle: The Cynic
+role: scrappy defensive disruptor
+source_notes:
+  - Consolidated from characters/diogenes/prompts.yml and current runtime character/special definitions.
+  - Canonical runtime and sprite ID is diogenes.
+biography:
+  capsule: Old ascetic philosopher who fights low, exposes pretension with a lantern, and uses a battered tub or barrel only in named specials.
+  fantasy: A feral, defensive disruptor whose compact lantern truth effects and improvised barrel physics punish overcommitment.
+stored_stats:
+  prompt_stats:
+    intelligence: 7
+    strength: 6
+    agility: 7
+    vitality: 8
+    energy: 6
+  runtime_base_stats:
+    health: 110
+    maxHealth: 110
+    strength: 6
+    defense: 8
+    intelligence: 7
+    agility: 7
+    vitality: 8
+    energy: 6
+  implementation_status: runtime-backed in src/content/characters/character-data.ts, src/content/characters/character-loader.ts, and src/content/specials/special-data.ts
+visual_characteristics:
+  appearance: Elderly lean wiry Greek ascetic, weathered face, long rough gray beard and hair, pale patched tunic/himation, rope belt, worn sandals or bare feet, small bronze lantern.
+  silhouette_hooks:
+    - hunched low center of gravity
+    - long gray beard and asymmetric pale cloak
+    - small bronze lantern is permanent and size-stable
+    - barrel or tub appears only during named specials
+palette:
+  linen_cream: '#D8C9A5'
+  weathered_ochre: '#9A6B35'
+  olive_brown: '#5E5038'
+  beard_gray: '#9A9488'
+  bronze: '#A86F32'
+  lantern_gold: '#F4C95D'
+  truth_cyan: '#59DDE8'
+fighting_characteristics:
+  movement_style: Hunched, abrupt, dog-like cadence with cloak drag, suspicious head turns, shoulder checks, scrappy swats, and short rising kicks.
+  normals: [Barrel Flick, Lantern Swipe, Dog's Kick]
+  specials:
+    - {command: 'B>A', commandSlot: BFA, id: diogenes_lantern_truth_flash, displayName: Lantern Truth Flash}
+    - {command: 'BvA', commandSlot: BDA, id: diogenes_barrel_roll_quake, displayName: Barrel Roll Quake}
+    - {command: 'B>J', commandSlot: BFJ, id: diogenes_beggars_scramble, displayName: Beggar's Scramble}
+    - {command: 'B<J', commandSlot: BBJ, id: diogenes_tub_retreat, displayName: Tub Retreat}
+grid_prompt_contract:
+  cell_count: 16
+  arrangement: exact 4x4 grid, left-to-right, top-to-bottom
+  output_constraints:
+    - one sheet image only
+    - identical cell sizes
+    - no gutters, margins, borders, labels, or text
+    - true alpha transparent background
+    - consistent side-view camera, scale, palette, and lighting
+    - full fighter and props remain inside each cell
+sprite_outputs:
+  source_references:
+    - assets/sprites/roster/diogenes/source/diogenes_core_4x4.png
+    - assets/sprites/roster/diogenes/source/diogenes_extended_4x4.png
+    - assets/sprites/roster/diogenes/source/animation-v2/manifest.json
+  authored_prompt_pack: characters/diogenes/prompts.yml
+  target_sheets:
+    movement: characters/diogenes/sprites/diogenes_grid01_movement.png
+    fighting: characters/diogenes/sprites/diogenes_grid02_fighting.png
+    throws_consumes_swings: characters/diogenes/sprites/diogenes_grid03_throws_consumes_swings.png
+    specials: characters/diogenes/sprites/diogenes_grid04_specials.png
+runtime_binding:
+  descriptor: src/render/sprites/sprite-integration.ts
+  renderer_authority: Canvas2D
+  pixi_bridge: compatibility-only
+production_checklist:
+  - canonical core and extended source sheets exist
+  - complete Animation-v2 bank exists and is runtime-declared
+  - prompt pack and sprite-grid manifest use canonical diogenes ID
+  - alpha/grid geometry must pass pnpm assets:check

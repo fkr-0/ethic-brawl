@@ -4,9 +4,9 @@ This report is generated from runtime declarations. File existence alone is not 
 
 ## Summary
 
-- Declared assets: **298**
+- Declared assets: **299**
 - Assets with hard errors: **0**
-- Assets requiring visual review: **265**
+- Assets requiring visual review: **266**
 - Missing source art: **0**
 - Pending optional art: **30**
 - Wrong dimensions: **0**
@@ -245,6 +245,7 @@ Warnings are not automatically rejected because effects, knockdowns, and intenti
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_specials_4x4.png` | edge_contact |
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_walk_forward_backward_4x4.png` | duplicate_cells |
 | `assets/sprites/roster/nietzsche/source/nietzsche_core_4x4.png` | partial_alpha, duplicate_cells |
+| `assets/sprites/roster/nietzsche/source/nietzsche_extended_4x4.png` | edge_contact |
 | `assets/sprites/roster/schmitt/source/animation-v2/schmitt_advanced_guard_4x4.png` | edge_contact |
 | `assets/sprites/roster/schmitt/source/animation-v2/schmitt_damage_recovery_4x4.png` | edge_contact |
 | `assets/sprites/roster/schmitt/source/animation-v2/schmitt_idle_turn_4x4.png` | partial_alpha, duplicate_cells, edge_contact |

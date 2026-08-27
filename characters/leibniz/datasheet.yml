@@ -1,0 +1,83 @@
+version: 1
+id: leibniz
+title: Gottfried Wilhelm Leibniz
+subtitle: The Optimist
+role: methodical orb and logic projectile mage
+source_notes:
+  - Consolidated from characters/leibniz/prompts.yml and current runtime character/special definitions.
+  - Canonical runtime and sprite ID is leibniz; historical leibnitz spellings are source-reference aliases only.
+biography:
+  capsule: Baroque polymath, diplomat, logician, and co-inventor of calculus recast as a precise technical duelist.
+  fantasy: Motion as proof - measured setup, exact contact, elegant recovery, compact monad projectiles, and geometric field control.
+stored_stats:
+  prompt_stats:
+    intelligence: 10
+    strength: 5
+    agility: 6
+    vitality: 6
+    energy: 9
+  runtime_base_stats:
+    health: 90
+    maxHealth: 90
+    strength: 5
+    defense: 6
+    intelligence: 10
+    agility: 6
+    vitality: 6
+    energy: 9
+  implementation_status: runtime-backed in src/content/characters/character-data.ts, src/content/characters/character-loader.ts, and src/content/specials/special-data.ts
+visual_characteristics:
+  appearance: Mature composed face, large powdered white-gray curled wig, deep burgundy long coat with gold trim, parchment waistcoat/cravat, dark breeches, white stockings, buckle shoes, compact brass calculation motif.
+  silhouette_hooks:
+    - large powdered curled wig
+    - long burgundy baroque coat and gold trim
+    - upright symmetrical technical stance
+    - compact cyan monad orbs and violet-gold geometry remain body-secondary
+palette:
+  burgundy: '#67243A'
+  dark_wine: '#321923'
+  parchment: '#E8DDBF'
+  powdered_wig: '#D8D2C5'
+  gold_trim: '#C9A23A'
+  brass: '#9A6A2E'
+  monad_cyan: '#59DDE8'
+  possible_world_violet: '#8665C5'
+fighting_characteristics:
+  movement_style: Upright refined posture, rhythmic geometric cadence, symmetrical foot timing, restrained coat tails, compass-arc hand paths, exact jabs, and centered technical kicks.
+  normals: [Monad Jab, Calculus Palm, Possible Worlds Arc]
+  specials:
+    - {command: 'B>A', commandSlot: BFA, id: leibniz_monad_bolt, displayName: Monad Bolt}
+    - {command: 'B<A', commandSlot: BBA, id: leibniz_possible_world_mirror, displayName: Possible World Mirror}
+    - {command: 'B^J', commandSlot: BUJ, id: leibniz_monad_orbit, displayName: Monad Orbit}
+    - {command: 'BvJ', commandSlot: BDJ, id: leibniz_best_world_engine, displayName: Best-World Engine}
+grid_prompt_contract:
+  cell_count: 16
+  arrangement: exact 4x4 grid, left-to-right, top-to-bottom
+  output_constraints:
+    - one sheet image only
+    - identical cell sizes
+    - no gutters, margins, borders, labels, equations, or text
+    - true alpha transparent background
+    - consistent side-view camera, scale, palette, and lighting
+    - full fighter and effects remain inside each cell
+sprite_outputs:
+  source_references:
+    - assets/sprites/roster/leibniz/source/leibniz_core_4x4.png
+    - assets/sprites/roster/leibniz/source/leibniz_extended_4x4.png
+    - assets/sprites/roster/leibniz/source/animation-v2/manifest.json
+  authored_prompt_pack: characters/leibniz/prompts.yml
+  target_sheets:
+    movement: characters/leibniz/sprites/leibniz_grid01_movement.png
+    fighting: characters/leibniz/sprites/leibniz_grid02_fighting.png
+    throws_consumes_swings: characters/leibniz/sprites/leibniz_grid03_throws_consumes_swings.png
+    specials: characters/leibniz/sprites/leibniz_grid04_specials.png
+runtime_binding:
+  descriptor: src/render/sprites/sprite-integration.ts
+  renderer_authority: Canvas2D
+  pixi_bridge: compatibility-only
+  note: Complete Animation-v2 authored action bank is authoritative at runtime; legacy core/extended sheets remain source-completeness references and compatibility material.
+production_checklist:
+  - canonical core and extended source sheets exist
+  - complete Animation-v2 bank exists and is runtime-declared
+  - prompt pack and sprite-grid manifest use canonical leibniz ID
+  - alpha/grid geometry must pass pnpm assets:check

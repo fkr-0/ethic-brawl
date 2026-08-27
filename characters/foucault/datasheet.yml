@@ -6,7 +6,8 @@ subtitle: The Panopticon Archivist
 role: control zoner
 element_mechanic: beams, grids, reveal/silence
 source_notes:
-- prompt-first; alias preserves existing focault asset spelling
+- Canonical character and sprite ID is foucault.
+- Historical focault filenames remain only inside immutable Animation-v2 render provenance where the original source filename/hash must be retained.
 full_biography:
   summary: Historian of power, discipline, clinics, prisons, sexuality, and discourse recast as a control zoner who turns the arena into an archive
     of visible bodies. He does not overpower opponents; he frames them, reveals them, silences their options, and lets the grid do the punishment.
@@ -76,9 +77,9 @@ prompt_feasibility_notes:
 - stable costume/palette across all cells
 sprite_outputs:
   source_references:
-  - assets/sprites/roster/focault/source/focault_core_4x4.png
-  - assets/sprites/roster/focault/source/focault_extended_4x4.png
-  - focault.png
+  - assets/sprites/roster/foucault/source/foucault_core_4x4.png
+  - assets/sprites/roster/foucault/source/foucault_extended_4x4.png
+  - assets/sprites/roster/foucault/source/animation-v2/manifest.json
   authored_prompt_pack: characters/foucault/prompts.yml
   target_sheets:
     movement: characters/foucault/sprites/foucault_grid01_movement.png

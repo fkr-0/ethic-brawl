@@ -1,19 +1,19 @@
 {
   "schema_version": 1,
   "summary": {
-    "assets": 298,
+    "assets": 299,
     "assets_with_errors": 0,
-    "assets_with_warnings": 265,
+    "assets_with_warnings": 266,
     "errors": {},
     "warnings": {
       "duplicate_cells": 39,
-      "edge_contact": 209,
+      "edge_contact": 210,
       "missing_optional": 30,
       "partial_alpha": 103
     },
     "categories": {
       "enemy": 3,
-      "fighter": 263,
+      "fighter": 264,
       "item-body-pose": 11,
       "item-icons": 2,
       "item-overlay": 19
@@ -11763,6 +11763,50 @@
         ],
         "edge_contact_cells": [],
         "partial_alpha_pixels": 18186
+      }
+    },
+    {
+      "path": "assets/sprites/roster/nietzsche/source/nietzsche_extended_4x4.png",
+      "category": "fighter",
+      "required": true,
+      "grid": {
+        "columns": 4,
+        "rows": 4
+      },
+      "sourceContract": "production-extended",
+      "expected": {
+        "width": 1024,
+        "height": 1024
+      },
+      "exists": true,
+      "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/nietzsche/extended_4x4.md",
+      "errors": [],
+      "warnings": [
+        "edge_contact"
+      ],
+      "actual": {
+        "width": 1024,
+        "height": 1024,
+        "mode": "RGBA",
+        "has_alpha": true
+      },
+      "metrics": {
+        "grid_integral": true,
+        "cell_size": [
+          256,
+          256
+        ],
+        "empty_cells": [],
+        "duplicate_cell_groups": [],
+        "edge_contact_cells": [
+          3,
+          6,
+          7,
+          10,
+          11,
+          15
+        ],
+        "partial_alpha_pixels": 0
       }
     },
     {

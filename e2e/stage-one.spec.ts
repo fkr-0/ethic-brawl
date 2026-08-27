@@ -136,6 +136,34 @@ test('loads only the selected matchup and completes the Babylon Stage 1 vertical
   expect(snapshot.renderer.profileId).toBe('babylon_archive');
   expect(snapshot.renderer.stageEventId).toBe('archive_scan');
 
+  // A reload must return to the menu without losing the stable Story boundary.
+  // Opening New Run is deliberately non-destructive until a fighter is confirmed.
+  await page.reload();
+  await waitForScene(page, 'start');
+  await tapKey(page, 's');
+  await tapKey(page, 's');
+  await tapKey(page, 'Enter');
+  await expect(page.locator('#e2e-status')).toHaveAttribute('data-story-menu-open', 'true');
+  await expect(page.locator('#e2e-status')).toHaveAttribute('data-story-menu-index', '0');
+
+  await tapKey(page, 's');
+  await expect(page.locator('#e2e-status')).toHaveAttribute('data-story-menu-index', '1');
+  await tapKey(page, 'Enter');
+  await waitForScene(page, 'character-select');
+  await tapKey(page, 'Backspace');
+  await waitForScene(page, 'start');
+
+  // The old checkpoint still exists because the new fighter was never confirmed.
+  await tapKey(page, 'Enter');
+  await expect(page.locator('#e2e-status')).toHaveAttribute('data-story-menu-open', 'true');
+  await expect(page.locator('#e2e-status')).toHaveAttribute('data-story-menu-index', '0');
+  await tapKey(page, 'Enter');
+  await waitForScene(page, 'stage-intro');
+  snapshot = await getSnapshot(page);
+  expect(snapshot.app.stageEncounterIndex).toBe(1);
+  expect(snapshot.app.stageEncounterWins).toBe(1);
+  expect(snapshot.app.pendingSelection.player2).toBe('schmitt');
+
   await tapKey(page, 'Enter');
   await waitForScene(page, 'fight');
   snapshot = await getSnapshot(page);
@@ -167,7 +195,8 @@ test('loads only the selected matchup and completes the Babylon Stage 1 vertical
 
   await tapKey(page, 'Enter');
   await waitForScene(page, 'upgrade');
-  await tapKey(page, 'Enter');
+  // Upgrade is optional after the required trial/reward choice.
+  await tapKey(page, 'Backspace');
   await waitForScene(page, 'results');
   expect((await getSnapshot(page)).app.stageNumber).toBe(2);
 

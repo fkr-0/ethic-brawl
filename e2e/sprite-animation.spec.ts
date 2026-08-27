@@ -480,8 +480,12 @@ test('validates every sprite cell and exercises fluid browser animation transiti
   ).toBe(true);
   expect(contactSamples.some((sample) => sample.renderer.stageImpactPulse > 0)).toBe(true);
 
+  // Fight cancel now opens the explicit pause flow; leave the match through the
+  // pause menu instead of relying on the removed direct fight -> results shortcut.
   await tapKey(page, 'Backspace');
-  await waitForScene(page, 'results');
+  await waitForScene(page, 'pause');
+  await tapKey(page, 's');
+  await tapKey(page, 's');
   await tapKey(page, 'Enter');
   await waitForScene(page, 'start');
   await tapKey(page, 'Enter');

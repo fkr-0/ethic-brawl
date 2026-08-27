@@ -32,6 +32,10 @@ export interface E2EProbeSnapshot {
     | 'stageEncounterIndex'
     | 'stageEncounterWins'
     | 'gameMode'
+    | 'storyMenuOpen'
+    | 'storyMenuIndex'
+    | 'pauseMenuIndex'
+    | 'settingsReturnScene'
   > & {
     skipStageIntro: boolean;
     impactMotion: AppShellState['settings']['impactMotion'];
@@ -73,6 +77,7 @@ export interface E2EProbeSnapshot {
     fighterFlashScale: number;
   };
   fight: {
+    frameCount: number;
     player1Character: string | null;
     player2Character: string | null;
     player1Health: number | null;
@@ -168,6 +173,10 @@ export function updateE2EStatus(snapshot: E2EProbeSnapshot): void {
   element.dataset.startMenuIndex = String(snapshot.app.startMenuIndex);
   element.dataset.characterSelectPhase = String(snapshot.app.characterSelectPhase);
   element.dataset.gameMode = snapshot.app.gameMode;
+  element.dataset.storyMenuOpen = String(snapshot.app.storyMenuOpen);
+  element.dataset.storyMenuIndex = String(snapshot.app.storyMenuIndex);
+  element.dataset.pauseMenuIndex = String(snapshot.app.pauseMenuIndex);
+  element.dataset.settingsReturnScene = snapshot.app.settingsReturnScene;
   element.dataset.skipStageIntro = String(snapshot.app.skipStageIntro);
   element.dataset.impactMotion = snapshot.app.impactMotion;
   element.dataset.combatFlashes = snapshot.app.combatFlashes;

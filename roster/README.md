@@ -1,31 +1,23 @@
 # Ethic Brawl Roster Sprite Pack
 
-This folder contains a full roster prompt/spec pack for:
-- focault
-- aristotle
-- socrates
-- aquinas (Thomas Aquinas)
-- anselm (Anselm of Canterbury)
-- marx (Karl Marx)
-- bakunin (Mikhail Bakunin)
-- schmitt (Carl Schmitt)
-- kant (Immanuel Kant)
-- hegel
+This compatibility pack mirrors the canonical 18-fighter runtime/content roster. The playable coded roster is intentionally broader than the 13-character polished release-selection contract in `src/content/characters/release-roster.ts`.
+
+Canonical IDs:
+
+- `camus`, `leibniz`, `machiavelli`, `diogenes`
+- `aristotle`, `aquinas`, `anselm`, `hegel`
+- `nietzsche`, `foucault`, `deleuze_guattari`, `marx`
+- `bakunin`, `schmitt`, `socrates`, `kant`
+- `kierkegaard`, `stirner`
+
+The former 10-character prompt subset and historical 16-fighter target are not current roster contracts. `foucault` is canonical; the misspelled `focault` name survives only where immutable historical render provenance requires the original source filename.
 
 ## Files
 
-- `roster.sprite-spec.yml`: master roster sheet, animation blueprint, and command grammar.
-- `characters/*.md`: clean character sheets with short bio, animation guidance, and special attack descriptions.
+- `roster.sprite-spec.yml`: canonical roster list plus legacy 4x4 compatibility layout and command grammar.
+- `../characters/<id>/`: authoritative per-character datasheet, prompts, manifests, and render metadata.
+- `assets/sprites/roster/<id>/source/`: runtime source sprite banks.
 
-## Animation Standard
+## Animation standard
 
-Base control inspiration follows a Little Fighter style:
-- block / defend
-- directional movement
-- jump
-- attack
-- directional combos (`D` + direction + attack)
-- run attacks
-- run + jump attacks
-
-Each character sheet includes move prompts that can be fed into sprite-generation workflows.
+The compatibility grid keeps the original Little Fighter-style vocabulary: defend, directional movement, jump, attack, directional combos, run attacks, and run+jump attacks. New Animation-v2 sheets may use richer semantic banks; their runtime descriptors must map those frames explicitly instead of assuming the legacy extended layout.

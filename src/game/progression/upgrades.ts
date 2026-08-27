@@ -152,7 +152,7 @@ export const UPGRADES: Record<UpgradeId, Upgrade> = {
     icon: '💪',
     effect: {
       type: 'stat_boost',
-      stat: 'health',
+      stat: 'maxHealth',
       value: 20,
     },
   },

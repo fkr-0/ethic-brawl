@@ -1,0 +1,270 @@
+{
+  "schema": "arcade-atlas-project/v1",
+  "version": 1,
+  "id": "ethic-brawl-diogenes",
+  "runtime": {
+    "manifestFile": "sprites.runtime.json",
+    "manifest": {
+      "version": "1.0.0",
+      "sheets": [
+        {
+          "id": "diogenes-authoring-source",
+          "file": "../../assets/sprites/roster/diogenes/source/diogenes_core_4x4.png",
+          "frameSize": [
+            128,
+            128
+          ],
+          "grid": {
+            "columns": 4,
+            "rows": 4
+          },
+          "animations": {
+            "source_grid": {
+              "frames": 16,
+              "fps": 12,
+              "order": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              "loop": false,
+              "tags": [
+                "ethic-brawl",
+                "authoring-source"
+              ]
+            }
+          },
+          "source": {
+            "adapter": "ethic-brawl-source-authoring",
+            "sourceManifest": "sprite-grid-manifest.json",
+            "expectedSourceLabel": "4x4",
+            "exactGridGeometry": true,
+            "timingAuthority": "ethic-brawl-local-sprite-manifest"
+          }
+        }
+      ]
+    }
+  },
+  "instructions": [
+    {
+      "id": "diogenes-authoring-source-sheet-role",
+      "namespace": "core",
+      "kind": "sheet-role",
+      "mode": "required",
+      "target": {
+        "sheet": "diogenes-authoring-source"
+      },
+      "data": {
+        "role": "fighter"
+      }
+    },
+    {
+      "id": "diogenes-authoring-source-ground-anchor",
+      "namespace": "core",
+      "kind": "anchor-point",
+      "mode": "default",
+      "target": {
+        "sheet": "diogenes-authoring-source",
+        "animation": "*"
+      },
+      "data": {
+        "role": "ground-contact",
+        "policy": "feet-center"
+      }
+    },
+    {
+      "id": "facing-policy",
+      "namespace": "app.ethic-brawl",
+      "kind": "fighter-facing-policy",
+      "mode": "required",
+      "target": {
+        "sheet": "diogenes-authoring-source"
+      },
+      "data": {
+        "default": "right",
+        "mirroringOwnedByGame": true
+      }
+    }
+  ],
+  "extensions": {
+    "app.ethic-brawl": {
+      "character": "diogenes",
+      "orientationDefault": "right",
+      "promptPack": "characters/diogenes/prompts.yml",
+      "datasheet": "characters/diogenes/datasheet.yml",
+      "authoringProjection": "4x4-grid-addressing",
+      "authoringPreviewFps": 12,
+      "timingAuthority": "ethic-brawl-local-sprite-manifest",
+      "sourceStatus": "canonical core + extended sheets and complete Animation-v2 bank are present",
+      "runtimeResolvable": true,
+      "plannedGrids": [
+        {
+          "id": "diogenes_grid01_movement",
+          "output": "characters/diogenes/sprites/diogenes_grid01_movement.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "idle": [
+              1,
+              2
+            ],
+            "hurt": [
+              3,
+              4
+            ],
+            "walk": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "run": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "jump": [
+              13,
+              14
+            ],
+            "run_jump": [
+              15
+            ],
+            "ko": [
+              16
+            ]
+          }
+        },
+        {
+          "id": "diogenes_grid02_fighting",
+          "output": "characters/diogenes/sprites/diogenes_grid02_fighting.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "barrel_flick": [
+              1,
+              2,
+              3
+            ],
+            "lantern_swipe": [
+              4,
+              5,
+              6
+            ],
+            "dogs_kick": [
+              7,
+              8,
+              9
+            ],
+            "running_evasion_block": [
+              10,
+              11,
+              12
+            ],
+            "block": [
+              13,
+              14
+            ],
+            "win": [
+              15,
+              16
+            ]
+          }
+        },
+        {
+          "id": "diogenes_grid03_throws_consumes_swings",
+          "output": "characters/diogenes/sprites/diogenes_grid03_throws_consumes_swings.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "throw": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "consume_use": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "swing": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "special_keyposes": [
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        },
+        {
+          "id": "diogenes_grid04_specials",
+          "output": "characters/diogenes/sprites/diogenes_grid04_specials.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "BFA_diogenes_lantern_truth_flash": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "BDA_diogenes_barrel_roll_quake": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "BFJ_diogenes_beggars_scramble": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "BBJ_diogenes_tub_retreat": [
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        }
+      ],
+      "missingOutputs": [
+        "characters/diogenes/sprites/diogenes_grid01_movement.png",
+        "characters/diogenes/sprites/diogenes_grid02_fighting.png",
+        "characters/diogenes/sprites/diogenes_grid03_throws_consumes_swings.png",
+        "characters/diogenes/sprites/diogenes_grid04_specials.png"
+      ]
+    }
+  },
+  "provenance": {
+    "producer": "scripts/generate-atls-projects.mjs",
+    "source": "sprite-grid-manifest.json",
+    "sourceReferences": [
+      "assets/sprites/roster/diogenes/source/diogenes_core_4x4.png",
+      "assets/sprites/roster/diogenes/source/diogenes_extended_4x4.png",
+      "assets/sprites/roster/diogenes/source/animation-v2/manifest.json"
+    ]
+  }
+}

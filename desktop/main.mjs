@@ -5,6 +5,7 @@ import { app, BrowserWindow, net, protocol, shell } from 'electron';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const bundleRoot = path.resolve(__dirname, '../dist');
 const devUrl = process.env.ARCADE_DESKTOP_DEV_URL;
+const smokeTest = process.argv.includes('--desktop-smoke-test');
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -76,19 +77,67 @@ async function createWindow() {
   } else {
     await window.loadURL('arcade://app/index.html');
   }
+
+  return window;
 }
 
-app.whenReady().then(async () => {
-  protocol.handle('arcade', (request) => {
-    const file = resolveBundleRequest(request.url);
-    if (!file) return new Response('Not found', { status: 404 });
-    return net.fetch(pathToFileURL(file).toString());
+async function verifyPackagedRenderer(window) {
+  return window.webContents.executeJavaScript(`
+    new Promise((resolve, reject) => {
+      const startedAt = performance.now();
+      const timeoutMs = 15000;
+      const poll = () => {
+        try {
+          const snapshot = window.__ETHIC_BRAWL_E2E__?.getSnapshot?.();
+          const canvas = document.querySelector('canvas');
+          if (snapshot?.ready && canvas && canvas.width > 0 && canvas.height > 0) {
+            resolve({
+              ready: true,
+              scene: snapshot.currentScene,
+              frameCount: snapshot.frameCount,
+              canvas: [canvas.width, canvas.height],
+              renderer: snapshot.renderer.backend,
+            });
+            return;
+          }
+        } catch (error) {
+          reject(error);
+          return;
+        }
+        if (performance.now() - startedAt >= timeoutMs) {
+          reject(new Error('renderer readiness timed out after ' + timeoutMs + 'ms'));
+          return;
+        }
+        setTimeout(poll, 50);
+      };
+      poll();
+    })
+  `);
+}
+
+app
+  .whenReady()
+  .then(async () => {
+    protocol.handle('arcade', (request) => {
+      const file = resolveBundleRequest(request.url);
+      if (!file) return new Response('Not found', { status: 404 });
+      return net.fetch(pathToFileURL(file).toString());
+    });
+    const window = await createWindow();
+    if (smokeTest) {
+      const result = await verifyPackagedRenderer(window);
+      console.info(`ETHIC_DESKTOP_SMOKE_OK ${JSON.stringify(result)}`);
+      app.exit(0);
+      return;
+    }
+    app.on('activate', async () => {
+      if (BrowserWindow.getAllWindows().length === 0) await createWindow();
+    });
+  })
+  .catch((error) => {
+    console.error('Ethic Brawl desktop startup failed:', error);
+    app.exit(1);
   });
-  await createWindow();
-  app.on('activate', async () => {
-    if (BrowserWindow.getAllWindows().length === 0) await createWindow();
-  });
-});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

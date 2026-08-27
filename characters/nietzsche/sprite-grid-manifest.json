@@ -3,8 +3,119 @@
   "orientationDefault": "right",
   "promptPack": "characters/nietzsche/prompts.yml",
   "datasheet": "characters/nietzsche/datasheet.yml",
-  "sourceReferences": [],
-  "sourceStatus": "roadmap-derived only; no existing source sheet or prompt stats were found in repo",
+  "sourceReferences": [
+    "assets/sprites/roster/nietzsche/source/nietzsche_core_4x4.png",
+    "assets/sprites/roster/nietzsche/source/nietzsche_extended_4x4.png",
+    "assets/sprites/roster/nietzsche/source/animation-v2/manifest.json",
+    "docs/prompts/fighter-animation-v2/render-jobs/nietzsche/extended_4x4.md"
+  ],
+  "sourceStatus": "core, production extended, and complete Animation-v2 source banks are present",
+  "extendedSource": {
+    "output": "assets/sprites/roster/nietzsche/source/nietzsche_extended_4x4.png",
+    "renderJob": "docs/prompts/fighter-animation-v2/render-jobs/nietzsche/extended_4x4.md",
+    "sha256": "f2a3fd82d6ba0f143c7ab8d1ad7b7a0da4a8aa591ab0c8a62d9a3950521dc15b",
+    "geometry": [1024, 1024],
+    "cellSize": [256, 256],
+    "assembly": "direct-rgba-cell-copy-from-authored-animation-v2",
+    "cells": [
+      {
+        "cell": 0,
+        "label": "guard_hold",
+        "source": "nietzsche_advanced_guard_4x4.png",
+        "sourceCell": 1
+      },
+      {
+        "cell": 1,
+        "label": "crouch_guard",
+        "source": "nietzsche_lane_guard_crouch_4x4.png",
+        "sourceCell": 13
+      },
+      {
+        "cell": 2,
+        "label": "parry_contact",
+        "source": "nietzsche_advanced_guard_4x4.png",
+        "sourceCell": 6
+      },
+      {
+        "cell": 3,
+        "label": "guard_break_recoil",
+        "source": "nietzsche_advanced_guard_4x4.png",
+        "sourceCell": 10
+      },
+      {
+        "cell": 4,
+        "label": "light_hit",
+        "source": "nietzsche_damage_recovery_4x4.png",
+        "sourceCell": 1
+      },
+      {
+        "cell": 5,
+        "label": "heavy_hit",
+        "source": "nietzsche_damage_recovery_4x4.png",
+        "sourceCell": 5
+      },
+      {
+        "cell": 6,
+        "label": "launch_knockback",
+        "source": "nietzsche_damage_recovery_4x4.png",
+        "sourceCell": 9
+      },
+      {
+        "cell": 7,
+        "label": "grounded_knockdown",
+        "source": "nietzsche_damage_recovery_4x4.png",
+        "sourceCell": 11
+      },
+      {
+        "cell": 8,
+        "label": "item_pickup",
+        "source": "nietzsche_item_interactions_4x4.png",
+        "sourceCell": 2
+      },
+      {
+        "cell": 9,
+        "label": "item_carry_use",
+        "source": "nietzsche_item_interactions_4x4.png",
+        "sourceCell": 9
+      },
+      {
+        "cell": 10,
+        "label": "item_throw",
+        "source": "nietzsche_item_interactions_4x4.png",
+        "sourceCell": 5
+      },
+      {
+        "cell": 11,
+        "label": "item_swing",
+        "source": "nietzsche_item_interactions_4x4.png",
+        "sourceCell": 13
+      },
+      {
+        "cell": 12,
+        "label": "intro",
+        "source": "nietzsche_intro_taunt_victory_defeat_4x4.png",
+        "sourceCell": 1
+      },
+      {
+        "cell": 13,
+        "label": "taunt",
+        "source": "nietzsche_intro_taunt_victory_defeat_4x4.png",
+        "sourceCell": 6
+      },
+      {
+        "cell": 14,
+        "label": "victory",
+        "source": "nietzsche_intro_taunt_victory_defeat_4x4.png",
+        "sourceCell": 9
+      },
+      {
+        "cell": 15,
+        "label": "defeat",
+        "source": "nietzsche_intro_taunt_victory_defeat_4x4.png",
+        "sourceCell": 13
+      }
+    ]
+  },
   "grids": [
     {
       "id": "nietzsche_grid01_movement",

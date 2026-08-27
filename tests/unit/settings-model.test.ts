@@ -47,4 +47,17 @@ describe('declarative settings model', () => {
     expect(reducedMotion.impactMotion).toBe('reduced');
     expect(reducedFlashes.combatFlashes).toBe('reduced');
   });
+
+  it('makes both players reachable from the keybinding editor', () => {
+    const base = createInitialAppShellState().settings;
+    const accessibility = cycleSettingsTab(base, 'right');
+    const keybindings = cycleSettingsTab(accessibility, 'right');
+    expect(keybindings.menuTab).toBe('keybindings');
+    expect(getSettingsRowCount(keybindings)).toBe(13);
+
+    const player2Target = activateSettingsSelection(keybindings);
+    expect(player2Target.keybindingPlayer).toBe(2);
+    const edit = activateSettingsSelection({ ...player2Target, selectedIndex: 1 });
+    expect(edit.keybindingEdit).toEqual({ playerId: 2, action: 'moveLeft' });
+  });
 });

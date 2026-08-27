@@ -4,8 +4,8 @@ title: Friedrich Nietzsche
 subtitle: The Abyssal Bruiser
 role: high-risk bruiser
 source_notes:
-- Consolidated from roster prompt/design notes, LF2 specials roadmap, and available sprite manifests.
-- 'Source status: roadmap-derived visual design; runtime stats and specials are now implemented, source sheet still missing'
+- Consolidated from roster prompt/design notes, LF2 specials roadmap, current runtime definitions, and authored Animation-v2 sprite manifests.
+- Core, production extended, and complete Animation-v2 source banks are present. The extended 4x4 is assembled without resampling from semantically matching authored Nietzsche Animation-v2 render cells.
 biography:
   capsule: High-risk bruiser who turns self-overcoming into hammer blows, abyssal counters, and stormy finishers.
   fantasy: A volatile hammer philosopher whose best moves are dangerous, explosive, and visually mythic.
@@ -134,7 +134,11 @@ grid_prompt_contract:
     cell sizes, cropped limbs, cut-off feet, motion trails crossing cell boundaries, duplicate frames, heavy glow, bloom, soft shadow halos, anti-aliased
     fringe, costume changes, face changes
 sprite_outputs:
-  source_references: []
+  source_references:
+  - assets/sprites/roster/nietzsche/source/nietzsche_core_4x4.png
+  - assets/sprites/roster/nietzsche/source/nietzsche_extended_4x4.png
+  - assets/sprites/roster/nietzsche/source/animation-v2/manifest.json
+  - docs/prompts/fighter-animation-v2/render-jobs/nietzsche/extended_4x4.md
   authored_prompt_pack: characters/nietzsche/prompts.yml
   target_sheets:
     movement: characters/nietzsche/sprites/nietzsche_grid01_movement.png

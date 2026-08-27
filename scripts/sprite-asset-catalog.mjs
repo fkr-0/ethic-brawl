@@ -38,7 +38,11 @@ function fighterAssets(root) {
     }
   }
   return unique([...direct, ...expanded]).map((path) => {
-    const sourceContract = path.includes('/animation-v2/') ? 'animation-v2' : 'legacy-roster';
+    const sourceContract = path.includes('/animation-v2/')
+      ? 'animation-v2'
+      : path.endsWith('/nietzsche_extended_4x4.png')
+        ? 'production-extended'
+        : 'legacy-roster';
     return {
       path,
       category: 'fighter',
@@ -46,7 +50,7 @@ function fighterAssets(root) {
       grid: { columns: 4, rows: 4 },
       sourceContract,
       expected:
-        sourceContract === 'animation-v2'
+        sourceContract === 'animation-v2' || sourceContract === 'production-extended'
           ? { width: 1024, height: 1024 }
           : { normalizedWidth: 512, normalizedHeight: 512, acceptedSquareWidths: [384, 512] },
     };

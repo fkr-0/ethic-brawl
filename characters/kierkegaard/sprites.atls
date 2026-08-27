@@ -1,0 +1,187 @@
+{
+  "schema": "arcade-atlas-project/v1",
+  "version": 1,
+  "id": "ethic-brawl-kierkegaard",
+  "runtime": {
+    "manifestFile": "sprites.runtime.json"
+  },
+  "instructions": [
+    {
+      "id": "facing-policy",
+      "namespace": "app.ethic-brawl",
+      "kind": "fighter-facing-policy",
+      "mode": "required",
+      "target": {
+        "sheet": "kierkegaard_grid01_movement"
+      },
+      "data": {
+        "default": "right",
+        "mirroringOwnedByGame": true
+      }
+    }
+  ],
+  "extensions": {
+    "app.ethic-brawl": {
+      "character": "kierkegaard",
+      "orientationDefault": "right",
+      "promptPack": "characters/kierkegaard/prompts.yml",
+      "datasheet": "characters/kierkegaard/datasheet.yml",
+      "authoringProjection": "4x4-grid-addressing",
+      "authoringPreviewFps": 12,
+      "timingAuthority": "ethic-brawl-local-sprite-manifest",
+      "sourceStatus": "fully spriteless prompt-first; no source sheet found",
+      "runtimeResolvable": false,
+      "plannedGrids": [
+        {
+          "id": "kierkegaard_grid01_movement",
+          "output": "characters/kierkegaard/sprites/kierkegaard_grid01_movement.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "idle": [
+              1,
+              2
+            ],
+            "hurt": [
+              3,
+              4
+            ],
+            "walk": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "run": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "jump": [
+              13,
+              14
+            ],
+            "run_jump": [
+              15
+            ],
+            "ko": [
+              16
+            ]
+          }
+        },
+        {
+          "id": "kierkegaard_grid02_fighting",
+          "output": "characters/kierkegaard/sprites/kierkegaard_grid02_fighting.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "basic_attack": [
+              1,
+              2,
+              3
+            ],
+            "running_attack": [
+              4,
+              5,
+              6
+            ],
+            "jumping_running_attack": [
+              7,
+              8,
+              9
+            ],
+            "running_evasion_block": [
+              10,
+              11,
+              12
+            ],
+            "block": [
+              13,
+              14
+            ],
+            "win": [
+              15,
+              16
+            ]
+          }
+        },
+        {
+          "id": "kierkegaard_grid03_throws_consumes_swings",
+          "output": "characters/kierkegaard/sprites/kierkegaard_grid03_throws_consumes_swings.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "throw": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "consume_use": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "swing": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "special_keyposes": [
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        },
+        {
+          "id": "kierkegaard_grid04_specials",
+          "output": "characters/kierkegaard/sprites/kierkegaard_grid04_specials.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "BFA_leap_of_faith_strike": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "BUA_either_or_upper": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "BFJ_faith_dash": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "BDJ_knight_of_faith": [
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        }
+      ],
+      "missingOutputs": [
+        "characters/kierkegaard/sprites/kierkegaard_grid01_movement.png",
+        "characters/kierkegaard/sprites/kierkegaard_grid02_fighting.png",
+        "characters/kierkegaard/sprites/kierkegaard_grid03_throws_consumes_swings.png",
+        "characters/kierkegaard/sprites/kierkegaard_grid04_specials.png"
+      ]
+    }
+  },
+  "provenance": {
+    "producer": "scripts/generate-atls-projects.mjs",
+    "source": "sprite-grid-manifest.json",
+    "sourceReferences": []
+  }
+}

@@ -1,0 +1,252 @@
+{
+  "schema": "arcade-atlas-project/v1",
+  "version": 1,
+  "id": "ethic-brawl-machiavelli",
+  "runtime": {
+    "manifestFile": "sprites.runtime.json",
+    "manifest": {
+      "version": "1.0.0",
+      "sheets": [
+        {
+          "id": "machiavelli-authoring-source",
+          "file": "../../public/assets/sprites/machiavelli/source/machiavelli.png",
+          "frameSize": [
+            1448,
+            1086
+          ],
+          "animations": {
+            "source_grid": {
+              "frames": 1,
+              "fps": 1,
+              "order": [
+                0
+              ],
+              "loop": false,
+              "tags": [
+                "ethic-brawl",
+                "authoring-reference",
+                "non-uniform-source-layout"
+              ]
+            }
+          },
+          "source": {
+            "adapter": "ethic-brawl-source-authoring",
+            "sourceManifest": "sprite-grid-manifest.json",
+            "expectedSourceLabel": "4x4",
+            "exactGridGeometry": false,
+            "timingAuthority": "ethic-brawl-local-sprite-manifest"
+          }
+        }
+      ]
+    }
+  },
+  "instructions": [
+    {
+      "id": "machiavelli-authoring-source-sheet-role",
+      "namespace": "core",
+      "kind": "sheet-role",
+      "mode": "required",
+      "target": {
+        "sheet": "machiavelli-authoring-source"
+      },
+      "data": {
+        "role": "fighter"
+      }
+    },
+    {
+      "id": "machiavelli-authoring-source-ground-anchor",
+      "namespace": "core",
+      "kind": "anchor-point",
+      "mode": "default",
+      "target": {
+        "sheet": "machiavelli-authoring-source",
+        "animation": "*"
+      },
+      "data": {
+        "role": "ground-contact",
+        "policy": "feet-center"
+      }
+    },
+    {
+      "id": "facing-policy",
+      "namespace": "app.ethic-brawl",
+      "kind": "fighter-facing-policy",
+      "mode": "required",
+      "target": {
+        "sheet": "machiavelli-authoring-source"
+      },
+      "data": {
+        "default": "right",
+        "mirroringOwnedByGame": true
+      }
+    }
+  ],
+  "extensions": {
+    "app.ethic-brawl": {
+      "character": "machiavelli",
+      "orientationDefault": "right",
+      "promptPack": "characters/machiavelli/prompts.yml",
+      "datasheet": "characters/machiavelli/datasheet.yml",
+      "authoringProjection": "4x4-grid-addressing",
+      "authoringPreviewFps": 12,
+      "timingAuthority": "ethic-brawl-local-sprite-manifest",
+      "sourceStatus": null,
+      "runtimeResolvable": true,
+      "plannedGrids": [
+        {
+          "id": "machiavelli_grid01_movement",
+          "output": "characters/machiavelli/sprites/machiavelli_grid01_movement.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "idle": [
+              1,
+              2
+            ],
+            "hurt": [
+              3,
+              4
+            ],
+            "walk": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "run": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "jump": [
+              13,
+              14
+            ],
+            "run_jump": [
+              15
+            ],
+            "ko": [
+              16
+            ]
+          }
+        },
+        {
+          "id": "machiavelli_grid02_fighting",
+          "output": "characters/machiavelli/sprites/machiavelli_grid02_fighting.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "basic_attack": [
+              1,
+              2,
+              3
+            ],
+            "running_attack": [
+              4,
+              5,
+              6
+            ],
+            "jumping_running_attack": [
+              7,
+              8,
+              9
+            ],
+            "running_evasion_block": [
+              10,
+              11,
+              12
+            ],
+            "block": [
+              13,
+              14
+            ],
+            "win": [
+              15,
+              16
+            ]
+          }
+        },
+        {
+          "id": "machiavelli_grid03_throws_consumes_swings",
+          "output": "characters/machiavelli/sprites/machiavelli_grid03_throws_consumes_swings.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "throw": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "consume_use": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "swing": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "special_keyposes": [
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        },
+        {
+          "id": "machiavelli_grid04_specials",
+          "output": "characters/machiavelli/sprites/machiavelli_grid04_specials.png",
+          "columns": 4,
+          "rows": 4,
+          "clips": {
+            "BFA_princes_gambit_lunge": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "BBA_court_intrigue_parry": [
+              5,
+              6,
+              7,
+              8
+            ],
+            "BDA_coup_trap": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "BFJ_opportunist_dash": [
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        }
+      ],
+      "missingOutputs": [
+        "characters/machiavelli/sprites/machiavelli_grid01_movement.png",
+        "characters/machiavelli/sprites/machiavelli_grid02_fighting.png",
+        "characters/machiavelli/sprites/machiavelli_grid03_throws_consumes_swings.png",
+        "characters/machiavelli/sprites/machiavelli_grid04_specials.png"
+      ]
+    }
+  },
+  "provenance": {
+    "producer": "scripts/generate-atls-projects.mjs",
+    "source": "sprite-grid-manifest.json",
+    "sourceReferences": [
+      "public/assets/sprites/machiavelli/source/machiavelli.png",
+      "machiavelli.png",
+      "machiavelli2.png"
+    ]
+  }
+}
