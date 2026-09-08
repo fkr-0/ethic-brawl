@@ -2,6 +2,8 @@
  * Story mode stage catalogue.
  */
 
+import { STORY_STAGE_DEPTH, type StoryStageDepth } from './story-stage-depth';
+
 export type StoryStageId =
   | 'babylon'
   | 'babylon_postapocalypse'
@@ -22,7 +24,12 @@ export type EnemyArchetypeId =
   | 'citizen_1'
   | 'citizen_riot'
   | 'zombified_citizen'
-  | 'postapocalypse_heavy_evolutionary_selection_citizen';
+  | 'postapocalypse_heavy_evolutionary_selection_citizen'
+  | 'scarcity_arbiter'
+  | 'nihilist_scrapper'
+  | 'compliance_auditor'
+  | 'determinism_drone'
+  | 'sovereign_executor';
 
 export type StageHazardId =
   | 'falling_brick'
@@ -30,7 +37,12 @@ export type StageHazardId =
   | 'riot_surge'
   | 'drone_crossfire'
   | 'lab_decontamination_burst'
-  | 'penthouse_laser_grid';
+  | 'penthouse_laser_grid'
+  | 'scarcity_triage_gate'
+  | 'trolley_switchyard'
+  | 'prisoners_dilemma_checkpoint'
+  | 'determinist_conveyor'
+  | 'veil_of_ignorance_floor';
 
 export interface StoryStageWave {
   wave: number;
@@ -53,6 +65,7 @@ export interface StoryStageDefinition {
   waves: readonly StoryStageWave[];
   rewardItemIds: readonly string[];
   unlocksAfterClear: readonly StoryStageId[];
+  depth: StoryStageDepth;
   socialDynamics: StageSocialDynamics;
 }
 
@@ -158,6 +171,7 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     ],
     rewardItemIds: ['life_potion_small', 'rusted_short_sword', 'book_stoic_body'],
     unlocksAfterClear: ['babylon_postapocalypse'],
+    depth: STORY_STAGE_DEPTH.babylon,
     socialDynamics: {
       baseline: {
         antiBoss: 34,
@@ -228,7 +242,7 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     visualDirection:
       'Sandstorms, broken cuneiform LEDs, half-buried statues, rusted drone husks, orange sky, scavenger barricades.',
     musicDirection: 'Distorted drums, broken radio choirs, wind noise, metallic impacts.',
-    hazards: ['falling_brick', 'riot_surge'],
+    hazards: ['falling_brick', 'riot_surge', 'scarcity_triage_gate'],
     waves: [
       {
         wave: 1,
@@ -237,7 +251,11 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
       },
       {
         wave: 2,
-        enemies: ['postapocalypse_heavy_evolutionary_selection_citizen', 'thug_2'],
+        enemies: [
+          'postapocalypse_heavy_evolutionary_selection_citizen',
+          'scarcity_arbiter',
+          'thug_2',
+        ],
         note: 'Heavy survivor anchors mixed skirmishers.',
       },
       {
@@ -248,6 +266,7 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     ],
     rewardItemIds: ['life_potion_large', 'civic_mace', 'temp_boost_armor_gel'],
     unlocksAfterClear: ['sprawl'],
+    depth: STORY_STAGE_DEPTH.babylon_postapocalypse,
     socialDynamics: {
       baseline: {
         antiBoss: 52,
@@ -314,12 +333,12 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     visualDirection:
       'Stacked apartments, noodle signs, cable webs, rain-slick alleys, polluted canal reflections, corporate checkpoint lights.',
     musicDirection: 'Fast breakbeat, sub bass, sirens used as rhythm, chopped voice samples.',
-    hazards: ['neon_short', 'riot_surge', 'drone_crossfire'],
+    hazards: ['neon_short', 'riot_surge', 'drone_crossfire', 'trolley_switchyard'],
     waves: [
       { wave: 1, enemies: ['thug_1', 'thug_2', 'citizen_1'], note: 'Street brawl baseline.' },
       {
         wave: 2,
-        enemies: ['citizen_riot', 'ninja', 'ground_drone'],
+        enemies: ['citizen_riot', 'nihilist_scrapper', 'ninja', 'ground_drone'],
         note: 'Fast flanker appears during crowd surge.',
       },
       {
@@ -330,6 +349,7 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     ],
     rewardItemIds: ['energy_potion_large', 'neon_duelist_sword', 'book_dialectic_reflexes'],
     unlocksAfterClear: ['arcology_entrance'],
+    depth: STORY_STAGE_DEPTH.sprawl,
     socialDynamics: {
       baseline: {
         antiBoss: 46,
@@ -393,11 +413,11 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     visualDirection:
       'White marble, gold-black corporate sigils, turnstiles, biometric gates, calm plants beside violent turrets.',
     musicDirection: 'Clean corporate pads interrupted by harsh alarm stabs and precise kick drums.',
-    hazards: ['drone_crossfire', 'penthouse_laser_grid'],
+    hazards: ['drone_crossfire', 'penthouse_laser_grid', 'prisoners_dilemma_checkpoint'],
     waves: [
       {
         wave: 1,
-        enemies: ['ground_drone', 'air_drone', 'thug_2'],
+        enemies: ['ground_drone', 'air_drone', 'compliance_auditor', 'thug_2'],
         note: 'Security tutorial wave.',
       },
       {
@@ -413,6 +433,7 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     ],
     rewardItemIds: ['energy_potion_small', 'book_arcology_rhetoric', 'temp_boost_focus_lens'],
     unlocksAfterClear: ['arcology_labs'],
+    depth: STORY_STAGE_DEPTH.arcology_entrance,
     socialDynamics: {
       baseline: {
         antiBoss: 30,
@@ -475,11 +496,11 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     visualDirection:
       'Cold blue laboratories, specimen tanks, robotic arms, operating lights, red quarantine doors, reflective floors.',
     musicDirection: 'Minimal techno, heart monitors, glitch arpeggios, compressed lab ambience.',
-    hazards: ['lab_decontamination_burst', 'drone_crossfire'],
+    hazards: ['lab_decontamination_burst', 'drone_crossfire', 'determinist_conveyor'],
     waves: [
       {
         wave: 1,
-        enemies: ['ground_drone', 'air_drone', 'zombified_citizen'],
+        enemies: ['ground_drone', 'air_drone', 'determinism_drone', 'zombified_citizen'],
         note: 'Mixed control and failed experiment.',
       },
       {
@@ -495,6 +516,7 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     ],
     rewardItemIds: ['book_machine_ethics', 'riot_breaker_mace', 'temp_boost_overclock_scroll'],
     unlocksAfterClear: ['arcology_penthouse'],
+    depth: STORY_STAGE_DEPTH.arcology_labs,
     socialDynamics: {
       baseline: {
         antiBoss: 57,
@@ -561,9 +583,18 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     visualDirection:
       'Glass floor over clouds, storm-lit skyline, gold server altars, executive garden, holographic throne table.',
     musicDirection: 'Grand synth choir, orchestral hits, thunder, precise machine percussion.',
-    hazards: ['penthouse_laser_grid', 'drone_crossfire', 'lab_decontamination_burst'],
+    hazards: [
+      'penthouse_laser_grid',
+      'drone_crossfire',
+      'lab_decontamination_burst',
+      'veil_of_ignorance_floor',
+    ],
     waves: [
-      { wave: 1, enemies: ['ninja', 'air_drone', 'ground_drone'], note: 'Quiet elite opener.' },
+      {
+        wave: 1,
+        enemies: ['ninja', 'air_drone', 'ground_drone', 'sovereign_executor'],
+        note: 'Quiet elite opener.',
+      },
       {
         wave: 2,
         enemies: ['massive_thug', 'ninja_mob', 'thug_3'],
@@ -581,6 +612,7 @@ export const STORY_STAGES: Record<StoryStageId, StoryStageDefinition> = {
     ],
     rewardItemIds: ['life_potion_large', 'energy_potion_large', 'temp_boost_overclock_scroll'],
     unlocksAfterClear: [],
+    depth: STORY_STAGE_DEPTH.arcology_penthouse,
     socialDynamics: {
       baseline: {
         antiBoss: 68,
