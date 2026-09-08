@@ -9,9 +9,10 @@ import {
 } from '@/content/characters/character-data';
 import { getReleaseRosterIds } from '@/content/characters/release-roster';
 import {
-  STAGE_ONE_ENCOUNTERS,
-  STAGE_ONE_REWARD_IDS,
-} from '@/content/stages/stage-one-vertical-slice';
+  getStoryRouteEncounters,
+  getStoryRouteRewardIds,
+} from '@/content/stages/story-route-runtime';
+import { STORY_STAGE_ORDER, type StoryStageId } from '@/content/stages/story-stage-data';
 import type { AIDifficulty } from '../ai/ai-controller';
 import type { FighterStats } from '../fight/fighter-state';
 import {
@@ -152,7 +153,7 @@ export interface StageReward {
  */
 export interface CampaignState {
   schemaVersion: 2;
-  routeId: 'babylon';
+  routeId: StoryStageId;
   currentStageIndex: number;
   stages: CampaignStage[];
   playerCharacter: CharacterId;
@@ -217,6 +218,8 @@ export interface CampaignConfig {
   playerCharacter: CharacterId;
   difficulty: 'normal' | 'hard';
   randomizeOpponents: boolean;
+  /** Defaults to Babylon for backwards compatibility with the released route. */
+  routeId?: StoryStageId;
 }
 
 // Callback types
@@ -236,11 +239,12 @@ let onCampaignEnd: CampaignEndCallback | null = null;
  * Initialize a new campaign
  */
 export function initCampaign(config: CampaignConfig): void {
-  const stages = generateCampaignStages(config);
+  const routeId = config.routeId ?? 'babylon';
+  const stages = generateCampaignStages(config, routeId);
 
   state = {
     schemaVersion: 2,
-    routeId: 'babylon',
+    routeId,
     currentStageIndex: 0,
     stages,
     playerCharacter: config.playerCharacter,
@@ -666,11 +670,12 @@ export function setOnCampaignEnd(callback: CampaignEndCallback): void {
 /**
  * Generate campaign stages
  */
-function generateCampaignStages(config: CampaignConfig): CampaignStage[] {
+function generateCampaignStages(config: CampaignConfig, routeId: StoryStageId): CampaignStage[] {
   const releaseOpponents = getReleaseRosterIds().filter((id) => id !== config.playerCharacter);
-  const themes: readonly StageTheme[] = ['neon_streets', 'data_cathedral', 'philosophers_throne'];
+  const routeEncounters = getStoryRouteEncounters(routeId);
+  const themes = getRouteThemes(routeId);
 
-  return STAGE_ONE_ENCOUNTERS.map((encounter, index): CampaignStage => {
+  return routeEncounters.map((encounter, index): CampaignStage => {
     const theme = themes[index] ?? 'philosophers_throne';
     const opponent = config.randomizeOpponents
       ? getStageOpponent(releaseOpponents, index, config.playerCharacter)
@@ -681,7 +686,7 @@ function generateCampaignStages(config: CampaignConfig): CampaignStage[] {
         : encounter.aiDifficulty;
 
     return {
-      id: `babylon_${encounter.mode.id}`,
+      id: `${routeId}_${encounter.mode.id}`,
       name: encounter.title,
       description: encounter.note,
       theme,
@@ -696,6 +701,23 @@ function generateCampaignStages(config: CampaignConfig): CampaignStage[] {
       },
     };
   });
+}
+
+function getRouteThemes(routeId: StoryStageId): readonly StageTheme[] {
+  switch (routeId) {
+    case 'babylon':
+      return ['neon_streets', 'data_cathedral', 'philosophers_throne'];
+    case 'babylon_postapocalypse':
+      return ['neon_streets', 'algorithmic_arena', 'philosophers_throne'];
+    case 'sprawl':
+      return ['neon_streets', 'neon_streets', 'data_cathedral'];
+    case 'arcology_entrance':
+      return ['data_cathedral', 'algorithmic_arena', 'philosophers_throne'];
+    case 'arcology_labs':
+      return ['algorithmic_arena', 'data_cathedral', 'philosophers_throne'];
+    case 'arcology_penthouse':
+      return ['philosophers_throne', 'data_cathedral', 'philosophers_throne'];
+  }
 }
 
 function promoteDifficulty(difficulty: AIDifficulty): AIDifficulty {
@@ -762,17 +784,21 @@ function isCampaignState(value: unknown): value is CampaignState {
     'algorithmic_arena',
     'philosophers_throne',
   ]);
+  if (!candidate.routeId || !STORY_STAGE_ORDER.some((routeId) => routeId === candidate.routeId)) {
+    return false;
+  }
+  const routeEncounters = getStoryRouteEncounters(candidate.routeId);
+  const routeRewardIds = getStoryRouteRewardIds(candidate.routeId);
 
   if (
     candidate.schemaVersion !== 2 ||
-    candidate.routeId !== 'babylon' ||
     !Number.isInteger(candidate.currentStageIndex) ||
     (candidate.currentStageIndex ?? -1) < 0 ||
-    (candidate.currentStageIndex ?? STAGE_ONE_ENCOUNTERS.length) >= STAGE_ONE_ENCOUNTERS.length ||
+    (candidate.currentStageIndex ?? routeEncounters.length) >= routeEncounters.length ||
     !candidate.playerCharacter ||
     !characterIds.has(candidate.playerCharacter) ||
     !Array.isArray(candidate.stages) ||
-    candidate.stages.length !== STAGE_ONE_ENCOUNTERS.length ||
+    candidate.stages.length !== routeEncounters.length ||
     !Array.isArray(candidate.trialHistory) ||
     !Array.isArray(candidate.claimedRewardIds) ||
     typeof candidate.currentStageCleared !== 'boolean' ||
@@ -787,7 +813,7 @@ function isCampaignState(value: unknown): value is CampaignState {
     (candidate.isActive && candidate.isComplete) ||
     (candidate.isComplete &&
       (candidate.isActive ||
-        candidate.currentStageIndex !== STAGE_ONE_ENCOUNTERS.length - 1 ||
+        candidate.currentStageIndex !== routeEncounters.length - 1 ||
         !candidate.currentStageCleared))
   ) {
     return false;
@@ -826,7 +852,7 @@ function isCampaignState(value: unknown): value is CampaignState {
     stats.totalXP < 0 ||
     !Number.isInteger(stats.totalFightsWon) ||
     stats.totalFightsWon < 0 ||
-    stats.totalFightsWon > STAGE_ONE_ENCOUNTERS.length ||
+    stats.totalFightsWon > routeEncounters.length ||
     !Number.isInteger(stats.totalTrialsPassed) ||
     stats.totalTrialsPassed < 0 ||
     !Number.isFinite(stats.maxComboAchieved) ||
@@ -874,7 +900,7 @@ function isCampaignState(value: unknown): value is CampaignState {
     candidate.claimedRewardIds.length > 1 ||
     !candidate.claimedRewardIds.every(
       (rewardId) =>
-        typeof rewardId === 'string' && STAGE_ONE_REWARD_IDS.some((allowed) => allowed === rewardId)
+        typeof rewardId === 'string' && routeRewardIds.some((allowed) => allowed === rewardId)
     )
   ) {
     return false;
@@ -888,7 +914,7 @@ function isCampaignState(value: unknown): value is CampaignState {
         typeof entry.trialId !== 'string' ||
         !Number.isInteger(entry.stageIndex) ||
         entry.stageIndex < 0 ||
-        entry.stageIndex >= STAGE_ONE_ENCOUNTERS.length ||
+        entry.stageIndex >= routeEncounters.length ||
         !Number.isFinite(entry.score) ||
         !['idealist', 'pragmatist', 'cynic', 'neutral'].includes(entry.stance) ||
         !entry.consequence ||

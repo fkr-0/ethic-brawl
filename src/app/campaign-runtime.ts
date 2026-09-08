@@ -1,7 +1,14 @@
 import type { FightOutcomeSummary } from '@/app/app-shell/types';
-import { STAGE_ONE_REWARD_IDS } from '@/content/stages/stage-one-vertical-slice';
+import {
+  getFurthestUnlockedStoryRoute,
+  getStoryRouteEncounter,
+  getStoryRouteRewardIds,
+} from '@/content/stages/story-route-runtime';
+import { getStoryStage, type StoryStageId } from '@/content/stages/story-stage-data';
+import { getConvictionFlavor } from '@/content/stages/story-stage-depth';
 import type { CharacterId } from '@/content/characters/character-data';
 import type { ItemId } from '@/content/items/item-data';
+import { loadSaveData } from '@/core/storage/persistence';
 import {
   abandonLiveCampaign,
   finalizeLiveCampaign,
@@ -31,6 +38,16 @@ export type LiveCampaignScene = 'stage-intro' | 'fight' | 'trial' | 'upgrade' | 
 
 export interface LiveCampaignView {
   scene: LiveCampaignScene;
+  routeId: StoryStageId;
+  stageName: string;
+  stageTagline: string;
+  philosophicalTheme: string;
+  coreQuestion: string;
+  playerConvictionFlavor: string;
+  opponentConvictionFlavor: string;
+  preFightDialogue: readonly { speaker: string; text: string }[];
+  combatCommentary: readonly string[];
+  postFightVerdict: string;
   playerCharacter: CharacterId;
   encounterIndex: number;
   encounterWins: number;
@@ -69,11 +86,15 @@ export interface CampaignAdvanceResult {
   state: CampaignState;
 }
 
-export function startNewLiveCampaign(playerCharacter: CharacterId): LiveCampaignView {
+export function startNewLiveCampaign(
+  playerCharacter: CharacterId,
+  routeId: StoryStageId = getFurthestUnlockedStoryRoute(loadSaveData().unlockedItems)
+): LiveCampaignView {
   initCampaign({
     playerCharacter,
     difficulty: 'normal',
     randomizeOpponents: false,
+    routeId,
   });
   if (!saveLiveCampaignSession('stage-intro')) {
     throw new Error('Failed to persist new Babylon campaign');
@@ -84,7 +105,10 @@ export function startNewLiveCampaign(playerCharacter: CharacterId): LiveCampaign
 export function resumeLiveCampaign(): LiveCampaignView | null {
   const session = loadLiveCampaignSession();
   if (!session) return null;
-  const rewardItemId = isRewardItemId(session.rewardItemId) ? session.rewardItemId : null;
+  const state = requireCampaignState();
+  const rewardItemId = isRewardItemId(session.rewardItemId, state.routeId)
+    ? session.rewardItemId
+    : null;
   return requireLiveView(session.resumeScene, session.latestResult, rewardItemId);
 }
 
@@ -155,7 +179,11 @@ export function chooseLiveCampaignReward(
   rewardItemId: ItemId,
   latestResult: FightOutcomeSummary | null
 ): LiveCampaignView {
-  if (!isRewardItemId(rewardItemId)) throw new Error(`Invalid Babylon reward: ${rewardItemId}`);
+  const state = requireCampaignState();
+  const rewardIds = getStoryRouteRewardIds(state.routeId);
+  if (!isRewardItemId(rewardItemId, state.routeId)) {
+    throw new Error(`Invalid ${state.routeId} reward: ${rewardItemId}`);
+  }
   const boundary = requirePersistedLiveBoundary();
   if (boundary.resumeScene === 'upgrade') {
     if (boundary.rewardItemId !== rewardItemId) {
@@ -173,16 +201,15 @@ export function chooseLiveCampaignReward(
   if (latestResult && !sameFightOutcome(latestResult, persistedResult)) {
     throw new Error('Babylon reward selection received a stale fight result');
   }
-  const state = requireCampaignState();
   const stage = getCurrentStage();
   if (!stage) throw new Error('No active Babylon stage for trial');
-  const optionIndex = STAGE_ONE_REWARD_IDS.indexOf(rewardItemId);
+  const optionIndex = rewardIds.indexOf(rewardItemId);
   const option = stage.trial.options[optionIndex % Math.max(1, stage.trial.options.length)];
   if (!option) throw new Error('Current Babylon trial has no selectable option');
   const scored = scoreTrialOption(option.id, stage.trial);
   if (!scored) throw new Error('Current Babylon trial option could not be scored');
 
-  if (!claimCampaignReward(rewardItemId, STAGE_ONE_REWARD_IDS)) {
+  if (!claimCampaignReward(rewardItemId, rewardIds)) {
     throw new Error('Babylon reward could not be claimed');
   }
   processTrialResult({
@@ -253,9 +280,22 @@ function requireLiveView(
 ): LiveCampaignView {
   const state = requireCampaignState();
   const stage = getCurrentStage();
-  if (!stage) throw new Error('Babylon campaign has no current encounter');
+  if (!stage) throw new Error(`${state.routeId} campaign has no current encounter`);
+  const stageDefinition = getStoryStage(state.routeId);
+  const encounter = getStoryRouteEncounter(state.routeId, state.currentStageIndex);
+  const narrative = encounter.narrative;
   return {
     scene,
+    routeId: state.routeId,
+    stageName: stageDefinition.name,
+    stageTagline: stageDefinition.tagline,
+    philosophicalTheme: stageDefinition.depth.philosophicalTheme,
+    coreQuestion: stageDefinition.depth.coreQuestion,
+    playerConvictionFlavor: getConvictionFlavor(state.playerCharacter),
+    opponentConvictionFlavor: getConvictionFlavor(stage.opponent),
+    preFightDialogue: narrative?.preFight ?? [],
+    combatCommentary: narrative?.combatCommentary ?? [],
+    postFightVerdict: narrative?.postFightVerdict ?? '',
     playerCharacter: state.playerCharacter,
     encounterIndex: state.currentStageIndex,
     encounterWins: state.playerStats.totalFightsWon,
@@ -282,6 +322,6 @@ function deterministicTimeBonus(totalTime: number): number {
   return Math.max(0, 100 - Math.floor(Math.max(0, totalTime)));
 }
 
-function isRewardItemId(value: string | null): value is ItemId {
-  return value !== null && STAGE_ONE_REWARD_IDS.some((itemId) => itemId === value);
+function isRewardItemId(value: string | null, routeId: StoryStageId): value is ItemId {
+  return value !== null && getStoryRouteRewardIds(routeId).some((itemId) => itemId === value);
 }

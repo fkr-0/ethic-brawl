@@ -75,6 +75,46 @@ export const ENEMY_VISUALS: Record<EnemyArchetypeId, EnemyVisualDefinition> = {
     '#FF7A45',
     'heavy'
   ),
+  scarcity_arbiter: enemy(
+    'scarcity_arbiter',
+    'Scarcity Arbiter',
+    'machines-apocalypse',
+    1,
+    '#FFD166',
+    'medium'
+  ),
+  nihilist_scrapper: enemy(
+    'nihilist_scrapper',
+    'Nihilist Scrapper',
+    'street',
+    1,
+    '#FF4FD8',
+    'medium'
+  ),
+  compliance_auditor: enemy(
+    'compliance_auditor',
+    'Compliance Auditor',
+    'crowd',
+    0,
+    '#F5E6B8',
+    'light'
+  ),
+  determinism_drone: enemy(
+    'determinism_drone',
+    'Determinism Drone',
+    'machines-apocalypse',
+    0,
+    '#66D9FF',
+    'aerial'
+  ),
+  sovereign_executor: enemy(
+    'sovereign_executor',
+    'Sovereign Executor',
+    'street',
+    3,
+    '#FFD700',
+    'heavy'
+  ),
 };
 
 export function getEnemyVisual(id: string): EnemyVisualDefinition | null {

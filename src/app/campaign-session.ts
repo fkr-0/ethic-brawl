@@ -1,5 +1,5 @@
 import type { FightOutcomeSummary } from '@/app/app-shell/types';
-import { STAGE_ONE_REWARD_IDS } from '@/content/stages/stage-one-vertical-slice';
+import { getStoryRouteRewardIds } from '@/content/stages/story-route-runtime';
 import {
   type CampaignFlowProgress,
   type CampaignProgress,
@@ -171,7 +171,7 @@ function isCampaignFlowConsistent(state: CampaignState, flow: CampaignFlowProgre
       state.currentStageCleared &&
       latestWinner === 1 &&
       typeof rewardItemId === 'string' &&
-      STAGE_ONE_REWARD_IDS.some((itemId) => itemId === rewardItemId) &&
+      getStoryRouteRewardIds(state.routeId).some((itemId) => itemId === rewardItemId) &&
       claimedRewards.length === 1 &&
       claimedRewards[0] === rewardItemId &&
       state.trialHistory.some(
