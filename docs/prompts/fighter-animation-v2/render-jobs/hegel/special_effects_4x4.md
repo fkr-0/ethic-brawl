@@ -6,7 +6,7 @@ character_id: "hegel"
 character_title: "G.W.F. Hegel"
 prompt_id: "special_effects_4x4"
 job_id: "hegel__special_effects_4x4"
-status: pending_render
+status: rendered_unreviewed
 output_image: "assets/sprites/roster/hegel/source/animation-v2/hegel_special_effects_4x4.png"
 frames: 16
 grid:
@@ -30,7 +30,7 @@ This file is one complete Animation v2 render job. Copy only the text in the **P
 - Output image: `assets/sprites/roster/hegel/source/animation-v2/hegel_special_effects_4x4.png`
 - Sheet geometry: 4×4 cells, 16 frames, row-major
 - Output geometry: 1024×1024 RGBA, 256×256 per cell
-- Review state: `pending_render`
+- Review state: `rendered_unreviewed`
 
 ## Suggested reference images
 
@@ -60,8 +60,10 @@ Normals: Thesis Tap: short cane assertion, blue thesis spark, starter; Antithesi
 Specials: B>A Thesis Bolt: startup book opens to blue point, active cane releases compact bolt, impact simple moving node, recovery book half-closes; B<A Antithesis Reversal: startup book raised cane back, active blue counter pulse crosses body, impact gold flash snaps outward, recovery twist resolves; B>J Synthesis Dash: startup three motes align at feet, active dash in three beats, impact third beat gold hit, recovery cane planted; BvJ World-Spirit Domain: startup book opens both hands, active blue-gold spiral field, impact three linked nodes orbit, recovery crown glint fades
 Palette anchors: academic coat #2A2625, shadow #141212, waistcoat #6B4A35, book ivory #D8C7A1, dialectic blue #4F7DB5, synthesis gold #E0B84D
 
-Create EXACTLY one square RGBA effect-sprite sheet arranged as a perfect 4x4 grid: 16 equal cells, row-major.
-Use at least 1024x1024 pixels and dimensions divisible by four. True alpha transparency only; no scenery, floor, UI, labels, or text.
+Create EXACTLY one 1254x1254 RGB source effect-sprite sheet arranged as a perfect 4x4 grid: 16 cells, row-major.
+Use a flat #FF00FF chroma background unless that color is materially present in the effect palette; otherwise choose a visually non-prevalent RGB background whose observed key can be sampled from the border.
+Source cell edges are interpreted as floor(i * 1254 / 4). Keep every effect within the same 90% bottom-center safe-padding fit; no scenery, floor, UI, labels, text, gutters, or grid lines.
+Normalization removes the edge-connected chroma field and produces an exact 1024x1024 RGBA runtime sheet.
 Each cell contains one isolated character-specific effect phase without the fighter body. Keep palette, pixel density, lighting, and outline language consistent.
 Center every effect on a stable origin. Keep the complete effect, projectile, field edge, particles, and dissipating fragments fully inside its cell.
 Never connect pixels across cells. Do not draw generic fireballs when the move description calls for a beam, counter plane, dash trail, summon, field, or physical shock.
