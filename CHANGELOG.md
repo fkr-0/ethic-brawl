@@ -8,7 +8,22 @@ All notable changes to Ethic Brawl are documented here.
 
 ## [1.9.4] - Unreleased
 
-- Reserved for post-1.9.3 correctness, artifact, evidence, and release-automation maintenance.
+### Added
+
+- Promoted all five post-Babylon Story routes from authored previews into reward-gated playable campaigns with three philosopher duels each, route-specific combat rules, rewards, and durable unlock-chain progression.
+- Added stage-specific philosophical depth contracts covering pre-fight exchanges, combat commentary, post-fight verdicts, doctrine-aware conviction copy for all 13 release philosophers, recurring callbacks, and distinct arena-tile direction.
+- Added five themed enemy archetypes and five dilemma hazards: Scarcity Arbiter / triage gate, Nihilist Scrapper / trolley switchyard, Compliance Auditor / Prisoner's Dilemma checkpoint, Determinism Drone / deterministic conveyor, and Sovereign Executor / veil-of-ignorance floor.
+- Added unit and Chromium/Firefox browser coverage that traverses the complete six-route reward unlock chain while retaining the exact released Babylon combat adapter.
+
+### Changed
+
+- Story campaign persistence, reward validation, stage presentation, opponents, and fight rules are now route-aware while fresh saves still begin in Babylon and Local Versus remains independent.
+- Later-route visual identity is authored as renderer-neutral arena tile, hazard, social, visual, and music direction; the existing Canvas renderer contract remains unchanged.
+
+### Validation
+
+- Targeted campaign/story tests pass 22/22, including exact Babylon opponent/rule equivalence and route snapshot restoration.
+- Full six-route progression passes in Chromium and Firefox through the production Story shell and persisted reward chain.
 
 ## [1.9.3] - 2026-08-27
 
