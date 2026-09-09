@@ -6,7 +6,7 @@ character_id: "marx"
 character_title: "Karl Marx"
 prompt_id: "special_effects_4x4"
 job_id: "marx__special_effects_4x4"
-status: pending_render
+status: rendered_unreviewed
 output_image: "assets/sprites/roster/marx/source/animation-v2/marx_special_effects_4x4.png"
 frames: 16
 grid:
@@ -30,7 +30,7 @@ This file is one complete Animation v2 render job. Copy only the text in the **P
 - Output image: `assets/sprites/roster/marx/source/animation-v2/marx_special_effects_4x4.png`
 - Sheet geometry: 4×4 cells, 16 frames, row-major
 - Output geometry: 1024×1024 RGBA, 256×256 per cell
-- Review state: `pending_render`
+- Review state: `rendered_unreviewed`
 
 ## Suggested reference images
 
@@ -60,8 +60,10 @@ Normals: Manifesto Jab: rolled paper straight punch, small red paper spark, pres
 Specials: B>A Manifesto Shockwave: startup unrolls manifesto with red flash, active forward shout/palm sends red ground shockwave, impact paper-and-soot wave rolls low, recovery manuscript snaps back; BvA Factory Floor Hazard: startup stomps boot into floor, active iron gear hazard sparks under opponent lane, impact low factory plate glows red-orange, recovery steps forward through soot; B^J Red Banner Rise: startup grips invisible banner pole low, active red banner surges upward behind body, impact banner lift buff pulse rises vertically, recovery banner folds into scarf; BvJ Revolution Field: startup raises fist and manifesto, active large red circular field spreads at feet, impact gear silhouettes and banner motes pulse, recovery stands in collective momentum aura
 Palette anchors: coat black #1B1B1D, beard gray #B7B0A6, manuscript tan #D6C39A, revolution red #D21F2B, factory iron #666B70, ember orange #D86A28
 
-Create EXACTLY one square RGBA effect-sprite sheet arranged as a perfect 4x4 grid: 16 equal cells, row-major.
-Use at least 1024x1024 pixels and dimensions divisible by four. True alpha transparency only; no scenery, floor, UI, labels, or text.
+Create EXACTLY one 1254x1254 RGB source effect-sprite sheet arranged as a perfect 4x4 grid: 16 cells, row-major.
+Use a flat #FF00FF chroma background unless that color is materially present in the effect palette; otherwise choose a visually non-prevalent RGB background whose observed key can be sampled from the border.
+Source cell edges are interpreted as floor(i * 1254 / 4). Keep every effect within the same 90% bottom-center safe-padding fit; no scenery, floor, UI, labels, text, gutters, or grid lines.
+Normalization removes the edge-connected chroma field and produces an exact 1024x1024 RGBA runtime sheet.
 Each cell contains one isolated character-specific effect phase without the fighter body. Keep palette, pixel density, lighting, and outline language consistent.
 Center every effect on a stable origin. Keep the complete effect, projectile, field edge, particles, and dissipating fragments fully inside its cell.
 Never connect pixels across cells. Do not draw generic fireballs when the move description calls for a beam, counter plane, dash trail, summon, field, or physical shock.

@@ -6,7 +6,7 @@ character_id: "aquinas"
 character_title: "Thomas Aquinas"
 prompt_id: "special_effects_4x4"
 job_id: "aquinas__special_effects_4x4"
-status: pending_render
+status: rendered_unreviewed
 output_image: "assets/sprites/roster/aquinas/source/animation-v2/aquinas_special_effects_4x4.png"
 frames: 16
 grid:
@@ -30,7 +30,7 @@ This file is one complete Animation v2 render job. Copy only the text in the **P
 - Output image: `assets/sprites/roster/aquinas/source/animation-v2/aquinas_special_effects_4x4.png`
 - Sheet geometry: 4×4 cells, 16 frames, row-major
 - Output geometry: 1024×1024 RGBA, 256×256 per cell
-- Review state: `pending_render`
+- Review state: `rendered_unreviewed`
 
 ## Suggested reference images
 
@@ -60,8 +60,10 @@ Normals: Summa Strike: planted forearm/codex shove, ivory impact square, armored
 Specials: B>A Five Ways Ray: startup opens codex five sparks align, active five chunky gold rays fan forward, impact narrow rays reveal body, recovery codex half-closes; B<A Scholastic Shield: startup codex lifted vertically, active ivory-gold shield wall, impact square cathedral tiles absorb, recovery aura contracts; BvA Basilica Consecration: startup lowers codex to ground, active gold basilica sigil appears, impact floor pulse expands, recovery rises slowly; BvJ Prime Cause Field: startup codex raised both hands, active contained cathedral aura, impact gold rings stabilize, recovery immovable stance
 Palette anchors: habit black #17171A, habit white #F1EFE4, cloth shadow #BAB7A8, codex brown #6B4E2E, divine gold #F3D36B, ivory #FFF4C8
 
-Create EXACTLY one square RGBA effect-sprite sheet arranged as a perfect 4x4 grid: 16 equal cells, row-major.
-Use at least 1024x1024 pixels and dimensions divisible by four. True alpha transparency only; no scenery, floor, UI, labels, or text.
+Create EXACTLY one 1254x1254 RGB source effect-sprite sheet arranged as a perfect 4x4 grid: 16 cells, row-major.
+Use a flat #FF00FF chroma background unless that color is materially present in the effect palette; otherwise choose a visually non-prevalent RGB background whose observed key can be sampled from the border.
+Source cell edges are interpreted as floor(i * 1254 / 4). Keep every effect within the same 90% bottom-center safe-padding fit; no scenery, floor, UI, labels, text, gutters, or grid lines.
+Normalization removes the edge-connected chroma field and produces an exact 1024x1024 RGBA runtime sheet.
 Each cell contains one isolated character-specific effect phase without the fighter body. Keep palette, pixel density, lighting, and outline language consistent.
 Center every effect on a stable origin. Keep the complete effect, projectile, field edge, particles, and dissipating fragments fully inside its cell.
 Never connect pixels across cells. Do not draw generic fireballs when the move description calls for a beam, counter plane, dash trail, summon, field, or physical shock.

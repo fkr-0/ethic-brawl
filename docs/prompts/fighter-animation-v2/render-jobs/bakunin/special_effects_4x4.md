@@ -60,8 +60,10 @@ Normals: Riot Jab: short brawling punch, red ember snap, rush opener; Authority 
 Specials: B>A Anarch Bomb: startup pulls a small round bomb from coat, active quick bomb toss with short fuse, impact contained orange blast puff, recovery leans into next rush; BvA Molotov Groundfire: startup crouches with bottle and flame, active slashes bottle low across floor, impact short orange fire strip ignites, recovery steps through smoke; B>J Insurrection Dash: startup front boot digs in, flag strip snaps back, active explosive forward dash shoulder-first, impact red-orange burst at leading foot, recovery skids still aggressive; BvJ No-Masters Firestorm: startup raises black flag and bomb spark, active vertical contained firestorm blooms around him, impact embers spiral without hiding body, recovery flag smoke collapses into stance
 Palette anchors: coat black #141218, flag black #050507, anarch red #D21F2B, fire orange #FF7A1A, bomb iron #4B4F55, smoke gray #858078
 
-Create EXACTLY one square RGBA effect-sprite sheet arranged as a perfect 4x4 grid: 16 equal cells, row-major.
-Use at least 1024x1024 pixels and dimensions divisible by four. True alpha transparency only; no scenery, floor, UI, labels, or text.
+Create EXACTLY one 1254x1254 RGB source effect-sprite sheet arranged as a perfect 4x4 grid: 16 cells, row-major.
+Use a flat #FF00FF chroma background unless that color is materially present in the effect palette; otherwise choose a visually non-prevalent RGB background whose observed key can be sampled from the border.
+Source cell edges are interpreted as floor(i * 1254 / 4). Keep every effect within the same 90% bottom-center safe-padding fit; no scenery, floor, UI, labels, text, gutters, or grid lines.
+Normalization removes the edge-connected chroma field and produces an exact 1024x1024 RGBA runtime sheet.
 Each cell contains one isolated character-specific effect phase without the fighter body. Keep palette, pixel density, lighting, and outline language consistent.
 Center every effect on a stable origin. Keep the complete effect, projectile, field edge, particles, and dissipating fragments fully inside its cell.
 Never connect pixels across cells. Do not draw generic fireballs when the move description calls for a beam, counter plane, dash trail, summon, field, or physical shock.
