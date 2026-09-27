@@ -1,5 +1,5 @@
 // GENERATED FILE — DO NOT EDIT DIRECTLY.
-// Edit source/types/*.d.ts.inc and run `npm run source:build`.
+// Edit source/types/*.d.ts.inc and run `pnpm source:build`.
 
 import type { Application, Container, Texture } from 'pixi.js';
 
@@ -174,6 +174,12 @@ export interface ArcadeSpriteBox {
   label?: string;
 }
 
+export interface ArcadeSpriteFrameCollision {
+  frame: number;
+  hitboxes?: readonly ArcadeSpriteBox[];
+  hurtboxes?: readonly ArcadeSpriteBox[];
+}
+
 export interface ArcadeSpriteAnimationEvent {
   frame: number;
   kind: string;
@@ -194,6 +200,7 @@ export interface ArcadeSpriteAnimation {
   anchor?: readonly [number, number];
   hitboxes?: readonly ArcadeSpriteBox[];
   hurtboxes?: readonly ArcadeSpriteBox[];
+  frameCollisions?: readonly ArcadeSpriteFrameCollision[];
   events?: readonly ArcadeSpriteAnimationEvent[];
   tags?: readonly string[];
 }
@@ -240,6 +247,8 @@ export interface ArcadeSpriteCompiledFrame {
   frameIndex: number;
   duration: number;
   address: ArcadeSpriteFrameAddress;
+  hitboxes: readonly ArcadeSpriteBox[];
+  hurtboxes: readonly ArcadeSpriteBox[];
 }
 
 export interface ArcadeSpriteClip {
@@ -1568,6 +1577,53 @@ export declare function inspectEncounterState(plan: ArcadeEncounterPlan, state: 
   revision: number;
 }>;
 
+export interface ArcadeStageAssetProgress {
+  readonly graphId: string;
+  readonly nodeId: string;
+  readonly id: string | null;
+  readonly loadedCount: number;
+  readonly totalCount: number;
+  readonly loadedBytes: number;
+  readonly declaredBytes: number;
+  readonly progress: number;
+}
+
+export interface ArcadeStageAssetReadiness {
+  readonly graphId: string;
+  readonly nodeId: string;
+  readonly assetIds: readonly string[];
+  readonly scope: ReturnType<typeof createResourceScope>;
+  readonly assets: Map<string, unknown>;
+  readonly loadedBytes: number;
+  readonly declaredBytes: number;
+  readonly prewarmed: unknown | null;
+  get(assetId: string): unknown;
+  release(): Promise<boolean>;
+}
+
+export declare function prepareStageAssets(
+  graph: ArcadeStageGraph,
+  stateOrNodeId: ArcadeStageGraphState | string,
+  assetLoader: ReturnType<typeof createAssetLoader>,
+  manifest: ArcadeAssetManifest,
+  options?: {
+    scope?: ReturnType<typeof createResourceScope>;
+    scopeName?: string;
+    budgetBytes?: number;
+    signal?: AbortSignal;
+    loaders?: Record<string, Function>;
+    onProgress?: (progress: ArcadeStageAssetProgress) => void;
+    prewarm?: (context: Readonly<{
+      graph: ArcadeStageGraph;
+      node: ArcadeStageNode;
+      scope: ReturnType<typeof createResourceScope>;
+      assets: Map<string, unknown>;
+      get(assetId: string): unknown;
+      signal?: AbortSignal;
+    }>) => unknown | ArcadeStageServiceInstallation | Promise<unknown | ArcadeStageServiceInstallation>;
+  },
+): Promise<ArcadeStageAssetReadiness>;
+
 export interface ArcadeStageServiceScope {
   name: string;
   track<T>(resource: T, disposer?: (resource: T) => unknown | Promise<unknown>): T;
@@ -1685,6 +1741,57 @@ export type CameraRig = CameraRigState & {
 };
 export declare function createCameraRig(initial?: Partial<CameraRigState> & { shakeOffsetX?: number; shakeOffsetY?: number }): CameraRig;
 
+export type ArcadeComputeCapability = 'aabb-overlap-pairs' | string;
+export type ArcadeComputeBackendKind = 'scalar' | 'wasm' | 'webgpu' | 'custom';
+export type ArcadeComputeNumericFormat = 'f64' | 'f32' | 'fixed';
+
+export type ArcadeSpatialBatch = Readonly<{
+  numericFormat: 'f64' | 'f32';
+  length: number;
+  ids: readonly string[];
+  x: Float64Array | Float32Array;
+  y: Float64Array | Float32Array;
+  width: Float64Array | Float32Array;
+  height: Float64Array | Float32Array;
+  bodies: readonly SpatialBody[];
+}>;
+
+export interface ArcadeComputeBackend {
+  readonly id: string;
+  readonly kind: ArcadeComputeBackendKind;
+  readonly authoritative: boolean;
+  readonly numericFormat: ArcadeComputeNumericFormat;
+  readonly capabilities: readonly ArcadeComputeCapability[];
+  filterAabbPairs(batch: ArcadeSpatialBatch, candidatePairs: Uint32Array): Uint32Array;
+}
+
+export declare const ARCADE_COMPUTE_CAPABILITIES: readonly ArcadeComputeCapability[];
+export declare function createArcadeSpatialBatch(
+  bodies?: readonly SpatialBody[],
+  options?: { numericFormat?: 'f64' | 'f32' },
+): ArcadeSpatialBatch;
+export declare function createArcadeAabbPairBuffer(
+  batch: ArcadeSpatialBatch,
+  pairs?: readonly (SpatialPair | readonly [SpatialBody | string, SpatialBody | string])[],
+): Uint32Array;
+export declare function filterArcadeAabbPairs(
+  batch: ArcadeSpatialBatch,
+  candidatePairs: Uint32Array,
+): Uint32Array;
+export declare function createArcadeScalarComputeBackend(options?: {
+  id?: string;
+  numericFormat?: 'f64' | 'f32';
+  authoritative?: boolean;
+}): ArcadeComputeBackend;
+export declare function validateArcadeComputeBackend(backend: unknown): backend is ArcadeComputeBackend;
+export declare function selectArcadeComputeBackend(
+  backends?: readonly ArcadeComputeBackend[],
+  options?: {
+    capability?: ArcadeComputeCapability;
+    authoritative?: boolean;
+    preference?: readonly ArcadeComputeBackendKind[];
+  },
+): ArcadeComputeBackend | null;
 export type ArcadeCameraState = {
   x: number;
   y: number;
@@ -1771,7 +1878,127 @@ export type ArcadePixiFrame = {
   deltaSeconds: number;
   timeMs: number;
   tick: number;
+  alpha: number;
 };
+
+export type ArcadePixiPresentation = Readonly<{
+  alpha: number;
+  deltaMs: number;
+  timeMs: number;
+  runtime: ArcadePixiRuntime;
+}>;
+
+export type ArcadePixiFixedStepHost = {
+  readonly runtime: ArcadePixiRuntime;
+  readonly loop: FixedStepLoop;
+  readonly renderEnabled: boolean;
+  start(): void;
+  stop(): void;
+  pause(): void;
+  resume(): void;
+  advance(elapsed: number, timeMs?: number): { updates: number; alpha: number };
+  resetClock(): void;
+  snapshot(): Readonly<{
+    destroyed: boolean;
+    suspended: boolean;
+    renderEnabled: boolean;
+    presentationTimeMs: number;
+    presentationDeltaMs: number;
+    loop: ReturnType<FixedStepLoop['snapshot']>;
+  }>;
+  destroy(): boolean;
+};
+
+export declare function createArcadePixiFixedStepHost(options: {
+  runtime: ArcadePixiRuntime;
+  update(delta: number): void;
+  fixedStep?: number;
+  maxFrame?: number;
+  timeUnit?: TimeUnit;
+  render?: boolean;
+  pauseWhenHidden?: boolean;
+  documentTarget?: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>;
+  now?: () => number;
+  requestFrame?: (callback: FrameRequestCallback) => number;
+  cancelFrame?: (handle: number) => void;
+  beforePresent?(presentation: ArcadePixiPresentation): void;
+  afterPresent?(presentation: ArcadePixiPresentation): void;
+  onSuspend?(reason: 'context-lost' | 'document-hidden'): void;
+  onResume?(reason: 'context-restored' | 'document-visible'): void;
+  destroyRuntime?: boolean;
+}): ArcadePixiFixedStepHost;
+
+export type ArcadePixiSpriteFrameBinding = Readonly<{
+  texture: Texture;
+  address: ArcadeSpriteFrameAddress;
+}>;
+
+export type ArcadePixiSpriteBank = {
+  readonly manifest: ArcadeSpriteManifest;
+  readonly ids: readonly string[];
+  readonly loaded: boolean;
+  readonly destroyed: boolean;
+  sheet(sheetId: string): ArcadeSpriteSheet;
+  clip(sheetId: string, animationName: string): ArcadeSpriteClip;
+  load(): Promise<ArcadePixiSpriteBank>;
+  frame(sheetId: string, animationName: string, frameIndex?: number): ArcadePixiSpriteFrameBinding;
+  applyFrame(
+    sprite: import('pixi.js').Sprite,
+    sheetId: string,
+    animationName: string,
+    frameIndex?: number,
+  ): ArcadePixiSpriteFrameBinding;
+  createSprite(sheetId: string, animationName: string, frameIndex?: number): import('pixi.js').Sprite;
+  destroy(options?: { unload?: boolean }): Promise<boolean>;
+};
+
+export declare function createArcadePixiSpriteBank(options: {
+  PIXI: ArcadePixiNamespace;
+  runtime: ArcadePixiRuntime;
+  manifest: ArcadeSpriteManifestSource;
+  aliasPrefix?: string;
+}): ArcadePixiSpriteBank;
+
+export type ArcadePixiSpritePlayerSnapshot = Readonly<{
+  sheetId: string;
+  animationName: string;
+  frame: number;
+  playing: boolean;
+  completed: boolean;
+  facing: 1 | -1;
+  destroyed: boolean;
+}>;
+
+export type ArcadePixiSpritePlayerAdvance = Readonly<{
+  clock: ArcadeAnimationClock;
+  events: readonly ArcadeSpriteAnimationEvent[];
+  texture: Texture;
+  address: ArcadeSpriteFrameAddress;
+}>;
+
+export type ArcadePixiSpritePlayer = {
+  readonly sprite: import('pixi.js').Sprite;
+  readonly sheetId: string;
+  readonly animationName: string;
+  readonly clip: ArcadeSpriteClip;
+  readonly clock: ArcadeAnimationClock;
+  readonly facing: 1 | -1;
+  readonly destroyed: boolean;
+  play(animationName: string, options?: { sheetId?: string; restart?: boolean }): ArcadePixiSpritePlayer;
+  advance(deltaSeconds: number): ArcadePixiSpritePlayerAdvance;
+  setFacing(facing: 1 | -1): 1 | -1;
+  snapshot(): ArcadePixiSpritePlayerSnapshot;
+  destroy(options?: { destroySprite?: boolean }): boolean;
+};
+
+export declare function createArcadePixiSpritePlayer(options: {
+  bank: ArcadePixiSpriteBank;
+  sheetId: string;
+  animationName: string;
+  sprite?: import('pixi.js').Sprite;
+  facing?: 1 | -1;
+  onEvent?: (event: ArcadeSpriteAnimationEvent, player: ArcadePixiSpritePlayer) => void;
+}): ArcadePixiSpritePlayer;
 
 export type ArcadePixiTelemetry = {
   version: string;
@@ -1812,6 +2039,10 @@ export type ArcadePixiPassOptions<State = unknown> = {
   order?: number;
   enabled?: boolean;
   destroyChildren?: boolean;
+  cullable?: boolean;
+  cullableChildren?: boolean;
+  cullArea?: unknown;
+  renderGroup?: boolean;
   create?: (pass: ArcadePixiPassContext<State>) => State;
   update?: (frame: ArcadePixiFrame, pass: ArcadePixiPassContext<State>) => void;
   resize?: (
@@ -1854,6 +2085,7 @@ export type ArcadePixiRuntimeOptions = {
   cancelFrame?: (handle: number) => void;
   performanceNow?: () => number;
   performanceSampleSize?: number;
+  performanceSummaryEvery?: number;
 };
 
 export type ArcadePixiRuntime = {
@@ -1878,12 +2110,13 @@ export type ArcadePixiRuntime = {
   emit(eventName: string, payload?: unknown): void;
   track(disposer: () => void): () => boolean;
   loadTexture(alias: string, src: string): Promise<Texture>;
+  unloadTexture(alias: string): Promise<boolean>;
   loadTextures(manifest: Record<string, string> | Array<{ alias: string; src: string }>): Promise<Record<string, Texture>>;
   texture(alias: string): Texture | undefined;
   resize(width: number, height: number): void;
   resizeFromTarget(): void;
   render(): void;
-  step(deltaMs?: number, timeMs?: number, render?: boolean): void;
+  step(deltaMs?: number, timeMs?: number, render?: boolean, alpha?: number): void;
   start(reason?: string): void;
   pause(reason?: string): void;
   resume(reason?: string): void;
@@ -2010,10 +2243,143 @@ export declare function createKeyboardDevice(options?: {
   preventDefaultCodes?: string[];
 }): KeyboardDevice;
 
+export type GamepadButtonState = Readonly<{
+  value: number;
+  held: boolean;
+  pressed: boolean;
+  released: boolean;
+}>;
+export type GamepadDeviceSnapshot = Readonly<{
+  connected: boolean;
+  index: number;
+  id: string;
+  mapping: string;
+  timestamp: number;
+  buttons: readonly GamepadButtonState[];
+  axes: readonly number[];
+}>;
+export type GamepadDevice = {
+  advance(): GamepadDeviceSnapshot;
+  refresh(): GamepadDeviceSnapshot;
+  snapshot(): GamepadDeviceSnapshot;
+  clearEdges(): void;
+  isConnected(): boolean;
+  getButton(index: number): GamepadButtonState;
+  getAxis(index: number): number;
+  reset(): void;
+  destroy(): void;
+};
+export declare function createGamepadDevice(options?: {
+  index?: number;
+  deadzone?: number;
+  buttonThreshold?: number;
+  getGamepads?: () => ArrayLike<Gamepad | null>;
+}): GamepadDevice;
+
+export type PointerType = 'mouse' | 'pen' | 'touch';
+export type PointerContactState = Readonly<{
+  pointerId: number;
+  pointerType: PointerType;
+  x: number;
+  y: number;
+  pressure: number;
+  buttons: number;
+  isPrimary: boolean;
+  sequence: number;
+}>;
+export type PointerButtonState = Readonly<{
+  held: boolean;
+  pressed: boolean;
+  released: boolean;
+  pointerType: PointerType | null;
+  pointerId: number | null;
+  x: number;
+  y: number;
+  pressure: number;
+}>;
+export type PointerDeviceSnapshot = Readonly<{ pointers: readonly PointerContactState[] }>;
+export type PointerDevice = {
+  advance(): PointerDeviceSnapshot;
+  snapshot(): PointerDeviceSnapshot;
+  clearEdges(): void;
+  getButton(button?: number, pointerType?: PointerType): PointerButtonState;
+  isHeld(button?: number, pointerType?: PointerType): boolean;
+  isPressed(button?: number, pointerType?: PointerType): boolean;
+  isReleased(button?: number, pointerType?: PointerType): boolean;
+  reset(): void;
+  destroy(): void;
+};
+export declare function createPointerDevice(options?: {
+  target?: Pick<Window, 'addEventListener' | 'removeEventListener'>;
+  preventDefault?: boolean;
+}): PointerDevice;
+
 export type KeyBinding = { type: 'key'; code: string };
 export type ButtonBinding = { type: 'button'; index: number };
 export type AxisBinding = { type: 'axis'; index: number; direction?: number; threshold?: number };
-export type ActionBinding = string | KeyBinding | ButtonBinding | AxisBinding;
+export type PointerBinding = { type: 'pointer'; button?: number; pointerType?: PointerType };
+export type TouchBinding = { type: 'touch'; control: string };
+export type TouchGesture = 'tap' | 'double-tap' | 'long-press' | 'swipe-left' | 'swipe-right' | 'swipe-up' | 'swipe-down' | 'pinch-in' | 'pinch-out';
+export type GestureBinding = { type: 'gesture'; gesture: TouchGesture };
+export type ActionBinding = string | KeyBinding | ButtonBinding | AxisBinding | PointerBinding | TouchBinding | GestureBinding;
+
+export type TouchBindingState = Readonly<{ held: boolean; pressed: boolean; released: boolean; value: number; source: string; event?: unknown }>;
+export type TouchActionSource = {
+  advance?(): unknown;
+  clearEdges?(): void;
+  reset?(): void;
+  readBinding(binding: TouchBinding | GestureBinding): TouchBindingState | null;
+};
+export declare function createTouchGestureDevice(options?: {
+  target?: Pick<Window, 'addEventListener' | 'removeEventListener'>;
+  now?: () => number;
+  preventDefault?: boolean;
+  tapMaxDuration?: number;
+  doubleTapDelay?: number;
+  longPressDuration?: number;
+  moveTolerance?: number;
+  swipeDistance?: number;
+  pinchThreshold?: number;
+}): TouchActionSource & {
+  snapshot(): Readonly<{ events: readonly Readonly<Record<string, unknown>>[]; activeTouches: number }>;
+  events(gesture?: TouchGesture): readonly Readonly<Record<string, unknown>>[];
+  has(gesture: TouchGesture): boolean;
+  destroy(): void;
+};
+export declare function createVirtualTouchControls(options?: {
+  documentTarget?: Document;
+  root?: HTMLElement;
+  enabled?: boolean;
+  autoHideDesktop?: boolean;
+  acceptPointer?: boolean;
+  className?: string;
+  haptics?: boolean;
+  hapticDuration?: number;
+  scheme?: {
+    joystick?: { size?: number; deadzone?: number; actions?: Partial<Record<'left' | 'right' | 'up' | 'down', string>> };
+    buttons?: Array<{ id?: string; action?: string; label?: string; text?: string; size?: number }>;
+  };
+  onJoystick?(value: { x: number; y: number }): void;
+}): TouchActionSource & { overlay: HTMLElement; snapshot(): Readonly<Record<string, Readonly<{ held: boolean; pressed: boolean; released: boolean; value: number }>>>; setVisible(visible: boolean): void; destroy(): void };
+export declare function createMobileViewportController(options?: {
+  windowTarget?: Window;
+  documentTarget?: Document;
+  root?: HTMLElement;
+  target?: HTMLElement;
+  manageMeta?: boolean;
+  viewportContent?: string;
+  preventPullToRefresh?: boolean;
+  touchAction?: string;
+  safeArea?: Partial<{ top: number; right: number; bottom: number; left: number }>;
+  onChange?(snapshot: Readonly<Record<string, unknown>>): void;
+}): {
+  snapshot(): Readonly<{ width: number; height: number; pixelRatio: number; pixelWidth: number; pixelHeight: number; orientation: 'portrait' | 'landscape'; safeArea: Readonly<{ top: number; right: number; bottom: number; left: number }> }>;
+  refresh(): ReturnType<ReturnType<typeof createMobileViewportController>['snapshot']>;
+  applyCanvas(canvas: HTMLCanvasElement, logicalWidth?: number, logicalHeight?: number): Readonly<{ width: number; height: number; pixelRatio: number }>;
+  requestFullscreen(element?: Element): Promise<boolean>;
+  exitFullscreen(): Promise<boolean>;
+  destroy(): void;
+};
 export type ActionBindings<Action extends string> = Record<Action, ActionBinding[]>;
 export type ActionState = Readonly<{
   held: boolean;
@@ -2034,6 +2400,11 @@ export declare function createActionInput<Action extends string>(options: {
   bindings: Partial<ActionBindings<Action>>;
   keyboard?: KeyboardDevice;
   keyboardOptions?: Parameters<typeof createKeyboardDevice>[0];
+  gamepad?: GamepadDevice;
+  gamepadOptions?: Parameters<typeof createGamepadDevice>[0];
+  pointer?: PointerDevice;
+  pointerOptions?: Parameters<typeof createPointerDevice>[0];
+  touchSources?: readonly TouchActionSource[];
   gamepadIndex?: number;
   getGamepads?: () => ArrayLike<Gamepad | null>;
 }): {
@@ -2046,6 +2417,9 @@ export declare function createActionInput<Action extends string>(options: {
   reset(): void;
   destroy(): void;
   keyboard: KeyboardDevice;
+  gamepad: GamepadDevice;
+  pointer: PointerDevice;
+  touchSources: TouchActionSource[];
 };
 
 export declare function createSceneStack<Context, Scene extends {
@@ -2140,13 +2514,13 @@ export type SpatialPair = Readonly<{ a: SpatialBody; b: SpatialBody }>;
 export declare function collisionLayersMatch(a: SpatialBody, b: SpatialBody): boolean;
 export declare function buildSpatialIndex(bodies: readonly SpatialBody[], cellSize?: number): SpatialIndex;
 export declare function querySpatialIndex(index: SpatialIndex, rect: ArcadeRect, options?: { layers?: readonly string[]; predicate?: (body: SpatialBody) => boolean }): SpatialBody[];
-export declare function spatialCollisionPairs(index: SpatialIndex): SpatialPair[];
+export declare function spatialCollisionPairs(index: SpatialIndex, options?: { computeBackend?: ArcadeComputeBackend }): SpatialPair[];
 export type CollisionManifold = Readonly<{ a: string; b: string; normalX: number; normalY: number; penetration: number; overlapX: number; overlapY: number }>;
 export declare function computeCollisionManifold(a: SpatialBody, b: SpatialBody): CollisionManifold | null;
 export declare function manifoldsFromSpatialPairs(pairs: readonly SpatialPair[]): CollisionManifold[];
 export type SweptObstacle = ArcadeRect & { id: string; oneWay?: boolean };
 export declare function sweepAabb(input: { body: ArcadeRect; vx: number; vy: number; dt: number; epsilon?: number; obstacles: readonly SweptObstacle[] }): Readonly<{ x: number; y: number; vx: number; vy: number; hit: null | Readonly<{ obstacle: SweptObstacle; time: number; normalX: number; normalY: number; remainingTime: number }> }>;
-export declare function createCollisionWorld(options?: { cellSize?: number; events?: ArcadeEventBus<any> }): {
+export declare function createCollisionWorld(options?: { cellSize?: number; events?: ArcadeEventBus<any>; computeBackend?: ArcadeComputeBackend }): {
   events: ArcadeEventBus<any>;
   upsert<T extends SpatialBody>(body: T): Readonly<T>;
   remove(id: string): boolean;
@@ -2312,13 +2686,57 @@ export declare function createTextMeasureCache<T>(options: { measure(text: strin
 export type ArcadeStorageAdapter = { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem?(key: string): unknown; keys?(): string[] };
 export declare function createMemoryStorageAdapter(seed?: Record<string, string>): ArcadeStorageAdapter & { snapshot(): Readonly<Record<string, string>> };
 export declare function createStorageAdapter(storage: Storage): ArcadeStorageAdapter;
-export declare function createVersionedStore<T>(options: { adapter?: ArcadeStorageAdapter; key: string; version: number; defaults?: T | (() => T); migrations?: Record<number, (data: unknown, context: Readonly<{ from: number; to: number }>) => unknown>; validate?: (data: unknown) => boolean; backupKey?: string; now?: () => number; onCorruption?: (context: unknown) => void }): {
+export declare function createBrowserStorageAdapter(options?: { storage?: Storage; prefix?: string; separator?: string }): ArcadeStorageAdapter;
+export declare const ARCADE_STATE_BUNDLE_FORMAT: 'arcade-state-bundle';
+export declare const ARCADE_STATE_BUNDLE_VERSION: 1;
+export type ArcadeStateStoreDefinition<T = unknown> = Readonly<{
+  version: number;
+  defaults?: T | (() => T);
+  migrations?: Record<number, (data: unknown, context: Readonly<{ from: number; to: number }>) => unknown>;
+  preEnvelopeMigration?: ArcadePreEnvelopeMigration;
+  validate?: (data: unknown) => boolean;
+  backupKey?: string;
+}>;
+export type ArcadeStateStoreData<Definition> = Definition extends ArcadeStateStoreDefinition<infer T> ? T : unknown;
+export type ArcadeStateBundleEntry<T = unknown> = Readonly<{ version: number; data: T }>;
+export type ArcadeStateBundle = Readonly<{
+  format: typeof ARCADE_STATE_BUNDLE_FORMAT;
+  formatVersion: typeof ARCADE_STATE_BUNDLE_VERSION;
+  namespace: string;
+  runtimeVersion: string;
+  exportedAt: number;
+  entries: Readonly<Record<string, ArcadeStateBundleEntry>>;
+  metadata: SnapshotValue;
+  checksum: string;
+}>;
+export declare function createStateBundleStore<Stores extends Record<string, ArcadeStateStoreDefinition>>(options: {
+  namespace: string;
+  stores: Stores;
+  adapter?: ArcadeStorageAdapter;
+  storage?: Storage;
+  storagePrefix?: string;
+  now?: () => number;
+}): {
+  adapter: ArcadeStorageAdapter;
+  list(): readonly (keyof Stores & string)[];
+  load<Name extends keyof Stores & string>(name: Name): Readonly<{ data: ArcadeStateStoreData<Stores[Name]>; source: string; migrated: boolean; recovered: boolean; version: number }>;
+  save<Name extends keyof Stores & string>(name: Name, data: ArcadeStateStoreData<Stores[Name]>, metadata?: { savedAt?: number; revision?: number }): unknown;
+  clear(name?: keyof Stores & string): number;
+  exportBundle(metadata?: SnapshotValue): ArcadeStateBundle;
+  serialize(metadata?: SnapshotValue, space?: number): string;
+  importBundle(input: ArcadeStateBundle | string, options?: { allowNamespaceMismatch?: boolean; allowPartial?: boolean }): Readonly<{ namespace: string; imported: readonly string[]; sourceRuntimeVersion: string | null; exportedAt: number; metadata: unknown }>;
+  download(options?: { filename?: string; metadata?: SnapshotValue; space?: number; Blob?: typeof Blob; URL?: Pick<typeof URL, 'createObjectURL' | 'revokeObjectURL'>; document?: Pick<Document, 'createElement' | 'body'> }): Readonly<{ filename: string; bytes: number; serialized: string }>;
+  upload(file: Pick<Blob, 'text'>, options?: { allowNamespaceMismatch?: boolean; allowPartial?: boolean }): Promise<Readonly<{ namespace: string; imported: readonly string[]; sourceRuntimeVersion: string | null; exportedAt: number; metadata: unknown }>>;
+};
+export type ArcadePreEnvelopeMigrationResult<T = unknown> = Readonly<{ data: T; version?: number; savedAt?: number; revision?: number }>;
+export type ArcadePreEnvelopeMigration<T = unknown> = (record: unknown, context: Readonly<{ source: 'primary' | 'temporary' | 'backup'; key: string; targetVersion: number }>) => ArcadePreEnvelopeMigrationResult<T>;
+export declare function createVersionedStore<T>(options: { adapter?: ArcadeStorageAdapter; key: string; version: number; defaults?: T | (() => T); migrations?: Record<number, (data: unknown, context: Readonly<{ from: number; to: number }>) => unknown>; preEnvelopeMigration?: ArcadePreEnvelopeMigration; validate?: (data: unknown) => boolean; backupKey?: string; now?: () => number; onCorruption?: (context: unknown) => void }): {
   save(data: T, metadata?: { savedAt?: number; revision?: number }): Readonly<{ format: 1; version: number; savedAt: number; revision: number; data: T; checksum: string }>;
   load(): Readonly<{ data: T; source: string; migrated: boolean; recovered: boolean; version: number }>;
   clear(): void;
   inspect(): Readonly<Record<string, unknown>>;
 };
-export declare function createProfileStore<T>(options: { adapter?: ArcadeStorageAdapter; key: string; version: number; maxSlots?: number; defaults?: T | (() => T); migrations?: Record<number, Function>; validate?: (data: unknown) => boolean }): {
+export declare function createProfileStore<T>(options: { adapter?: ArcadeStorageAdapter; key: string; version: number; maxSlots?: number; defaults?: T | (() => T); migrations?: Record<number, Function>; preEnvelopeMigration?: ArcadePreEnvelopeMigration; validate?: (data: unknown) => boolean }): {
   list(): readonly string[];
   load(id: string): Readonly<{ data: T; source: string; migrated: boolean; recovered: boolean; version: number }>;
   save(id: string, data: T, metadata?: { savedAt?: number; revision?: number }): unknown;
@@ -2502,7 +2920,6 @@ export declare function drawArcadeNoticeCanvas(
   ratio: number;
   textLayout: ArcadeTextLayout;
 }> | null;
-
 export interface ArcadePixiFramePoolSnapshot {
   readonly frame: number;
   readonly frameOpen: boolean;
@@ -2721,15 +3138,244 @@ export type ArcadeLocalTransport = {
 };
 export declare function createLocalTransportPair(options?: { firstName?: string; secondName?: string; latencyMs?: number; clone?: (message: unknown) => unknown; schedule?: (deliver: () => void, latencyMs: number) => void; drop?: (message: unknown, context: Readonly<{ from: string; sent: number }>) => boolean }): readonly [ArcadeLocalTransport, ArcadeLocalTransport];
 
-export declare function createRuntimeInspector(options?: { capacity?: number; now?: () => number; sources?: Record<string, unknown>; host?: ArcadeRuntimeHost; onCapture?: (capture: unknown) => void }): {
+export type RuntimeInspectorCapture = Readonly<{
+  index: number;
+  label: string;
+  time: number;
+  metadata: SnapshotValue;
+  values: Readonly<Record<string, SnapshotValue>>;
+  hash: string;
+}>;
+export type RuntimeInspectorChange = Readonly<{
+  kind: 'added' | 'removed' | 'changed';
+  path: string;
+  before?: SnapshotValue;
+  after?: SnapshotValue;
+}>;
+export type RuntimeInspectorManifestDiff = Readonly<{
+  addedAnimations: readonly string[];
+  removedAnimations: readonly string[];
+  frameCountChanges: readonly Readonly<{ animation: string; before: number; after: number }>[];
+  hitboxChanges: readonly Readonly<{ animation: string; before: readonly unknown[]; after: readonly unknown[] }>[];
+  hurtboxChanges: readonly Readonly<{ animation: string; before: readonly unknown[]; after: readonly unknown[] }>[];
+  textureChanges: readonly Readonly<{ sheetId: string; before: string; after: string }>[];
+  changed: boolean;
+}>;
+export type RuntimeInspectorTelemetrySample = Readonly<{
+  simulationMs: number;
+  renderMs: number;
+  idleMs: number;
+  frameMs: number;
+  allocationBytes: number;
+  gcBytes: number;
+  textureBytes: number;
+  audioBytes: number;
+  inputLatencyMs: number;
+  inspectorMs: number;
+}>;
+export type RuntimeInspectorTelemetry = {
+  readonly historyFrames: number;
+  recordFrame(sample?: Partial<RuntimeInspectorTelemetrySample> & { heapBytes?: number }): RuntimeInspectorTelemetrySample;
+  noteInput(id: PropertyKey, time?: number): number;
+  consumeInput(id: PropertyKey, time?: number): number | null;
+  setPool(name: string, snapshot: unknown): void;
+  history(name: keyof RuntimeInspectorTelemetrySample | string): readonly number[];
+  latest(): RuntimeInspectorTelemetrySample;
+  snapshot(): Readonly<{ latest: RuntimeInspectorTelemetrySample; pools: Readonly<Record<string, unknown>>; historyFrames: number }>;
+  clear(): boolean;
+};
+export type RuntimeInspectorPoolAdapter<Entity = any, Pool = any> = {
+  values?(pool: Pool): Entity[];
+  patch?(entity: Entity, patch: Record<string, unknown>, pool: Pool): void;
+  kill?(entity: Entity, pool: Pool): boolean;
+  spawn?(initial: Record<string, unknown>, pool: Pool): Entity;
+};
+export declare const ARCADE_AUTHORING_IR_VERSION: 1;
+export type ArcadeAuthoringDocumentKind = 'asset-manifest' | 'encounter-plan' | 'sprite-manifest' | 'stage-graph';
+export type ArcadeAuthoringSourceLocation = Readonly<{ line: number; column: number }>;
+export type ArcadeAuthoringSourceDocument = Readonly<{
+  kind: ArcadeAuthoringDocumentKind;
+  id: string;
+  source: string;
+  location?: Partial<ArcadeAuthoringSourceLocation>;
+  value: unknown;
+}>;
+export type ArcadeAuthoringBundle = Readonly<{
+  version: 1;
+  source?: string;
+  location?: Partial<ArcadeAuthoringSourceLocation>;
+  documents: readonly ArcadeAuthoringSourceDocument[];
+}>;
+export type ArcadeAuthoringReloadBoundary = 'state-preserving' | 'validation-only';
+export type ArcadeAuthoringCompiledDocument = Readonly<{
+  kind: ArcadeAuthoringDocumentKind;
+  id: string;
+  source: string;
+  location: ArcadeAuthoringSourceLocation;
+  reloadBoundary: ArcadeAuthoringReloadBoundary;
+  value: unknown;
+}>;
+export type ArcadeAuthoringDiagnostic = Readonly<{
+  severity: 'error' | 'warning';
+  code: string;
+  source: string;
+  path: string;
+  message: string;
+  documentId: string | null;
+  kind: string | null;
+  location: ArcadeAuthoringSourceLocation;
+  referenceType?: string;
+  referenceId?: string;
+  previousSource?: string;
+  expectedVersion?: number;
+  actualVersion?: unknown;
+}>;
+export type ArcadeAuthoringCompilation = Readonly<{
+  ok: boolean;
+  version: 1;
+  hash: string;
+  documents: readonly ArcadeAuthoringCompiledDocument[];
+  diagnostics: readonly ArcadeAuthoringDiagnostic[];
+}>;
+export type ArcadeAuthoringCompileOptions = Readonly<{
+  source?: string;
+  catalogs?: ArcadeStageReferenceCatalogs;
+}>;
+export declare function compileArcadeAuthoringBundle(
+  bundle: ArcadeAuthoringBundle | unknown,
+  options?: ArcadeAuthoringCompileOptions,
+): ArcadeAuthoringCompilation;
+export type RuntimeInspectorHotReloadOptions = {
+  enabled?: boolean;
+  manifestDir?: string;
+  wsPort?: number;
+  url?: string;
+  host?: string;
+  reconnect?: boolean;
+  reconnectMs?: number;
+  WebSocket?: typeof globalThis.WebSocket;
+  fetch?: typeof globalThis.fetch;
+  socketFactory?: (url: string) => WebSocket;
+  eventTarget?: EventTarget;
+  eventName?: string;
+  PIXI?: ArcadePixiNamespace;
+  textureAlias?: (manifestId: string, sheet: ArcadeSpriteSheet) => string;
+  reloadTexture?: (sheet: ArcadeSpriteSheet, context: Readonly<{ manifestId: string; reason: string }>) => unknown | Promise<unknown>;
+  onManifestReload?: (result: unknown) => void;
+  onError?: (error: unknown) => void;
+};
+export type RuntimeInspectorOverlayOptions = {
+  grid?: boolean;
+  collision?: boolean;
+  hitboxes?: boolean;
+  hurtboxes?: boolean;
+  contacts?: boolean;
+  camera?: boolean;
+  classifyBody?: (body: any) => 'static' | 'dynamic' | 'trigger';
+  keys?: Partial<Record<'grid' | 'collision' | 'hitboxes' | 'hurtboxes' | 'contacts' | 'camera', string>>;
+  source?: unknown;
+  sources?: Record<string, unknown>;
+  PIXI?: ArcadePixiNamespace;
+  stage?: Container;
+  canvas?: HTMLCanvasElement;
+  render?: (commands: readonly Readonly<Record<string, unknown>>[]) => unknown;
+  destroy?: () => void;
+};
+export type RuntimeInspectorOptions = {
+  capacity?: number;
+  snapshotCapacity?: number;
+  now?: () => number;
+  performanceNow?: () => number;
+  sources?: Record<string, unknown>;
+  host?: ArcadeRuntimeHost;
+  onCapture?: (capture: RuntimeInspectorCapture) => void;
+  onExport?: (json: string) => void;
+  onEvent?: (name: string, payload: unknown) => void;
+  restoreSnapshot?: (capture: RuntimeInspectorCapture, host: ArcadeRuntimeHost | null) => void;
+  hotReload?: RuntimeInspectorHotReloadOptions;
+  overlay?: RuntimeInspectorOverlayOptions;
+  telemetry?: boolean | { historyFrames?: number; textureBytes?: () => number; audioBytes?: () => number };
+  sceneGraph?: boolean | { root?: unknown | (() => unknown) };
+  entityInspector?: boolean;
+  pools?: Record<string, unknown>;
+  pixiRuntime?: ArcadePixiRuntime;
+  PIXI?: ArcadePixiNamespace;
+  camera?: ArcadeCameraTransform | Readonly<ArcadeCameraState> | (() => ArcadeCameraTransform | Readonly<ArcadeCameraState>);
+  canvas?: HTMLCanvasElement;
+  document?: Document;
+  mount?: HTMLElement;
+  panel?: boolean;
+  panelRefreshMs?: number;
+  ui?: boolean;
+  open?: boolean;
+  keyToggle?: string | false;
+};
+export type RuntimeInspector = {
+  readonly host: ArcadeRuntimeHost | null;
+  readonly telemetry: RuntimeInspectorTelemetry;
+  readonly sceneGraph: {
+    root(): unknown;
+    tree(filter?: string | null): unknown;
+    select(idOrObject: string | unknown): unknown;
+    selected(): unknown;
+    reorder(idOrObject: string | unknown, index: number): boolean;
+    snapshot(): SnapshotValue;
+    filter?: string;
+  };
+  readonly entities: {
+    registerPool<Entity = any, Pool = any>(name: string, pool: Pool, adapter?: RuntimeInspectorPoolAdapter<Entity, Pool>): () => boolean;
+    list(): readonly Readonly<{ name: string; capacity: number; active: number; free: number; snapshot: SnapshotValue }>[];
+    values<Entity = any>(name: string): Entity[];
+    select<Entity = any>(name: string, idOrIndex: string | number | Entity): Entity | null;
+    edit<Entity = any>(name: string, idOrIndex: string | number | Entity, patch: Record<string, unknown>): Entity;
+    kill(name: string, idOrIndex: string | number | unknown): boolean;
+    spawn<Entity = any>(name: string, initial?: Record<string, unknown>): Entity;
+    selected(): unknown;
+    snapshot(): readonly unknown[];
+  };
+  on(name: string, listener: (payload: unknown) => void): () => boolean;
   register(name: string, source: unknown): () => boolean;
   inspect(name: string): SnapshotValue;
-  capture(label?: string, metadata?: SnapshotValue): Readonly<Record<string, unknown>>;
-  history(): readonly unknown[];
+  capture(label?: string, metadata?: SnapshotValue): RuntimeInspectorCapture;
+  history(): readonly RuntimeInspectorCapture[];
+  diff(before: RuntimeInspectorCapture | number | SnapshotValue, after: RuntimeInspectorCapture | number | SnapshotValue): readonly RuntimeInspectorChange[];
+  seek(position: number): RuntimeInspectorCapture | null;
+  current(): RuntimeInspectorCapture | null;
   export(): string;
+  import(serialized: string | { captures: readonly RuntimeInspectorCapture[] }, options?: { append?: boolean }): number;
   clear(): number;
-  snapshot(): Readonly<{ sources: readonly string[]; captures: number; capacity: number; nextCaptureIndex: number }>;
+  registerManifest(id: string, manifest: ArcadeSpriteManifest | ArcadeSpriteManifestSource, options?: Record<string, unknown>): Readonly<{ id: string; manifest: ArcadeSpriteManifest; unregister(): boolean }>;
+  manifest(id: string): ArcadeSpriteManifest | null;
+  manifestDiff(before: ArcadeSpriteManifest | ArcadeSpriteManifestSource, after: ArcadeSpriteManifest | ArcadeSpriteManifestSource): RuntimeInspectorManifestDiff;
+  registerSpriteInstance(manifestId: string, instance: any, adapter?: { sheetId?: string; animation?: (instance: any) => string; frame?: (instance: any) => number; apply?: (instance: any, context: unknown) => void | Promise<void> }): () => boolean;
+  applyManifestReload(message: Record<string, unknown>): Promise<unknown>;
+  registerOverlaySource(name: string, source: unknown): () => boolean;
+  toggleOverlay(name: 'grid' | 'collision' | 'hitboxes' | 'hurtboxes' | 'contacts' | 'camera' | 'selection', force?: boolean): boolean;
+  overlaySnapshot(): Readonly<{ enabled: Readonly<Record<string, boolean>>; commands: readonly unknown[] }>;
+  renderOverlay(): boolean;
+  open(): boolean;
+  close(): boolean;
+  toggle(): boolean;
+  refresh(options?: { panel?: boolean }): number;
+  profileOverhead(iterations?: number): Readonly<{ iterations: number; totalMs: number; meanMs: number; budgetMs: number; pass: boolean }>;
+  snapshot(): Readonly<Record<string, unknown>>;
+  destroy(): boolean;
 };
+export declare function registerArcadeAuthoringBundle(
+  inspector: RuntimeInspector,
+  bundleOrCompilation: ArcadeAuthoringBundle | ArcadeAuthoringCompilation | unknown,
+  options?: ArcadeAuthoringCompileOptions,
+): Readonly<{
+  compilation: ArcadeAuthoringCompilation;
+  registeredManifestIds: readonly string[];
+  validationOnlyIds: readonly string[];
+  unregister(): boolean;
+}>;
+export declare function createRuntimeInspector(options?: RuntimeInspectorOptions): RuntimeInspector;
+export declare function createRuntimeInspector(host: ArcadeRuntimeHost, options?: RuntimeInspectorOptions): RuntimeInspector;
+export declare namespace createRuntimeInspector {
+  function vitePlugin(options?: { manifestDir?: string; eventName?: string }): Readonly<Record<string, unknown>>;
+}
 export declare function createReplayTimeline(options: { stream: ArcadeCommandStream | string; frames?: readonly ArcadeReplayFrame[] }): {
   stream: ArcadeCommandStream;
   entries: readonly ArcadeCommandEntry[];

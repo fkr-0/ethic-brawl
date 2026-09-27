@@ -1,7 +1,7 @@
 // GENERATED FILE — DO NOT EDIT DIRECTLY.
-// Edit source/runtime/*.js.inc and run `npm run source:build`.
+// Edit source/runtime/*.js.inc and run `pnpm source:build`.
 
-export const ARCADE_RUNTIME_VERSION = '1.12.0';
+export const ARCADE_RUNTIME_VERSION = '1.13.0';
 export const ARCADE_PIXI_RUNTIME_VERSION = ARCADE_RUNTIME_VERSION;
 
 export const DEFAULT_ARCADE_LAYERS = Object.freeze([
@@ -381,6 +381,31 @@ function isArcadeSpriteRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function freezeArcadeSpriteFrameCollision(collision) {
+  return Object.freeze({
+    frame: collision.frame,
+    ...(collision.hitboxes === undefined
+      ? {}
+      : { hitboxes: Object.freeze(collision.hitboxes.map(freezeArcadeSpriteBox)) }),
+    ...(collision.hurtboxes === undefined
+      ? {}
+      : { hurtboxes: Object.freeze(collision.hurtboxes.map(freezeArcadeSpriteBox)) }),
+  });
+}
+
+function validateArcadeSpriteFrameCollision(value, frameCount) {
+  if (!isArcadeSpriteRecord(value)
+    || !isArcadeSpriteNonNegativeInteger(value.frame)
+    || value.frame >= frameCount) return false;
+  let hasOverride = false;
+  for (const key of ['hitboxes', 'hurtboxes']) {
+    if (value[key] === undefined) continue;
+    hasOverride = true;
+    if (!Array.isArray(value[key]) || !value[key].every(validateArcadeSpriteBox)) return false;
+  }
+  return hasOverride;
+}
+
 function isArcadeSpritePositiveInteger(value) {
   return Number.isInteger(value) && Number(value) > 0;
 }
@@ -435,6 +460,14 @@ function validateArcadeSpriteAnimation(value, totalFrames) {
   for (const key of ['hitboxes', 'hurtboxes']) {
     if (value[key] !== undefined
       && (!Array.isArray(value[key]) || !value[key].every(validateArcadeSpriteBox))) return false;
+  }
+  if (value.frameCollisions !== undefined) {
+    if (!Array.isArray(value.frameCollisions)) return false;
+    const seenFrames = new Set();
+    for (const collision of value.frameCollisions) {
+      if (!validateArcadeSpriteFrameCollision(collision, frameCount) || seenFrames.has(collision.frame)) return false;
+      seenFrames.add(collision.frame);
+    }
   }
   if (value.events !== undefined
     && (!Array.isArray(value.events)
@@ -524,6 +557,9 @@ function normalizeArcadeSpriteAnimation(animation) {
     ...(animation.hurtboxes === undefined
       ? {}
       : { hurtboxes: Object.freeze(animation.hurtboxes.map(freezeArcadeSpriteBox)) }),
+    ...(animation.frameCollisions === undefined
+      ? {}
+      : { frameCollisions: Object.freeze(animation.frameCollisions.map(freezeArcadeSpriteFrameCollision)) }),
     ...(animation.events === undefined
       ? {}
       : { events: Object.freeze(animation.events.map(freezeArcadeSpriteEvent)) }),
@@ -597,11 +633,19 @@ export function compileArcadeSpriteClip(sheet, animationName) {
   const animation = sheet?.animations?.[animationName];
   if (!animation) return null;
   const frameDuration = 1 / animation.fps;
+  const frameCollisions = new Map((animation.frameCollisions ?? []).map((collision) => [collision.frame, collision]));
   const frames = [];
   for (let index = 0; index < animation.frames; index += 1) {
     const address = resolveArcadeSpriteFrame(sheet, animationName, index);
     if (!address) return null;
-    frames.push(Object.freeze({ frameIndex: index, duration: frameDuration, address }));
+    const collision = frameCollisions.get(index);
+    frames.push(Object.freeze({
+      frameIndex: index,
+      duration: frameDuration,
+      address,
+      hitboxes: Object.freeze([...(collision?.hitboxes ?? animation.hitboxes ?? [])]),
+      hurtboxes: Object.freeze([...(collision?.hurtboxes ?? animation.hurtboxes ?? [])]),
+    }));
   }
   return Object.freeze({
     id: `${sheet.id}:${animationName}`,
@@ -4275,6 +4319,106 @@ export function inspectEncounterState(plan, state) {
   });
 }
 
+function arcadeStageAbortError() {
+  const error = new Error('stage asset readiness aborted');
+  error.name = 'AbortError';
+  return error;
+}
+
+export async function prepareStageAssets(graph, stateOrNodeId, assetLoader, manifest, options = {}) {
+  const node = typeof stateOrNodeId === 'string'
+    ? getStageNode(graph, stateOrNodeId)
+    : getCurrentStageNode(graph, stateOrNodeId);
+  if (!node) throw new Error('stage node is required for asset readiness');
+  if (typeof assetLoader?.loadManifest !== 'function') throw new Error('stage asset readiness requires an asset loader');
+  if (!manifest || typeof manifest !== 'object') throw new Error('stage asset readiness requires an asset manifest');
+  if (options.scope !== undefined && typeof options.scope?.child !== 'function') {
+    throw new Error('stage asset readiness parent scope must support child scopes');
+  }
+
+  const scopeName = options.scopeName ?? `stage:${graph.id}:${node.id}:assets`;
+  const scope = options.scope?.child(scopeName) ?? createResourceScope({ name: scopeName });
+  const progress = (value) => options.onProgress?.(Object.freeze({
+    graphId: graph.id,
+    nodeId: node.id,
+    ...value,
+  }));
+
+  try {
+    if (options.signal?.aborted) throw arcadeStageAbortError();
+    const loaded = node.assetIds.length === 0
+      ? Object.freeze({
+        assets: new Map(),
+        scope,
+        get: () => undefined,
+        loadedBytes: 0,
+        declaredBytes: 0,
+      })
+      : await assetLoader.loadManifest(manifest, {
+        ids: node.assetIds,
+        budgetBytes: options.budgetBytes,
+        signal: options.signal,
+        scope,
+        loaders: options.loaders,
+        onProgress: progress,
+      });
+    if (node.assetIds.length === 0) {
+      progress(Object.freeze({
+        id: null,
+        loadedCount: 0,
+        totalCount: 0,
+        loadedBytes: 0,
+        declaredBytes: 0,
+        progress: 1,
+      }));
+    }
+    if (options.signal?.aborted) throw arcadeStageAbortError();
+
+    let prewarmed = null;
+    if (typeof options.prewarm === 'function') {
+      const prepared = await options.prewarm(Object.freeze({
+        graph,
+        node,
+        scope,
+        assets: loaded.assets,
+        get: loaded.get,
+        signal: options.signal,
+      }));
+      if (options.signal?.aborted) throw arcadeStageAbortError();
+      if (prepared !== undefined) {
+        const wrapped = prepared && typeof prepared === 'object' && Object.hasOwn(prepared, 'resource')
+          ? prepared
+          : { resource: prepared };
+        prewarmed = scope.track(wrapped.resource, wrapped.dispose);
+      }
+    }
+
+    return Object.freeze({
+      graphId: graph.id,
+      nodeId: node.id,
+      assetIds: node.assetIds,
+      scope,
+      assets: loaded.assets,
+      loadedBytes: loaded.loadedBytes,
+      declaredBytes: loaded.declaredBytes,
+      prewarmed,
+      get(assetId) {
+        return loaded.get(String(assetId));
+      },
+      release() {
+        return scope.release();
+      },
+    });
+  } catch (error) {
+    try {
+      await scope.release();
+    } catch (releaseError) {
+      throw new AggregateError([error, releaseError], `stage asset readiness failed for "${node.id}"`);
+    }
+    throw error;
+  }
+}
+
 export async function installStageServices(graph, stateOrNodeId, installers, options = {}) {
   const node = typeof stateOrNodeId === 'string'
     ? getStageNode(graph, stateOrNodeId)
@@ -4290,7 +4434,7 @@ export async function installStageServices(graph, stateOrNodeId, installers, opt
       const installer = installers instanceof Map ? installers.get(serviceId) : installers[serviceId];
       if (typeof installer !== 'function') throw new Error(`missing stage service installer "${serviceId}"`);
       const installed = await installer(Object.freeze({ graph, node, scope, serviceId, options }));
-      const wrapped = installed && typeof installed === 'object' && Object.prototype.hasOwnProperty.call(installed, 'resource')
+      const wrapped = installed && typeof installed === 'object' && Object.hasOwn(installed, 'resource')
         ? installed
         : { resource: installed };
       services[serviceId] = scope.track(wrapped.resource, wrapped.dispose);
@@ -4553,6 +4697,160 @@ export function createCameraRig(initial = {}) {
   return rig;
 }
 
+// BEGIN DATA-ORIENTED ACCELERATION
+
+export const ARCADE_COMPUTE_CAPABILITIES = Object.freeze([
+  'aabb-overlap-pairs',
+]);
+
+function arcadeComputeNumericFormat(value) {
+  return value === 'f32' ? 'f32' : 'f64';
+}
+
+function arcadeComputeNumericArray(format, length) {
+  return format === 'f32' ? new Float32Array(length) : new Float64Array(length);
+}
+
+export function createArcadeSpatialBatch(bodies = [], options = {}) {
+  const numericFormat = arcadeComputeNumericFormat(options.numericFormat);
+  const sourceBodies = [...bodies]
+    .filter((body) => body?.enabled !== false)
+    .sort((a, b) => String(a?.id ?? '').localeCompare(String(b?.id ?? '')));
+  const length = sourceBodies.length;
+  const x = arcadeComputeNumericArray(numericFormat, length);
+  const y = arcadeComputeNumericArray(numericFormat, length);
+  const width = arcadeComputeNumericArray(numericFormat, length);
+  const height = arcadeComputeNumericArray(numericFormat, length);
+  const ids = new Array(length);
+
+  for (let index = 0; index < length; index += 1) {
+    const body = sourceBodies[index];
+    coreInvariant(typeof body?.id === 'string' && body.id.length > 0, 'spatial batch body id is required');
+    const size = arcadeRectSize(body);
+    coreInvariant(Number.isFinite(body.x) && Number.isFinite(body.y), `invalid spatial position: ${body.id}`);
+    coreInvariant(size.width >= 0 && size.height >= 0, `invalid spatial size: ${body.id}`);
+    ids[index] = body.id;
+    x[index] = body.x;
+    y[index] = body.y;
+    width[index] = size.width;
+    height[index] = size.height;
+  }
+
+  return Object.freeze({
+    numericFormat,
+    length,
+    ids: Object.freeze(ids),
+    x,
+    y,
+    width,
+    height,
+    bodies: Object.freeze(sourceBodies),
+  });
+}
+
+function arcadeSpatialBatchIndex(batch) {
+  const index = new Map();
+  for (let offset = 0; offset < batch.length; offset += 1) index.set(batch.ids[offset], offset);
+  return index;
+}
+
+function arcadePairBodyId(value) {
+  if (typeof value === 'string') return value;
+  return value?.id;
+}
+
+export function createArcadeAabbPairBuffer(batch, pairs = []) {
+  coreInvariant(batch && Number.isInteger(batch.length), 'spatial batch is required');
+  const indexById = arcadeSpatialBatchIndex(batch);
+  const unique = new Map();
+  for (const pair of pairs) {
+    const aId = arcadePairBodyId(pair?.a ?? pair?.[0]);
+    const bId = arcadePairBodyId(pair?.b ?? pair?.[1]);
+    const aIndex = indexById.get(aId);
+    const bIndex = indexById.get(bId);
+    coreInvariant(Number.isInteger(aIndex) && Number.isInteger(bIndex), 'AABB pair references an unknown spatial body');
+    if (aIndex === bIndex) continue;
+    const first = Math.min(aIndex, bIndex);
+    const second = Math.max(aIndex, bIndex);
+    unique.set(`${first}:${second}`, Object.freeze([first, second]));
+  }
+  const ordered = [...unique.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const buffer = new Uint32Array(ordered.length * 2);
+  for (let index = 0; index < ordered.length; index += 1) {
+    buffer[index * 2] = ordered[index][0];
+    buffer[index * 2 + 1] = ordered[index][1];
+  }
+  return buffer;
+}
+
+function arcadeAssertAabbPairBuffer(batch, candidatePairs) {
+  coreInvariant(candidatePairs instanceof Uint32Array, 'AABB candidate pairs must be a Uint32Array');
+  coreInvariant(candidatePairs.length % 2 === 0, 'AABB candidate pair buffer length must be even');
+  for (let offset = 0; offset < candidatePairs.length; offset += 1) {
+    coreInvariant(candidatePairs[offset] < batch.length, 'AABB candidate pair index is outside the spatial batch');
+  }
+}
+
+export function filterArcadeAabbPairs(batch, candidatePairs) {
+  arcadeAssertAabbPairBuffer(batch, candidatePairs);
+  const result = new Uint32Array(candidatePairs.length);
+  let outputOffset = 0;
+  for (let offset = 0; offset < candidatePairs.length; offset += 2) {
+    const a = candidatePairs[offset];
+    const b = candidatePairs[offset + 1];
+    const overlaps = batch.x[a] < batch.x[b] + batch.width[b]
+      && batch.x[a] + batch.width[a] > batch.x[b]
+      && batch.y[a] < batch.y[b] + batch.height[b]
+      && batch.y[a] + batch.height[a] > batch.y[b];
+    if (!overlaps) continue;
+    result[outputOffset] = a;
+    result[outputOffset + 1] = b;
+    outputOffset += 2;
+  }
+  return result.slice(0, outputOffset);
+}
+
+export function createArcadeScalarComputeBackend(options = {}) {
+  const numericFormat = arcadeComputeNumericFormat(options.numericFormat);
+  return Object.freeze({
+    id: String(options.id ?? `scalar-js-${numericFormat}`),
+    kind: 'scalar',
+    authoritative: options.authoritative ?? numericFormat === 'f64',
+    numericFormat,
+    capabilities: ARCADE_COMPUTE_CAPABILITIES,
+    filterAabbPairs(batch, candidatePairs) {
+      return filterArcadeAabbPairs(batch, candidatePairs);
+    },
+  });
+}
+
+export function validateArcadeComputeBackend(backend) {
+  return Boolean(
+    backend
+    && typeof backend.id === 'string'
+    && backend.id.length > 0
+    && ['scalar', 'wasm', 'webgpu', 'custom'].includes(backend.kind)
+    && ['f64', 'f32', 'fixed'].includes(backend.numericFormat)
+    && Array.isArray(backend.capabilities)
+    && backend.capabilities.every((capability) => typeof capability === 'string')
+    && typeof backend.filterAabbPairs === 'function',
+  );
+}
+
+export function selectArcadeComputeBackend(backends = [], options = {}) {
+  const capability = options.capability ?? 'aabb-overlap-pairs';
+  const authoritative = options.authoritative !== false;
+  const preference = options.preference ?? ['wasm', 'scalar', 'custom', 'webgpu'];
+  const rank = new Map(preference.map((kind, index) => [kind, index]));
+  return [...backends]
+    .filter(validateArcadeComputeBackend)
+    .filter((backend) => backend.capabilities.includes(capability))
+    .filter((backend) => !authoritative || backend.authoritative === true)
+    .sort((a, b) => (rank.get(a.kind) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.kind) ?? Number.MAX_SAFE_INTEGER)
+      || a.id.localeCompare(b.id))[0] ?? null;
+}
+
+// END DATA-ORIENTED ACCELERATION
 export function createArcadeCameraTransform(initial = {}) {
   const state = {
     x: finiteNumber(initial.x, 0),
@@ -4652,26 +4950,40 @@ export function createArcadeFrameProfiler(options = {}) {
   invariant(typeof clock === 'function', 'profile clock must be a function');
   const samples = new Map();
 
+  const createBucket = () => ({
+    values: new Array(sampleSize),
+    count: 0,
+    cursor: 0,
+    last: 0,
+  });
+
   const record = (name, durationMs) => {
     invariant(typeof name === 'string' && name.length > 0, 'profile sample name is required');
     const duration = Math.max(0, finiteNumber(durationMs, 0));
-    const bucket = samples.get(name) ?? [];
-    bucket.push(duration);
-    if (bucket.length > sampleSize) bucket.splice(0, bucket.length - sampleSize);
+    const bucket = samples.get(name) ?? createBucket();
+    if (bucket.count < sampleSize) {
+      bucket.values[bucket.cursor] = duration;
+      bucket.count += 1;
+    } else {
+      bucket.values[bucket.cursor] = duration;
+    }
+    bucket.cursor = (bucket.cursor + 1) % sampleSize;
+    bucket.last = duration;
     samples.set(name, bucket);
     return duration;
   };
 
-  const summarize = (bucket = []) => {
-    if (!bucket.length) {
+  const summarize = (bucket) => {
+    if (!bucket?.count) {
       return Object.freeze({ count: 0, lastMs: 0, meanMs: 0, p50Ms: 0, p95Ms: 0, maxMs: 0 });
     }
-    const sorted = [...bucket].sort((a, b) => a - b);
-    const total = bucket.reduce((sum, value) => sum + value, 0);
+    const values = bucket.values.slice(0, bucket.count);
+    const total = values.reduce((sum, value) => sum + value, 0);
+    const sorted = values.sort((a, b) => a - b);
     return Object.freeze({
-      count: bucket.length,
-      lastMs: bucket[bucket.length - 1],
-      meanMs: total / bucket.length,
+      count: bucket.count,
+      lastMs: bucket.last,
+      meanMs: total / bucket.count,
       p50Ms: percentile(sorted, 0.5),
       p95Ms: percentile(sorted, 0.95),
       maxMs: sorted[sorted.length - 1],
@@ -4805,6 +5117,378 @@ function createScheduler(options = {}) {
   return { requestFrame, cancelFrame };
 }
 
+export function createArcadePixiFixedStepHost(options = {}) {
+  const runtime = options.runtime;
+  invariant(runtime?.step && runtime?.on, 'a Pixi runtime instance is required');
+  invariant(typeof options.update === 'function', 'fixed-step Pixi host requires update');
+  invariant(runtime.running !== true, 'fixed-step Pixi host requires the Pixi-managed frame loop to be stopped');
+
+  const timeUnit = options.timeUnit ?? 'seconds';
+  invariant(timeUnit === 'seconds' || timeUnit === 'milliseconds', 'fixed-step Pixi host timeUnit must be seconds or milliseconds');
+  const unitToMs = timeUnit === 'milliseconds' ? 1 : 1000;
+  const now = options.now
+    ?? globalThis.performance?.now?.bind(globalThis.performance)
+    ?? Date.now;
+  const scheduler = createScheduler(options);
+  const renderEnabled = options.render !== false;
+  const pauseWhenHidden = options.pauseWhenHidden !== false;
+  const documentTarget = options.documentTarget ?? globalThis.document;
+  let destroyed = false;
+  let suspended = false;
+  let resumeAfterSuspend = false;
+  let lastPresentationTimeMs = null;
+  let presentationTimeMs = now();
+  let presentationDeltaMs = 0;
+
+  const capturePresentationTime = (timestamp) => {
+    const nextTime = finiteNumber(timestamp, presentationTimeMs);
+    presentationDeltaMs = lastPresentationTimeMs === null
+      ? 0
+      : Math.max(0, nextTime - lastPresentationTimeMs);
+    presentationTimeMs = nextTime;
+    lastPresentationTimeMs = nextTime;
+  };
+
+  const requestFrame = (callback) => scheduler.requestFrame((timestamp) => {
+    capturePresentationTime(timestamp);
+    callback(timestamp);
+  });
+
+  const loop = createFixedStepLoop({
+    fixedStep: options.fixedStep,
+    maxFrame: options.maxFrame,
+    timeUnit,
+    now,
+    requestFrame,
+    cancelFrame: scheduler.cancelFrame,
+    update(delta) {
+      options.update(delta);
+    },
+    render(alpha) {
+      const presentation = Object.freeze({
+        alpha,
+        deltaMs: presentationDeltaMs,
+        timeMs: presentationTimeMs,
+        runtime,
+      });
+      options.beforePresent?.(presentation);
+      if (renderEnabled) runtime.step(presentationDeltaMs, presentationTimeMs, true, alpha);
+      options.afterPresent?.(presentation);
+    },
+  });
+
+  const suspend = (reason) => {
+    if (destroyed || suspended) return false;
+    resumeAfterSuspend = loop.isRunning() && !loop.isPaused();
+    suspended = true;
+    if (resumeAfterSuspend) loop.pause();
+    options.onSuspend?.(reason);
+    return resumeAfterSuspend;
+  };
+
+  const resumeSuspended = (reason) => {
+    if (destroyed || !suspended) return false;
+    suspended = false;
+    lastPresentationTimeMs = null;
+    if (resumeAfterSuspend) {
+      resumeAfterSuspend = false;
+      loop.resume();
+      options.onResume?.(reason);
+      return true;
+    }
+    resumeAfterSuspend = false;
+    return false;
+  };
+
+  const offContextLost = runtime.on('context-lost', () => suspend('context-lost'));
+  const offContextRestored = runtime.on('context-restored', () => resumeSuspended('context-restored'));
+  const onVisibilityChange = () => {
+    if (!pauseWhenHidden) return;
+    if (documentTarget?.hidden) suspend('document-hidden');
+    else resumeSuspended('document-visible');
+  };
+  if (pauseWhenHidden) documentTarget?.addEventListener?.('visibilitychange', onVisibilityChange);
+
+  const host = {
+    runtime,
+    loop,
+    get renderEnabled() { return renderEnabled; },
+    start() {
+      invariant(!destroyed, 'fixed-step Pixi host is destroyed');
+      lastPresentationTimeMs = null;
+      presentationTimeMs = now();
+      loop.start();
+    },
+    stop() {
+      loop.stop();
+      suspended = false;
+      resumeAfterSuspend = false;
+      lastPresentationTimeMs = null;
+    },
+    pause() {
+      suspended = false;
+      resumeAfterSuspend = false;
+      loop.pause();
+    },
+    resume() {
+      invariant(!destroyed, 'fixed-step Pixi host is destroyed');
+      suspended = false;
+      resumeAfterSuspend = false;
+      lastPresentationTimeMs = null;
+      loop.resume();
+    },
+    advance(elapsed, timeMs) {
+      invariant(!destroyed, 'fixed-step Pixi host is destroyed');
+      const elapsedValue = Math.max(0, finiteNumber(elapsed, 0));
+      const elapsedMs = elapsedValue * unitToMs;
+      const nextTime = Number.isFinite(timeMs)
+        ? Number(timeMs)
+        : (lastPresentationTimeMs ?? presentationTimeMs) + elapsedMs;
+      presentationDeltaMs = elapsedMs;
+      presentationTimeMs = nextTime;
+      lastPresentationTimeMs = nextTime;
+      return loop.advance(elapsedValue);
+    },
+    resetClock() {
+      lastPresentationTimeMs = null;
+      presentationTimeMs = now();
+      presentationDeltaMs = 0;
+      loop.resetClock();
+    },
+    snapshot() {
+      return Object.freeze({
+        destroyed,
+        suspended,
+        renderEnabled,
+        presentationTimeMs,
+        presentationDeltaMs,
+        loop: loop.snapshot(),
+      });
+    },
+    destroy() {
+      if (destroyed) return false;
+      host.stop();
+      destroyed = true;
+      offContextLost?.();
+      offContextRestored?.();
+      documentTarget?.removeEventListener?.('visibilitychange', onVisibilityChange);
+      if (options.destroyRuntime) runtime.destroy?.();
+      return true;
+    },
+  };
+  return host;
+}
+
+function arcadePixiSpriteFrameKey(address) {
+  return `${address.sheetId}:${address.absoluteFrame}`;
+}
+
+function arcadePixiApplySpriteAnchor(sprite, address) {
+  if (sprite.anchor?.set) sprite.anchor.set(address.pivotX, address.pivotY);
+  else {
+    sprite.anchor = sprite.anchor ?? {};
+    sprite.anchor.x = address.pivotX;
+    sprite.anchor.y = address.pivotY;
+  }
+}
+
+/**
+ * Build a renderer-owned atlas cache from the renderer-neutral sprite manifest.
+ * Sheet/animation meaning remains entirely consumer-owned; this layer only loads,
+ * slices, anchors and disposes Pixi textures deterministically.
+ */
+export function createArcadePixiSpriteBank(options = {}) {
+  const { PIXI, runtime } = options;
+  invariant(runtime?.loadTexture && runtime?.texture, 'Pixi sprite bank requires an Arcade Pixi runtime');
+  invariant(PIXI?.Texture && PIXI?.Sprite, 'Pixi sprite bank requires Texture and Sprite constructors');
+  const index = createArcadeSpriteManifestIndex(options.manifest);
+  const aliasPrefix = typeof options.aliasPrefix === 'string' && options.aliasPrefix.length > 0
+    ? options.aliasPrefix
+    : 'arcade-sprite';
+  const aliases = new Map(index.ids.map((sheetId) => [sheetId, `${aliasPrefix}:${sheetId}`]));
+  const frameTextures = new Map();
+  let loaded = false;
+  let destroyed = false;
+
+  const assertUsable = () => invariant(!destroyed, 'Pixi sprite bank is destroyed');
+  const sheet = (sheetId) => {
+    const resolved = index.get(sheetId);
+    invariant(resolved, `unknown sprite sheet "${sheetId}"`);
+    return resolved;
+  };
+  const clip = (sheetId, animationName) => {
+    const compiled = compileArcadeSpriteClip(sheet(sheetId), animationName);
+    invariant(compiled, `unknown sprite animation "${sheetId}:${animationName}"`);
+    return compiled;
+  };
+  const binding = (sheetId, animationName, frameIndex = 0) => {
+    assertUsable();
+    invariant(loaded, 'Pixi sprite bank must be loaded before resolving frames');
+    const address = resolveArcadeSpriteFrame(sheet(sheetId), animationName, frameIndex);
+    invariant(address, `unknown sprite animation "${sheetId}:${animationName}"`);
+    const key = arcadePixiSpriteFrameKey(address);
+    let texture = frameTextures.get(key);
+    if (!texture) {
+      const baseTexture = runtime.texture(aliases.get(sheetId));
+      invariant(baseTexture?.source, `sprite sheet texture is unavailable: ${sheetId}`);
+      texture = new PIXI.Texture({
+        source: baseTexture.source,
+        frame: {
+          x: address.sourceX,
+          y: address.sourceY,
+          width: address.frameWidth,
+          height: address.frameHeight,
+        },
+        label: `${aliasPrefix}:${sheetId}:${address.absoluteFrame}`,
+      });
+      frameTextures.set(key, texture);
+    }
+    return Object.freeze({ texture, address });
+  };
+
+  const bank = {
+    manifest: index.manifest,
+    ids: index.ids,
+    get loaded() { return loaded; },
+    get destroyed() { return destroyed; },
+    sheet,
+    clip,
+    async load() {
+      assertUsable();
+      if (loaded) return bank;
+      await Promise.all(index.ids.map(async (sheetId) => {
+        const spriteSheet = sheet(sheetId);
+        await runtime.loadTexture(aliases.get(sheetId), spriteSheet.file);
+      }));
+      loaded = true;
+      return bank;
+    },
+    frame(sheetId, animationName, frameIndex = 0) {
+      return binding(sheetId, animationName, frameIndex);
+    },
+    applyFrame(sprite, sheetId, animationName, frameIndex = 0) {
+      invariant(sprite, 'sprite target is required');
+      const resolved = binding(sheetId, animationName, frameIndex);
+      sprite.texture = resolved.texture;
+      arcadePixiApplySpriteAnchor(sprite, resolved.address);
+      return resolved;
+    },
+    createSprite(sheetId, animationName, frameIndex = 0) {
+      const resolved = binding(sheetId, animationName, frameIndex);
+      const sprite = new PIXI.Sprite(resolved.texture);
+      arcadePixiApplySpriteAnchor(sprite, resolved.address);
+      return sprite;
+    },
+    async destroy(destroyOptions = {}) {
+      if (destroyed) return false;
+      destroyed = true;
+      loaded = false;
+      for (const texture of frameTextures.values()) texture.destroy?.(false);
+      frameTextures.clear();
+      if (destroyOptions.unload !== false) {
+        await Promise.all(index.ids.map((sheetId) => runtime.unloadTexture?.(aliases.get(sheetId))));
+      }
+      return true;
+    },
+  };
+  return bank;
+}
+
+function arcadePixiApplySpriteFacing(sprite, facing) {
+  const direction = facing < 0 ? -1 : 1;
+  const scaleX = Math.abs(finiteNumber(sprite.scale?.x, 1)) || 1;
+  const scaleY = finiteNumber(sprite.scale?.y, 1) || 1;
+  if (sprite.scale?.set) sprite.scale.set(scaleX * direction, scaleY);
+  else {
+    sprite.scale = sprite.scale ?? {};
+    sprite.scale.x = scaleX * direction;
+    sprite.scale.y = scaleY;
+  }
+  return direction;
+}
+
+/**
+ * Direct clip player for a loaded Pixi sprite bank. Transition priority and
+ * semantic cue policy deliberately remain with consumers; play() only switches
+ * named manifest clips and advance() delegates timing to the shared clock.
+ */
+export function createArcadePixiSpritePlayer(options = {}) {
+  const bank = options.bank;
+  invariant(bank?.clip && bank?.applyFrame, 'Pixi sprite player requires a sprite bank');
+  invariant(typeof options.sheetId === 'string' && options.sheetId.length > 0, 'sprite player sheetId is required');
+  invariant(typeof options.animationName === 'string' && options.animationName.length > 0, 'sprite player animationName is required');
+  let sheetId = options.sheetId;
+  let animationName = options.animationName;
+  let clip = bank.clip(sheetId, animationName);
+  let clock = playArcadeAnimationClock(createArcadeAnimationClock());
+  const sprite = options.sprite ?? bank.createSprite(sheetId, animationName, 0);
+  let facing = arcadePixiApplySpriteFacing(sprite, options.facing ?? 1);
+  let destroyed = false;
+
+  const assertUsable = () => invariant(!destroyed, 'Pixi sprite player is destroyed');
+  const applyCurrentFrame = () => bank.applyFrame(sprite, sheetId, animationName, clock.frame);
+  applyCurrentFrame();
+
+  const player = {
+    sprite,
+    get sheetId() { return sheetId; },
+    get animationName() { return animationName; },
+    get clip() { return clip; },
+    get clock() { return clock; },
+    get facing() { return facing; },
+    get destroyed() { return destroyed; },
+    play(nextAnimationName, playOptions = {}) {
+      assertUsable();
+      const nextSheetId = playOptions.sheetId ?? sheetId;
+      const changed = nextSheetId !== sheetId || nextAnimationName !== animationName;
+      if (!changed && playOptions.restart !== true) return player;
+      sheetId = nextSheetId;
+      animationName = nextAnimationName;
+      clip = bank.clip(sheetId, animationName);
+      clock = playArcadeAnimationClock(createArcadeAnimationClock(), { restart: true });
+      applyCurrentFrame();
+      return player;
+    },
+    advance(deltaSeconds) {
+      assertUsable();
+      clock = advanceArcadeAnimationClock(clock, Math.max(0, finiteNumber(deltaSeconds, 0)), {
+        frameCount: clip.frameCount,
+        frameDuration: clip.frameDuration,
+        mode: clip.mode,
+      });
+      const resolved = applyCurrentFrame();
+      const animation = bank.sheet(sheetId).animations[animationName];
+      const events = collectArcadeSpriteAnimationEvents(animation, clock.advancedFrames);
+      for (const event of events) options.onEvent?.(event, player);
+      return Object.freeze({ clock, events, texture: resolved.texture, address: resolved.address });
+    },
+    setFacing(nextFacing) {
+      assertUsable();
+      invariant(nextFacing === 1 || nextFacing === -1, 'sprite facing must be 1 or -1');
+      facing = arcadePixiApplySpriteFacing(sprite, nextFacing);
+      return facing;
+    },
+    snapshot() {
+      return Object.freeze({
+        sheetId,
+        animationName,
+        frame: clock.frame,
+        playing: clock.playing,
+        completed: clock.completed,
+        facing,
+        destroyed,
+      });
+    },
+    destroy(destroyOptions = {}) {
+      if (destroyed) return false;
+      destroyed = true;
+      if (destroyOptions.destroySprite !== false) sprite.destroy?.({ texture: false, textureSource: false });
+      return true;
+    },
+  };
+  return player;
+}
+
 export async function createArcadePixiRuntime(options) {
   const {
     PIXI,
@@ -4825,6 +5509,7 @@ export async function createArcadePixiRuntime(options) {
     onTelemetry,
     onResize,
     performanceSampleSize = 240,
+    performanceSummaryEvery = 60,
   } = options ?? {};
 
   invariant(PIXI?.Application && PIXI?.Container, 'a PixiJS 8 namespace is required');
@@ -4872,17 +5557,19 @@ export async function createArcadePixiRuntime(options) {
     layerMap.set(name, container);
     app.stage.addChild(container);
   }
-  app.stage.sortableChildren = true;
-
   const systems = new Map();
   const passes = new Map();
   const listeners = new Map();
   const disposers = new Set();
   const scheduler = createScheduler(options);
+  const performanceClock = options.performanceNow
+    ?? globalThis.performance?.now?.bind(globalThis.performance)
+    ?? Date.now;
   const profiler = createArcadeFrameProfiler({
     sampleSize: performanceSampleSize,
-    now: options.performanceNow,
+    now: performanceClock,
   });
+  const summaryEvery = Math.max(0, Math.floor(finiteNumber(performanceSummaryEvery, 60)));
   let resizeObserver = null;
   let frameHandle = null;
   let lastFrameTime = null;
@@ -4890,7 +5577,12 @@ export async function createArcadePixiRuntime(options) {
   let running = false;
   let contextLost = false;
   let resumeAfterContextRestore = false;
+  let resumeAfterVisibility = false;
   let registrationSequence = 0;
+  let orderedSystemsCache = [];
+  let orderedPassesCache = [];
+  let systemsDirty = true;
+  let passesDirty = true;
 
   const telemetry = {
     version: ARCADE_PIXI_RUNTIME_VERSION,
@@ -4963,12 +5655,24 @@ export async function createArcadePixiRuntime(options) {
   canvas.addEventListener('webglcontextlost', handleContextLost);
   canvas.addEventListener('webglcontextrestored', handleContextRestored);
 
-  const sortedSystems = () => [...systems.values()].sort(
-    (a, b) => b.priority - a.priority || a.sequence - b.sequence,
-  );
-  const sortedPasses = () => [...passes.values()].sort(
-    (a, b) => a.order - b.order || b.priority - a.priority || a.sequence - b.sequence,
-  );
+  const sortedSystems = () => {
+    if (systemsDirty) {
+      orderedSystemsCache = [...systems.values()].sort(
+        (a, b) => b.priority - a.priority || a.sequence - b.sequence,
+      );
+      systemsDirty = false;
+    }
+    return orderedSystemsCache;
+  };
+  const sortedPasses = () => {
+    if (passesDirty) {
+      orderedPassesCache = [...passes.values()].sort(
+        (a, b) => a.order - b.order || b.priority - a.priority || a.sequence - b.sequence,
+      );
+      passesDirty = false;
+    }
+    return orderedPassesCache;
+  };
 
   const updatePassTelemetry = () => {
     telemetry.passNames = sortedPasses().map((pass) => pass.name);
@@ -4980,16 +5684,7 @@ export async function createArcadePixiRuntime(options) {
     emitTelemetry();
   };
 
-  const passContext = (pass) => ({
-    runtime,
-    name: pass.name,
-    layerName: pass.layerName,
-    layer: pass.layer,
-    container: pass.container,
-    get state() { return pass.state; },
-  });
-
-  const tick = (deltaMs, timeMs = Date.now(), render = autoRender) => {
+  const tick = (deltaMs, timeMs = Date.now(), render = autoRender, alpha = 0) => {
     if (destroyed || contextLost) return;
     const boundedDelta = Math.max(0, Math.min(250, Number.isFinite(deltaMs) ? deltaMs : 0));
     telemetry.ticks += 1;
@@ -5002,26 +5697,48 @@ export async function createArcadePixiRuntime(options) {
       deltaSeconds: boundedDelta / 1000,
       timeMs,
       tick: telemetry.ticks,
+      alpha: Math.max(0, Math.min(1, finiteNumber(alpha, 0))),
     };
-    profiler.measure('frame', () => {
-      profiler.measure('update', () => {
+    const frameStartedAt = performanceClock();
+    const updateStartedAt = performanceClock();
+    try {
+      try {
         for (const system of sortedSystems()) {
-          if (system.enabled) profiler.measure(`system:${system.name}`, () => system.update(frame));
+          if (!system.enabled) continue;
+          const startedAt = performanceClock();
+          try {
+            system.update(frame);
+          } finally {
+            profiler.record(system.profileName, performanceClock() - startedAt);
+          }
         }
         for (const pass of sortedPasses()) {
-          if (pass.enabled && pass.update) {
-            profiler.measure(`pass:${pass.name}`, () => pass.update(frame, passContext(pass)));
+          if (!pass.enabled || !pass.update) continue;
+          const startedAt = performanceClock();
+          try {
+            pass.update(frame, pass.context);
+          } finally {
+            profiler.record(pass.profileName, performanceClock() - startedAt);
           }
         }
         emit('tick', frame);
-      });
+      } finally {
+        profiler.record('update', performanceClock() - updateStartedAt);
+      }
 
       if (render) {
-        profiler.measure('render', () => app.renderer.render(app.stage));
+        const renderStartedAt = performanceClock();
+        try {
+          app.renderer.render(app.stage);
+        } finally {
+          profiler.record('render', performanceClock() - renderStartedAt);
+        }
         telemetry.framesRendered += 1;
       }
-    });
-    updatePerformanceTelemetry();
+    } finally {
+      profiler.record('frame', performanceClock() - frameStartedAt);
+    }
+    if (summaryEvery > 0 && telemetry.ticks % summaryEvery === 0) updatePerformanceTelemetry();
   };
 
   const loop = (timeMs) => {
@@ -5043,7 +5760,7 @@ export async function createArcadePixiRuntime(options) {
     canvas.dataset.arcadeLogicalSize = `${width}x${height}`;
     const payload = { width, height, runtime };
     for (const pass of sortedPasses()) {
-      pass.resize?.(payload, passContext(pass));
+      pass.resize?.(payload, pass.context);
     }
     onResize?.(payload);
     emit('resize', payload);
@@ -5061,8 +5778,13 @@ export async function createArcadePixiRuntime(options) {
 
   const handleVisibilityChange = () => {
     if (!pauseWhenHidden || destroyed) return;
-    if (globalThis.document?.hidden) runtime.pause('document-hidden');
-    else runtime.resume('document-visible');
+    if (globalThis.document?.hidden) {
+      resumeAfterVisibility = running;
+      if (running) runtime.pause('document-hidden');
+    } else if (resumeAfterVisibility) {
+      resumeAfterVisibility = false;
+      runtime.resume('document-visible');
+    }
   };
 
   const runtime = {
@@ -5101,11 +5823,17 @@ export async function createArcadePixiRuntime(options) {
       invariant(Number.isFinite(priority), `pass "${name}" priority must be finite`);
 
       const layer = runtime.layer(passOptions.layer);
-      layer.sortableChildren = true;
       const container = new PIXI.Container();
       container.label = `pass:${name}`;
       container.zIndex = order;
       container.visible = passOptions.enabled !== false;
+      if ('cullable' in passOptions) container.cullable = Boolean(passOptions.cullable);
+      if ('cullableChildren' in passOptions) container.cullableChildren = Boolean(passOptions.cullableChildren);
+      if ('cullArea' in passOptions) container.cullArea = passOptions.cullArea;
+      if (passOptions.renderGroup === true) {
+        if (typeof container.enableRenderGroup === 'function') container.enableRenderGroup();
+        else container.isRenderGroup = true;
+      }
       layer.addChild(container);
 
       const pass = {
@@ -5123,7 +5851,18 @@ export async function createArcadePixiRuntime(options) {
         destroyChildren: passOptions.destroyChildren !== false,
         state: undefined,
         handle: null,
+        context: null,
+        profileName: `pass:${name}`,
       };
+
+      pass.context = Object.freeze({
+        runtime,
+        name: pass.name,
+        layerName: pass.layerName,
+        layer: pass.layer,
+        container: pass.container,
+        get state() { return pass.state; },
+      });
 
       pass.handle = Object.freeze({
         name,
@@ -5136,11 +5875,14 @@ export async function createArcadePixiRuntime(options) {
         remove() { return runtime.removePass(name); },
       });
       passes.set(name, pass);
+      passesDirty = true;
 
       try {
-        pass.state = passOptions.create?.(passContext(pass));
+        pass.state = passOptions.create?.(pass.context);
+        layer.sortChildren?.();
       } catch (error) {
         passes.delete(name);
+        passesDirty = true;
         container.removeFromParent?.();
         container.destroy?.({ children: true });
         throw error;
@@ -5172,8 +5914,9 @@ export async function createArcadePixiRuntime(options) {
       const pass = passes.get(name);
       if (!pass) return false;
       passes.delete(name);
+      passesDirty = true;
       try {
-        pass.destroy?.(passContext(pass));
+        pass.destroy?.(pass.context);
       } finally {
         pass.container.removeFromParent?.();
         pass.container.destroy?.({ children: pass.destroyChildren });
@@ -5200,13 +5943,16 @@ export async function createArcadePixiRuntime(options) {
         priority,
         sequence: registrationSequence++,
         enabled: systemOptions.enabled !== false,
+        profileName: `system:${name}`,
       });
+      systemsDirty = true;
       telemetry.systemNames = [...systems.keys()];
       emitTelemetry();
       return () => runtime.removeSystem(name);
     },
     removeSystem(name) {
       const removed = systems.delete(name);
+      if (removed) systemsDirty = true;
       telemetry.systemNames = [...systems.keys()];
       if (removed) emitTelemetry();
       return removed;
@@ -5249,6 +5995,15 @@ export async function createArcadePixiRuntime(options) {
       emitTelemetry();
       return texture;
     },
+    async unloadTexture(alias) {
+      invariant(typeof alias === 'string' && alias.length > 0, 'asset alias is required');
+      const texture = PIXI.Assets.get(alias);
+      if (!texture) return false;
+      await PIXI.Assets.unload(alias);
+      emit('asset-unloaded', { alias, texture });
+      emitTelemetry();
+      return true;
+    },
     async loadTextures(manifest) {
       invariant(manifest && typeof manifest === 'object', 'texture manifest is required');
       const entries = Array.isArray(manifest)
@@ -5264,12 +6019,17 @@ export async function createArcadePixiRuntime(options) {
     resizeFromTarget,
     render() {
       if (destroyed || contextLost) return;
-      profiler.measure('render', () => app.renderer.render(app.stage));
+      const startedAt = performanceClock();
+      try {
+        app.renderer.render(app.stage);
+      } finally {
+        profiler.record('render', performanceClock() - startedAt);
+      }
       telemetry.framesRendered += 1;
       updatePerformanceTelemetry();
     },
-    step(deltaMs = 1000 / 60, timeMs = Date.now(), render = autoRender) {
-      tick(deltaMs, timeMs, render);
+    step(deltaMs = 1000 / 60, timeMs = Date.now(), render = autoRender, alpha = 0) {
+      tick(deltaMs, timeMs, render, alpha);
     },
     start(reason = 'manual') {
       if (destroyed || running) return;
@@ -5321,6 +6081,7 @@ export async function createArcadePixiRuntime(options) {
       destroyed = true;
       contextLost = false;
       resumeAfterContextRestore = false;
+      resumeAfterVisibility = false;
       telemetry.destroyed = true;
       telemetry.running = false;
       telemetry.paused = true;
@@ -5338,6 +6099,9 @@ export async function createArcadePixiRuntime(options) {
         try { runtime.removePass(name); } catch { /* best-effort pass cleanup */ }
       }
       systems.clear();
+      systemsDirty = true;
+      orderedSystemsCache = [];
+      orderedPassesCache = [];
       telemetry.systemNames = [];
       listeners.clear();
       layerMap.clear();
@@ -5602,6 +6366,11 @@ export function createFixedStepLoop(options) {
   const maxFrame = finite(options.maxFrame, options.timeUnit === 'milliseconds' ? 100 : 0.1);
   coreInvariant(fixedStep > 0, 'fixedStep must be positive');
   coreInvariant(maxFrame >= fixedStep, 'maxFrame must be at least fixedStep');
+  // Repeated binary floating-point subtraction can leave an accumulator that is
+  // microscopically below an exact authored step boundary (for example 0.3 at
+  // a 0.1 step). Tolerate only machine-scale drift so exact logical multiples
+  // cannot lose a simulation update without accepting meaningfully early steps.
+  const stepTolerance = Math.abs(fixedStep) * Number.EPSILON * 8;
 
   const now = options.now ?? defaultNow;
   const requestFrame = options.requestFrame ?? globalThis.requestAnimationFrame?.bind(globalThis);
@@ -5626,9 +6395,10 @@ export function createFixedStepLoop(options) {
     if (state.paused) return { updates: 0, alpha: state.accumulator / fixedStep };
     state.accumulator += clamped;
     let updates = 0;
-    while (state.accumulator >= fixedStep) {
+    while (state.accumulator + stepTolerance >= fixedStep) {
       options.update(fixedStep);
       state.accumulator -= fixedStep;
+      if (Math.abs(state.accumulator) <= stepTolerance) state.accumulator = 0;
       state.frameCount += 1;
       updates += 1;
     }
@@ -5780,22 +6550,384 @@ export function createKeyboardDevice(options = {}) {
   return device;
 }
 
-function normalizeBindingEntry(entry) {
-  if (typeof entry === 'string') return { type: 'key', code: entry };
-  return entry;
+function createInactivePointerDevice() {
+  const emptySnapshot = Object.freeze({ pointers: Object.freeze([]) });
+  const emptyButton = Object.freeze({
+    held: false,
+    pressed: false,
+    released: false,
+    pointerType: null,
+    pointerId: null,
+    x: 0,
+    y: 0,
+    pressure: 0,
+  });
+  return Object.freeze({
+    advance: () => emptySnapshot,
+    snapshot: () => emptySnapshot,
+    clearEdges() {},
+    getButton: () => emptyButton,
+    isHeld: () => false,
+    isPressed: () => false,
+    isReleased: () => false,
+    reset() {},
+    destroy() {},
+  });
 }
 
-function gamepadValue(gamepad, binding) {
-  if (!gamepad || !binding) return 0;
+function normalizeGamepadAxis(value, deadzone) {
+  const numeric = Math.max(-1, Math.min(1, finite(value, 0)));
+  const magnitude = Math.abs(numeric);
+  if (magnitude <= deadzone) return 0;
+  const normalized = (magnitude - deadzone) / Math.max(Number.EPSILON, 1 - deadzone);
+  return Math.sign(numeric) * Math.min(1, normalized);
+}
+
+export function createGamepadDevice(options = {}) {
+  const getGamepads = options.getGamepads ?? (() => globalThis.navigator?.getGamepads?.() ?? []);
+  const index = Math.max(0, Math.floor(finite(options.index, 0)));
+  const deadzone = Math.max(0, Math.min(0.95, finite(options.deadzone, 0.15)));
+  const buttonThreshold = Math.max(0, Math.min(1, finite(options.buttonThreshold, 0.5)));
+  let previousHeld = [];
+  let current = null;
+  let destroyed = false;
+
+  const readRaw = () => {
+    if (destroyed) return null;
+    try {
+      return getGamepads()?.[index] ?? null;
+    } catch {
+      return null;
+    }
+  };
+
+  const makeSnapshot = (raw, withEdges) => {
+    const connected = Boolean(raw?.connected ?? raw);
+    const rawButtons = connected ? [...(raw?.buttons ?? [])] : [];
+    const buttons = rawButtons.map((button, buttonIndex) => {
+      const value = Math.max(0, Math.min(1, finite(button?.value, button?.pressed ? 1 : 0)));
+      const held = Boolean(button?.pressed) || value >= buttonThreshold;
+      const wasHeld = Boolean(previousHeld[buttonIndex]);
+      return Object.freeze({
+        value,
+        held,
+        pressed: withEdges ? held && !wasHeld : Boolean(current?.buttons?.[buttonIndex]?.pressed),
+        released: withEdges ? !held && wasHeld : Boolean(current?.buttons?.[buttonIndex]?.released),
+      });
+    });
+    if (!connected && withEdges) {
+      for (let buttonIndex = 0; buttonIndex < previousHeld.length; buttonIndex += 1) {
+        if (!previousHeld[buttonIndex]) continue;
+        buttons[buttonIndex] = Object.freeze({ value: 0, held: false, pressed: false, released: true });
+      }
+    }
+    const axes = connected
+      ? [...(raw?.axes ?? [])].map((value) => normalizeGamepadAxis(value, deadzone))
+      : [];
+    return Object.freeze({
+      connected,
+      index,
+      id: connected ? String(raw?.id ?? '') : '',
+      mapping: connected ? String(raw?.mapping ?? '') : '',
+      timestamp: connected ? finite(raw?.timestamp, 0) : 0,
+      buttons: Object.freeze(buttons),
+      axes: Object.freeze(axes),
+    });
+  };
+
+  const device = {
+    advance() {
+      const next = makeSnapshot(readRaw(), true);
+      previousHeld = next.buttons.map((button) => button.held);
+      current = next;
+      return current;
+    },
+    refresh() {
+      current = makeSnapshot(readRaw(), false);
+      return current;
+    },
+    snapshot() {
+      return current ?? device.refresh();
+    },
+    clearEdges() {
+      if (!current) return;
+      current = Object.freeze({
+        ...current,
+        buttons: Object.freeze(current.buttons.map((button) => Object.freeze({
+          ...button,
+          pressed: false,
+          released: false,
+        }))),
+      });
+    },
+    isConnected: () => Boolean((current ?? device.refresh()).connected),
+    getButton(buttonIndex) {
+      return (current ?? device.refresh()).buttons?.[buttonIndex]
+        ?? Object.freeze({ value: 0, held: false, pressed: false, released: false });
+    },
+    getAxis(axisIndex) {
+      return finite((current ?? device.refresh()).axes?.[axisIndex], 0);
+    },
+    reset() {
+      previousHeld = [];
+      current = null;
+    },
+    destroy() {
+      destroyed = true;
+      device.reset();
+    },
+  };
+  return device;
+}
+
+function normalizePointerType(pointerType) {
+  const normalized = String(pointerType ?? 'mouse').toLowerCase();
+  return normalized === 'touch' || normalized === 'pen' || normalized === 'mouse'
+    ? normalized
+    : 'mouse';
+}
+
+function pointerButtonKey(pointerType, button) {
+  return `${pointerType}\u0000${button}`;
+}
+
+export function createPointerDevice(options = {}) {
+  const target = options.target ?? globalThis.window;
+  coreInvariant(target?.addEventListener, 'pointer target must support addEventListener');
+  const preventDefault = options.preventDefault === true;
+  const contacts = new Map();
+  const buttonStates = new Map();
+  const pendingPressed = new Set();
+  const pendingReleased = new Set();
+  const pressed = new Set();
+  const released = new Set();
+  let activitySequence = 0;
+  let destroyed = false;
+
+  const updateContact = (event) => {
+    const pointerId = Math.floor(finite(event.pointerId, 0));
+    const pointerType = normalizePointerType(event.pointerType);
+    const contact = Object.freeze({
+      pointerId,
+      pointerType,
+      x: finite(event.clientX, 0),
+      y: finite(event.clientY, 0),
+      pressure: clampNumber(event.pressure, 0, 1),
+      buttons: Math.max(0, Math.floor(finite(event.buttons, 0))),
+      isPrimary: event.isPrimary !== false,
+      sequence: ++activitySequence,
+    });
+    contacts.set(pointerId, contact);
+    return contact;
+  };
+
+  const stateFor = (pointerType, button) => {
+    const key = pointerButtonKey(pointerType, button);
+    let state = buttonStates.get(key);
+    if (!state) {
+      state = { key, pointerType, button, pointerIds: new Set(), latest: null, sequence: 0 };
+      buttonStates.set(key, state);
+    }
+    return state;
+  };
+
+  const releasePointer = (pointerId, contact, button = null) => {
+    for (const state of buttonStates.values()) {
+      if (!state.pointerIds.has(pointerId)) continue;
+      if (button !== null && state.button !== button) continue;
+      state.pointerIds.delete(pointerId);
+      state.latest = contact ?? state.latest;
+      state.sequence = ++activitySequence;
+      if (state.pointerIds.size === 0) pendingReleased.add(state.key);
+    }
+  };
+
+  const onPointerDown = (event) => {
+    if (destroyed) return;
+    const contact = updateContact(event);
+    const button = Math.max(0, Math.floor(finite(event.button, 0)));
+    const state = stateFor(contact.pointerType, button);
+    if (state.pointerIds.size === 0) pendingPressed.add(state.key);
+    state.pointerIds.add(contact.pointerId);
+    state.latest = contact;
+    state.sequence = contact.sequence;
+    if (preventDefault) event.preventDefault?.();
+  };
+  const onPointerMove = (event) => {
+    if (destroyed) return;
+    const contact = updateContact(event);
+    for (const state of buttonStates.values()) {
+      if (!state.pointerIds.has(contact.pointerId)) continue;
+      state.latest = contact;
+      state.sequence = contact.sequence;
+    }
+  };
+  const onPointerUp = (event) => {
+    if (destroyed) return;
+    const contact = updateContact(event);
+    const button = Math.max(0, Math.floor(finite(event.button, 0)));
+    releasePointer(contact.pointerId, contact, button);
+    if (contact.buttons === 0) contacts.delete(contact.pointerId);
+    if (preventDefault) event.preventDefault?.();
+  };
+  const onPointerCancel = (event) => {
+    if (destroyed) return;
+    const contact = updateContact(event);
+    releasePointer(contact.pointerId, contact);
+    contacts.delete(contact.pointerId);
+    if (preventDefault) event.preventDefault?.();
+  };
+
+  target.addEventListener('pointerdown', onPointerDown);
+  target.addEventListener('pointermove', onPointerMove);
+  target.addEventListener('pointerup', onPointerUp);
+  target.addEventListener('pointercancel', onPointerCancel);
+
+  const matchingState = (button = 0, pointerType) => {
+    const normalizedButton = Math.max(0, Math.floor(finite(button, 0)));
+    if (pointerType) return buttonStates.get(pointerButtonKey(normalizePointerType(pointerType), normalizedButton)) ?? null;
+    let best = null;
+    for (const state of buttonStates.values()) {
+      if (state.button !== normalizedButton) continue;
+      const active = state.pointerIds.size > 0 || pressed.has(state.key) || released.has(state.key);
+      if (!active) continue;
+      if (!best || state.sequence > best.sequence) best = state;
+    }
+    return best;
+  };
+
+  const buttonSnapshot = (button = 0, pointerType) => {
+    const state = matchingState(button, pointerType);
+    return Object.freeze({
+      held: Boolean(state?.pointerIds.size),
+      pressed: Boolean(state && pressed.has(state.key)),
+      released: Boolean(state && released.has(state.key)),
+      pointerType: state?.pointerType ?? (pointerType ? normalizePointerType(pointerType) : null),
+      pointerId: state?.latest?.pointerId ?? null,
+      x: state?.latest?.x ?? 0,
+      y: state?.latest?.y ?? 0,
+      pressure: state?.latest?.pressure ?? 0,
+    });
+  };
+
+  const device = {
+    advance() {
+      pressed.clear();
+      released.clear();
+      for (const key of pendingPressed) pressed.add(key);
+      for (const key of pendingReleased) released.add(key);
+      pendingPressed.clear();
+      pendingReleased.clear();
+      return device.snapshot();
+    },
+    snapshot() {
+      return Object.freeze({
+        pointers: Object.freeze([...contacts.values()]
+          .sort((left, right) => left.pointerId - right.pointerId)
+          .map((contact) => Object.freeze({ ...contact }))),
+      });
+    },
+    clearEdges() {
+      pressed.clear();
+      released.clear();
+    },
+    getButton: buttonSnapshot,
+    isHeld(button = 0, pointerType) {
+      return buttonSnapshot(button, pointerType).held;
+    },
+    isPressed(button = 0, pointerType) {
+      return buttonSnapshot(button, pointerType).pressed;
+    },
+    isReleased(button = 0, pointerType) {
+      return buttonSnapshot(button, pointerType).released;
+    },
+    reset() {
+      contacts.clear();
+      buttonStates.clear();
+      pendingPressed.clear();
+      pendingReleased.clear();
+      pressed.clear();
+      released.clear();
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      target.removeEventListener('pointerdown', onPointerDown);
+      target.removeEventListener('pointermove', onPointerMove);
+      target.removeEventListener('pointerup', onPointerUp);
+      target.removeEventListener('pointercancel', onPointerCancel);
+      device.reset();
+    },
+  };
+  return device;
+}
+
+function normalizeBindingEntry(entry) {
+  if (typeof entry === 'string') return { type: 'key', code: entry };
+  coreInvariant(entry && typeof entry === 'object', 'action binding must be a string or object');
+  if (entry.type === 'key' || entry.type === 'button' || entry.type === 'axis') return entry;
+  if (entry.type === 'touch') {
+    coreInvariant(typeof entry.control === 'string' && entry.control.length > 0, 'touch binding control is required');
+    return entry;
+  }
+  if (entry.type === 'gesture') {
+    coreInvariant(TOUCH_GESTURES.includes(entry.gesture), `unknown touch gesture: ${entry.gesture}`);
+    return entry;
+  }
+  if (entry.type === 'pointer') {
+    coreInvariant(
+      entry.button === undefined || (Number.isInteger(entry.button) && entry.button >= 0),
+      'pointer binding button must be a non-negative integer',
+    );
+    coreInvariant(
+      entry.pointerType === undefined || ['mouse', 'pen', 'touch'].includes(entry.pointerType),
+      `unknown pointer binding type: ${entry.pointerType}`,
+    );
+    return entry;
+  }
+  throw new Error(`unknown action binding type: ${entry.type}`);
+}
+
+function gamepadValue(gamepadDevice, binding) {
+  if (!gamepadDevice || !binding) return 0;
   if (binding.type === 'button') {
-    const button = gamepad.buttons?.[binding.index];
-    return button?.pressed ? Math.max(1, finite(button.value, 1)) : finite(button?.value, 0);
+    const button = gamepadDevice.getButton(binding.index);
+    return button.held ? Math.max(1, finite(button.value, 1)) : 0;
   }
   if (binding.type === 'axis') {
-    const value = finite(gamepad.axes?.[binding.index], 0) * finite(binding.direction, 1);
+    const value = gamepadDevice.getAxis(binding.index) * finite(binding.direction, 1);
     return value >= finite(binding.threshold, 0.45) ? value : 0;
   }
   return 0;
+}
+
+function pointerBindingState(pointerDevice, binding) {
+  if (!pointerDevice || binding?.type !== 'pointer') return null;
+  const button = pointerDevice.getButton(binding.button ?? 0, binding.pointerType);
+  if (!button.held && !button.pressed && !button.released) return null;
+  const device = button.pointerType === 'touch' ? 'touch' : 'pointer';
+  return Object.freeze({
+    ...button,
+    value: button.held ? 1 : 0,
+    source: `${device}:button:${binding.button ?? 0}`,
+  });
+}
+
+function bindingsConflict(left, right) {
+  if (left.type !== right.type) return false;
+  if (left.type === 'key') return left.code === right.code;
+  if (left.type === 'button') return left.index === right.index;
+  if (left.type === 'axis') {
+    return left.index === right.index
+      && Math.sign(finite(left.direction, 1)) === Math.sign(finite(right.direction, 1));
+  }
+  if (left.type === 'pointer') {
+    return (left.button ?? 0) === (right.button ?? 0)
+      && (!left.pointerType || !right.pointerType || left.pointerType === right.pointerType);
+  }
+  if (left.type === 'touch') return left.control === right.control;
+  if (left.type === 'gesture') return left.gesture === right.gesture;
+  return false;
 }
 
 export function cloneActionBindings(actions, bindings = {}) {
@@ -5806,9 +6938,9 @@ export function updateActionBinding(actions, bindings, action, binding, options 
   coreInvariant(actions.includes(action), `unknown action "${action}"`);
   const next = cloneActionBindings(actions, bindings);
   const normalized = normalizeBindingEntry(binding);
-  if (options.removeConflicts !== false && normalized.type === 'key') {
+  if (options.removeConflicts !== false) {
     for (const candidate of actions) {
-      next[candidate] = next[candidate].filter((entry) => !(entry.type === 'key' && entry.code === normalized.code));
+      next[candidate] = next[candidate].filter((entry) => !bindingsConflict(entry, normalized));
     }
   }
   next[action] = options.replace === false ? [...next[action], normalized] : [normalized];
@@ -5818,41 +6950,84 @@ export function updateActionBinding(actions, bindings, action, binding, options 
 export function createActionInput(options) {
   const actions = [...options.actions];
   const keyboard = options.keyboard ?? createKeyboardDevice(options.keyboardOptions);
-  const getGamepads = options.getGamepads ?? (() => globalThis.navigator?.getGamepads?.() ?? []);
+  const gamepad = options.gamepad ?? createGamepadDevice({
+    ...options.gamepadOptions,
+    index: options.gamepadIndex ?? options.gamepadOptions?.index,
+    getGamepads: options.getGamepads ?? options.gamepadOptions?.getGamepads,
+  });
+  const pointerTargetAvailable = Boolean(options.pointerOptions?.target?.addEventListener ?? globalThis.window?.addEventListener);
+  const pointer = options.pointer
+    ?? (pointerTargetAvailable ? createPointerDevice(options.pointerOptions) : createInactivePointerDevice());
+  const touchSources = [...(options.touchSources ?? [])];
   let bindings = cloneActionBindings(actions, options.bindings);
   let previousHeld = Object.fromEntries(actions.map((action) => [action, false]));
   let current = null;
 
-  const read = () => {
-    const gamepad = getGamepads()?.[options.gamepadIndex ?? 0] ?? null;
+  const read = (refreshGamepad = true) => {
+    if (refreshGamepad) gamepad.refresh();
     const snapshot = {};
     for (const action of actions) {
       let value = 0;
       let source = null;
+      let edgeSource = null;
+      let held = false;
+      let pointerPressed = false;
+      let pointerReleased = false;
       for (const entry of bindings[action] ?? []) {
         if (entry.type === 'key') {
           if (keyboard.isHeld(entry.code)) {
             value = 1;
+            held = true;
             source = `key:${entry.code}`;
             break;
+          }
+          if (keyboard.isPressed(entry.code) || keyboard.isReleased(entry.code)) edgeSource ??= `key:${entry.code}`;
+        } else if (entry.type === 'pointer') {
+          const candidate = pointerBindingState(pointer, entry);
+          if (candidate) {
+            held ||= candidate.held;
+            pointerPressed ||= candidate.pressed;
+            pointerReleased ||= candidate.released;
+            edgeSource ??= candidate.source;
+            if (candidate.value > value) {
+              value = candidate.value;
+              source = candidate.source;
+            }
+          }
+        } else if (entry.type === 'touch' || entry.type === 'gesture') {
+          for (const touchSource of touchSources) {
+            const candidate = touchSource?.readBinding?.(entry);
+            if (!candidate) continue;
+            held ||= candidate.held;
+            pointerPressed ||= candidate.pressed;
+            pointerReleased ||= candidate.released;
+            edgeSource ??= candidate.source;
+            if (candidate.value > value) {
+              value = candidate.value;
+              source = candidate.source;
+            }
           }
         } else {
           const candidate = gamepadValue(gamepad, entry);
           if (candidate > value) {
             value = candidate;
+            held = true;
             source = `gamepad:${entry.type}:${entry.index}`;
+          }
+          if (entry.type === 'button') {
+            const button = gamepad.getButton(entry.index);
+            if (button.pressed || button.released) edgeSource ??= `gamepad:button:${entry.index}`;
           }
         }
       }
-      const held = value > 0;
       const keyboardPressed = (bindings[action] ?? []).some((entry) => entry.type === 'key' && keyboard.isPressed(entry.code));
       const keyboardReleased = (bindings[action] ?? []).some((entry) => entry.type === 'key' && keyboard.isReleased(entry.code));
       snapshot[action] = Object.freeze({
         held,
-        pressed: keyboardPressed || (held && !previousHeld[action]),
-        released: keyboardReleased || (!held && previousHeld[action]),
+        pressed: keyboardPressed || pointerPressed || (held && !previousHeld[action]),
+        released: keyboardReleased || pointerReleased || (!held && previousHeld[action]),
         value,
-        source,
+        source: source ?? edgeSource,
       });
     }
     previousHeld = Object.fromEntries(actions.map((action) => [action, snapshot[action].held]));
@@ -5863,7 +7038,10 @@ export function createActionInput(options) {
   return {
     advance() {
       keyboard.advance();
-      return read();
+      gamepad.advance();
+      pointer.advance();
+      for (const touchSource of touchSources) touchSource?.advance?.();
+      return read(false);
     },
     refresh() {
       return read();
@@ -5873,6 +7051,9 @@ export function createActionInput(options) {
     },
     clearEdges() {
       keyboard.clearEdges();
+      gamepad.clearEdges();
+      pointer.clearEdges();
+      for (const touchSource of touchSources) touchSource?.clearEdges?.();
       current = null;
     },
     setBindings(next) {
@@ -5882,13 +7063,438 @@ export function createActionInput(options) {
     getBindings: () => cloneActionBindings(actions, bindings),
     reset() {
       keyboard.reset();
+      gamepad.reset();
+      pointer.reset();
+      for (const touchSource of touchSources) touchSource?.reset?.();
       previousHeld = Object.fromEntries(actions.map((action) => [action, false]));
       current = null;
     },
     destroy() {
       if (!options.keyboard) keyboard.destroy();
+      if (!options.gamepad) gamepad.destroy();
+      if (!options.pointer) pointer.destroy();
     },
     keyboard,
+    gamepad,
+    pointer,
+    touchSources,
+  };
+}
+
+
+const TOUCH_GESTURES = Object.freeze([
+  'tap', 'double-tap', 'long-press',
+  'swipe-left', 'swipe-right', 'swipe-up', 'swipe-down',
+  'pinch-in', 'pinch-out',
+]);
+
+function touchDistance(left, right) {
+  return Math.hypot(right.x - left.x, right.y - left.y);
+}
+
+function touchDirection(dx, dy) {
+  if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 'left' : 'right';
+  return dy < 0 ? 'up' : 'down';
+}
+
+export function createTouchGestureDevice(options = {}) {
+  const target = options.target ?? globalThis.window;
+  coreInvariant(target?.addEventListener, 'touch gesture target must support addEventListener');
+  const now = options.now ?? (() => globalThis.performance?.now?.() ?? Date.now());
+  const preventDefault = options.preventDefault === true;
+  const tapMaxDuration = Math.max(0, finite(options.tapMaxDuration, 260));
+  const doubleTapDelay = Math.max(0, finite(options.doubleTapDelay, 320));
+  const longPressDuration = Math.max(0, finite(options.longPressDuration, 520));
+  const moveTolerance = Math.max(0, finite(options.moveTolerance, 14));
+  const swipeDistance = Math.max(moveTolerance, finite(options.swipeDistance, 42));
+  const pinchThreshold = Math.max(0, finite(options.pinchThreshold, 0.12));
+  const active = new Map();
+  const pending = [];
+  let current = [];
+  let lastTap = null;
+  let pinchBaseline = null;
+  let pinchDirection = null;
+  let destroyed = false;
+
+  const emit = (gesture, detail = {}) => {
+    pending.push(Object.freeze({ gesture, at: now(), ...detail }));
+  };
+  const point = (event) => ({
+    pointerId: Math.floor(finite(event.pointerId, 0)),
+    x: finite(event.clientX, 0),
+    y: finite(event.clientY, 0),
+    at: now(),
+  });
+  const touchPoints = () => [...active.values()];
+  const updatePinch = () => {
+    const points = touchPoints();
+    if (points.length !== 2) {
+      pinchBaseline = null;
+      pinchDirection = null;
+      return;
+    }
+    const distance = touchDistance(points[0], points[1]);
+    if (!pinchBaseline) {
+      pinchBaseline = Math.max(1, distance);
+      return;
+    }
+    const delta = distance / pinchBaseline - 1;
+    const direction = delta <= -pinchThreshold ? 'pinch-in' : delta >= pinchThreshold ? 'pinch-out' : null;
+    if (direction && direction !== pinchDirection) {
+      emit(direction, { scale: distance / pinchBaseline, pointers: points.map(({ pointerId }) => pointerId) });
+      pinchDirection = direction;
+    } else if (!direction) {
+      pinchDirection = null;
+    }
+  };
+  const onDown = (event) => {
+    if (destroyed || normalizePointerType(event.pointerType) !== 'touch') return;
+    const p = point(event);
+    active.set(p.pointerId, { ...p, startX: p.x, startY: p.y, startAt: p.at });
+    updatePinch();
+    if (preventDefault) event.preventDefault?.();
+  };
+  const onMove = (event) => {
+    if (destroyed || normalizePointerType(event.pointerType) !== 'touch') return;
+    const previous = active.get(Math.floor(finite(event.pointerId, 0)));
+    if (!previous) return;
+    const p = point(event);
+    active.set(p.pointerId, { ...previous, x: p.x, y: p.y, at: p.at });
+    updatePinch();
+    if (preventDefault) event.preventDefault?.();
+  };
+  const finish = (event, cancelled = false) => {
+    if (destroyed || normalizePointerType(event.pointerType) !== 'touch') return;
+    const pointerId = Math.floor(finite(event.pointerId, 0));
+    const start = active.get(pointerId);
+    if (!start) return;
+    const end = point(event);
+    active.delete(pointerId);
+    updatePinch();
+    if (!cancelled) {
+      const dx = end.x - start.startX;
+      const dy = end.y - start.startY;
+      const distance = Math.hypot(dx, dy);
+      const duration = Math.max(0, end.at - start.startAt);
+      if (distance >= swipeDistance) {
+        const direction = touchDirection(dx, dy);
+        emit(`swipe-${direction}`, { pointerId, x: end.x, y: end.y, dx, dy, distance, duration });
+      } else if (distance <= moveTolerance && duration >= longPressDuration) {
+        if (!start.longPressEmitted) emit('long-press', { pointerId, x: end.x, y: end.y, duration });
+      } else if (distance <= moveTolerance && duration <= tapMaxDuration) {
+        const tap = { pointerId, x: end.x, y: end.y, at: end.at };
+        if (lastTap && end.at - lastTap.at <= doubleTapDelay
+          && Math.hypot(end.x - lastTap.x, end.y - lastTap.y) <= moveTolerance * 2) {
+          emit('double-tap', tap);
+          lastTap = null;
+        } else {
+          emit('tap', tap);
+          lastTap = tap;
+        }
+      }
+    }
+    if (preventDefault) event.preventDefault?.();
+  };
+  const onUp = (event) => finish(event, false);
+  const onCancel = (event) => finish(event, true);
+  target.addEventListener('pointerdown', onDown);
+  target.addEventListener('pointermove', onMove);
+  target.addEventListener('pointerup', onUp);
+  target.addEventListener('pointercancel', onCancel);
+
+  const device = {
+    advance() {
+      for (const touch of active.values()) {
+        const distance = Math.hypot(touch.x - touch.startX, touch.y - touch.startY);
+        const duration = Math.max(0, now() - touch.startAt);
+        if (!touch.longPressEmitted && distance <= moveTolerance && duration >= longPressDuration) {
+          touch.longPressEmitted = true;
+          emit('long-press', { pointerId: touch.pointerId, x: touch.x, y: touch.y, duration });
+        }
+      }
+      current = pending.splice(0);
+      return device.snapshot();
+    },
+    clearEdges() {
+      current = [];
+    },
+    snapshot() {
+      return Object.freeze({ events: Object.freeze([...current]), activeTouches: active.size });
+    },
+    events(gesture) {
+      return current.filter((event) => !gesture || event.gesture === gesture);
+    },
+    has(gesture) {
+      return current.some((event) => event.gesture === gesture);
+    },
+    readBinding(binding) {
+      if (binding?.type !== 'gesture') return null;
+      const event = current.findLast?.((candidate) => candidate.gesture === binding.gesture)
+        ?? [...current].reverse().find((candidate) => candidate.gesture === binding.gesture);
+      if (binding.gesture === 'long-press') {
+        const heldTouch = [...active.values()].find((touch) => touch.longPressEmitted);
+        if (heldTouch) {
+          return Object.freeze({
+            held: true,
+            pressed: Boolean(event),
+            released: false,
+            value: 1,
+            source: 'touch:gesture:long-press',
+            event,
+          });
+        }
+      }
+      if (!event) return null;
+      return Object.freeze({ held: false, pressed: true, released: false, value: 1, source: `touch:gesture:${binding.gesture}`, event });
+    },
+    reset() {
+      active.clear();
+      pending.length = 0;
+      current = [];
+      lastTap = null;
+      pinchBaseline = null;
+      pinchDirection = null;
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      target.removeEventListener('pointerdown', onDown);
+      target.removeEventListener('pointermove', onMove);
+      target.removeEventListener('pointerup', onUp);
+      target.removeEventListener('pointercancel', onCancel);
+      device.reset();
+    },
+  };
+  return device;
+}
+
+function defaultTouchCapability() {
+  return Boolean(globalThis.navigator?.maxTouchPoints > 0 || globalThis.matchMedia?.('(pointer: coarse)')?.matches);
+}
+
+function virtualControlElement(documentTarget, className, label) {
+  const element = documentTarget.createElement('button');
+  element.type = 'button';
+  element.className = className;
+  element.setAttribute?.('aria-label', label);
+  return element;
+}
+
+export function createVirtualTouchControls(options = {}) {
+  const documentTarget = options.documentTarget ?? globalThis.document;
+  coreInvariant(documentTarget?.createElement, 'virtual touch controls require a document-like target');
+  const root = options.root ?? documentTarget.body;
+  coreInvariant(root?.appendChild, 'virtual touch controls root must support appendChild');
+  const enabled = options.enabled ?? (options.autoHideDesktop === false || defaultTouchCapability());
+  const scheme = options.scheme ?? {};
+  const actionStates = new Map();
+  const pendingPressed = new Set();
+  const pendingReleased = new Set();
+  const listeners = [];
+  const overlay = documentTarget.createElement('div');
+  overlay.className = options.className ?? 'arcade-touch-controls';
+  if (overlay.dataset) overlay.dataset.arcadeTouchControls = '';
+  overlay.style.cssText = [
+    'position:fixed', 'inset:0', 'pointer-events:none', 'z-index:2147483000',
+    'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)',
+    'touch-action:none', 'user-select:none', '-webkit-user-select:none',
+  ].join(';');
+  if (!enabled) overlay.hidden = true;
+  const setState = (action, held, value = held ? 1 : 0) => {
+    const previous = actionStates.get(action) ?? { held: false, value: 0 };
+    if (held && !previous.held) pendingPressed.add(action);
+    if (!held && previous.held) pendingReleased.add(action);
+    actionStates.set(action, { held, value });
+    options.haptics && held && !previous.held && globalThis.navigator?.vibrate?.(options.hapticDuration ?? 10);
+  };
+  const bind = (element, type, handler) => {
+    element.addEventListener(type, handler);
+    listeners.push([element, type, handler]);
+  };
+  for (const button of scheme.buttons ?? []) {
+    const action = button.action ?? button.id;
+    const element = virtualControlElement(documentTarget, 'arcade-touch-button', button.label ?? action);
+    element.textContent = button.text ?? button.label ?? action;
+    element.style.cssText = `pointer-events:auto;touch-action:none;min-width:${button.size ?? 56}px;min-height:${button.size ?? 56}px`;
+    bind(element, 'pointerdown', (event) => {
+      if (normalizePointerType(event.pointerType) !== 'touch' && options.acceptPointer !== true) return;
+      element.setPointerCapture?.(event.pointerId);
+      setState(action, true, 1);
+      event.preventDefault?.();
+    });
+    const release = (event) => {
+      setState(action, false, 0);
+      event.preventDefault?.();
+    };
+    bind(element, 'pointerup', release);
+    bind(element, 'pointercancel', release);
+    overlay.appendChild(element);
+  }
+  if (scheme.joystick) {
+    const joystick = documentTarget.createElement('div');
+    joystick.className = 'arcade-touch-joystick';
+    joystick.style.cssText = `pointer-events:auto;touch-action:none;width:${scheme.joystick.size ?? 128}px;height:${scheme.joystick.size ?? 128}px`;
+    const directions = { left: 'left', right: 'right', up: 'up', down: 'down', ...(scheme.joystick.actions ?? {}) };
+    let origin = null;
+    const deadzone = Math.max(0, Math.min(0.95, finite(scheme.joystick.deadzone, 0.25)));
+    const update = (event) => {
+      if (!origin) return;
+      const radius = Math.max(1, finite(scheme.joystick.size, 128) / 2);
+      const dx = clampNumber((finite(event.clientX, origin.x) - origin.x) / radius, -1, 1);
+      const dy = clampNumber((finite(event.clientY, origin.y) - origin.y) / radius, -1, 1);
+      setState(directions.left, dx < -deadzone, Math.max(0, -dx));
+      setState(directions.right, dx > deadzone, Math.max(0, dx));
+      setState(directions.up, dy < -deadzone, Math.max(0, -dy));
+      setState(directions.down, dy > deadzone, Math.max(0, dy));
+      options.onJoystick?.({ x: Math.abs(dx) < deadzone ? 0 : dx, y: Math.abs(dy) < deadzone ? 0 : dy });
+    };
+    bind(joystick, 'pointerdown', (event) => {
+      if (normalizePointerType(event.pointerType) !== 'touch' && options.acceptPointer !== true) return;
+      origin = { x: finite(event.clientX, 0), y: finite(event.clientY, 0), pointerId: event.pointerId };
+      joystick.setPointerCapture?.(event.pointerId);
+      event.preventDefault?.();
+    });
+    bind(joystick, 'pointermove', (event) => {
+      if (!origin || event.pointerId !== origin.pointerId) return;
+      update(event);
+      event.preventDefault?.();
+    });
+    const releaseJoystick = (event) => {
+      if (!origin || (event.pointerId !== undefined && event.pointerId !== origin.pointerId)) return;
+      origin = null;
+      for (const action of Object.values(directions)) setState(action, false, 0);
+      options.onJoystick?.({ x: 0, y: 0 });
+      event.preventDefault?.();
+    };
+    bind(joystick, 'pointerup', releaseJoystick);
+    bind(joystick, 'pointercancel', releaseJoystick);
+    overlay.appendChild(joystick);
+  }
+  root.appendChild(overlay);
+  let pressed = new Set();
+  let released = new Set();
+  const device = {
+    overlay,
+    advance() {
+      pressed = new Set(pendingPressed);
+      released = new Set(pendingReleased);
+      pendingPressed.clear();
+      pendingReleased.clear();
+      return device.snapshot();
+    },
+    clearEdges() {
+      pressed.clear();
+      released.clear();
+    },
+    snapshot() {
+      return Object.freeze(Object.fromEntries([...actionStates].map(([action, state]) => [action, Object.freeze({
+        held: state.held, pressed: pressed.has(action), released: released.has(action), value: state.value,
+      })])));
+    },
+    readBinding(binding) {
+      if (binding?.type !== 'touch') return null;
+      const state = actionStates.get(binding.control) ?? { held: false, value: 0 };
+      const isPressed = pressed.has(binding.control);
+      const isReleased = released.has(binding.control);
+      if (!state.held && !isPressed && !isReleased) return null;
+      return Object.freeze({
+        held: state.held, pressed: isPressed, released: isReleased, value: state.value,
+        source: `touch:control:${binding.control}`,
+      });
+    },
+    setVisible(visible) {
+      overlay.hidden = !visible;
+    },
+    reset() {
+      actionStates.clear();
+      pendingPressed.clear();
+      pendingReleased.clear();
+      pressed.clear();
+      released.clear();
+    },
+    destroy() {
+      for (const [element, type, handler] of listeners) element.removeEventListener(type, handler);
+      overlay.remove?.();
+      device.reset();
+    },
+  };
+  return device;
+}
+
+export function createMobileViewportController(options = {}) {
+  const windowTarget = options.windowTarget ?? globalThis.window;
+  const documentTarget = options.documentTarget ?? globalThis.document;
+  const root = options.root ?? documentTarget?.documentElement;
+  const target = options.target ?? documentTarget?.documentElement;
+  const manageMeta = options.manageMeta !== false;
+  let createdMeta = false;
+  let meta = null;
+  if (manageMeta && documentTarget?.querySelector && documentTarget?.createElement) {
+    meta = documentTarget.querySelector('meta[name="viewport"]');
+    if (!meta) {
+      meta = documentTarget.createElement('meta');
+      meta.setAttribute('name', 'viewport');
+      documentTarget.head?.appendChild?.(meta);
+      createdMeta = true;
+    }
+    meta.setAttribute('content', options.viewportContent ?? 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
+  }
+  const previousOverscroll = root?.style?.overscrollBehavior;
+  const previousTouchAction = target?.style?.touchAction;
+  if (options.preventPullToRefresh !== false && root?.style) root.style.overscrollBehavior = 'none';
+  if (options.touchAction && target?.style) target.style.touchAction = options.touchAction;
+  let snapshot = null;
+  const measure = () => {
+    const viewport = windowTarget?.visualViewport;
+    const width = Math.max(0, finite(viewport?.width, windowTarget?.innerWidth ?? 0));
+    const height = Math.max(0, finite(viewport?.height, windowTarget?.innerHeight ?? 0));
+    const pixelRatio = Math.max(1, finite(windowTarget?.devicePixelRatio, 1));
+    snapshot = Object.freeze({
+      width, height, pixelRatio,
+      pixelWidth: Math.round(width * pixelRatio),
+      pixelHeight: Math.round(height * pixelRatio),
+      orientation: width >= height ? 'landscape' : 'portrait',
+      safeArea: Object.freeze({ top: 0, right: 0, bottom: 0, left: 0, ...(options.safeArea ?? {}) }),
+    });
+    options.onChange?.(snapshot);
+    return snapshot;
+  };
+  const onResize = () => measure();
+  windowTarget?.addEventListener?.('resize', onResize);
+  windowTarget?.visualViewport?.addEventListener?.('resize', onResize);
+  windowTarget?.screen?.orientation?.addEventListener?.('change', onResize);
+  measure();
+  return {
+    snapshot: () => snapshot,
+    refresh: measure,
+    applyCanvas(canvas, logicalWidth = snapshot.width, logicalHeight = snapshot.height) {
+      const ratio = snapshot.pixelRatio;
+      canvas.width = Math.max(1, Math.round(logicalWidth * ratio));
+      canvas.height = Math.max(1, Math.round(logicalHeight * ratio));
+      if (canvas.style) {
+        canvas.style.width = `${logicalWidth}px`;
+        canvas.style.height = `${logicalHeight}px`;
+      }
+      return Object.freeze({ width: canvas.width, height: canvas.height, pixelRatio: ratio });
+    },
+    async requestFullscreen(element = documentTarget?.documentElement) {
+      if (!element?.requestFullscreen) return false;
+      await element.requestFullscreen({ navigationUI: 'hide' }).catch(async () => element.requestFullscreen());
+      return true;
+    },
+    async exitFullscreen() {
+      if (!documentTarget?.fullscreenElement || !documentTarget.exitFullscreen) return false;
+      await documentTarget.exitFullscreen();
+      return true;
+    },
+    destroy() {
+      windowTarget?.removeEventListener?.('resize', onResize);
+      windowTarget?.visualViewport?.removeEventListener?.('resize', onResize);
+      windowTarget?.screen?.orientation?.removeEventListener?.('change', onResize);
+      if (createdMeta) meta?.remove?.();
+      if (root?.style) root.style.overscrollBehavior = previousOverscroll ?? '';
+      if (target?.style && options.touchAction) target.style.touchAction = previousTouchAction ?? '';
+    },
   };
 }
 
@@ -6032,6 +7638,7 @@ export function createArcadeRuntimeHost(options = {}) {
   const services = new Map();
   const disposers = [];
   let destroyed = false;
+  let destroying = false;
   let state = 'idle';
   let tick = 0;
 
@@ -6039,6 +7646,7 @@ export function createArcadeRuntimeHost(options = {}) {
     version: ARCADE_RUNTIME_VERSION,
     events,
     register(name, service, disposer) {
+      coreInvariant(!destroyed && !destroying, 'arcade host is destroyed');
       coreInvariant(typeof name === 'string' && name.length > 0, 'host service name is required');
       coreInvariant(!services.has(name), `host service already exists: ${name}`);
       services.set(name, service);
@@ -6054,12 +7662,13 @@ export function createArcadeRuntimeHost(options = {}) {
       return services.has(name);
     },
     track(disposer) {
+      coreInvariant(!destroyed && !destroying, 'arcade host is destroyed');
       coreInvariant(typeof disposer === 'function', 'host disposer must be a function');
       disposers.push(disposer);
       return disposer;
     },
     start(reason = 'start') {
-      coreInvariant(!destroyed, 'arcade host is destroyed');
+      coreInvariant(!destroyed && !destroying, 'arcade host is destroyed');
       if (state === 'running') return false;
       state = 'running';
       options.loop?.start?.();
@@ -6067,14 +7676,14 @@ export function createArcadeRuntimeHost(options = {}) {
       return true;
     },
     pause(reason = 'pause') {
-      if (destroyed || state === 'paused') return false;
+      if (destroyed || destroying || state === 'paused') return false;
       state = 'paused';
       options.loop?.pause?.();
       events.emit('host:pause', Object.freeze({ reason, host }));
       return true;
     },
     resume(reason = 'resume') {
-      coreInvariant(!destroyed, 'arcade host is destroyed');
+      coreInvariant(!destroyed && !destroying, 'arcade host is destroyed');
       if (state === 'running') return false;
       state = 'running';
       options.loop?.resume?.();
@@ -6089,7 +7698,7 @@ export function createArcadeRuntimeHost(options = {}) {
       return true;
     },
     step(delta, command) {
-      coreInvariant(!destroyed, 'arcade host is destroyed');
+      coreInvariant(!destroyed && !destroying, 'arcade host is destroyed');
       tick += 1;
       const frame = Object.freeze({ tick, delta, command, host });
       events.emit('host:before-step', frame);
@@ -6098,7 +7707,7 @@ export function createArcadeRuntimeHost(options = {}) {
       return frame;
     },
     render(alpha = 0) {
-      coreInvariant(!destroyed, 'arcade host is destroyed');
+      coreInvariant(!destroyed && !destroying, 'arcade host is destroyed');
       const frame = Object.freeze({ tick, alpha, host });
       options.render?.(alpha, frame);
       events.emit('host:render', frame);
@@ -6115,14 +7724,37 @@ export function createArcadeRuntimeHost(options = {}) {
       });
     },
     destroy() {
-      if (destroyed) return false;
-      host.stop('destroy');
+      if (destroyed || destroying) return false;
+      destroying = true;
+      const errors = [];
+      try {
+        host.stop('destroy');
+      } catch (error) {
+        errors.push(error);
+      }
       destroyed = true;
-      for (const disposer of disposers.splice(0).reverse()) disposer();
+      for (const disposer of disposers.splice(0).reverse()) {
+        try {
+          disposer();
+        } catch (error) {
+          errors.push(error);
+        }
+      }
       services.clear();
-      events.emit('host:destroy', Object.freeze({ host }));
-      events.clear?.();
+      try {
+        events.emit('host:destroy', Object.freeze({ host }));
+      } catch (error) {
+        errors.push(error);
+      }
+      try {
+        events.clear?.();
+      } catch (error) {
+        errors.push(error);
+      }
       state = 'destroyed';
+      destroying = false;
+      if (errors.length === 1) throw errors[0];
+      if (errors.length > 1) throw new AggregateError(errors, 'arcade host cleanup failed');
       return true;
     },
   };
@@ -6193,14 +7825,14 @@ export function querySpatialIndex(index, rect, options = {}) {
   return [...seen.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 
-export function spatialCollisionPairs(index) {
+function arcadeSpatialCollisionCandidates(index) {
   const pairs = new Map();
   for (const cell of index.cells.values()) {
     for (let left = 0; left < cell.length; left += 1) {
       for (let right = left + 1; right < cell.length; right += 1) {
         const a = cell[left];
         const b = cell[right];
-        if (!collisionLayersMatch(a, b) || !aabbOverlap(a, b)) continue;
+        if (!collisionLayersMatch(a, b)) continue;
         const first = a.id < b.id ? a : b;
         const second = a.id < b.id ? b : a;
         pairs.set(arcadePairKey(first, second), Object.freeze({ a: first, b: second }));
@@ -6208,6 +7840,29 @@ export function spatialCollisionPairs(index) {
     }
   }
   return [...pairs.values()].sort((a, b) => arcadePairKey(a.a, a.b).localeCompare(arcadePairKey(b.a, b.b)));
+}
+
+export function spatialCollisionPairs(index, options = {}) {
+  const candidates = arcadeSpatialCollisionCandidates(index);
+  const computeBackend = options.computeBackend;
+  if (!computeBackend) return candidates.filter((pair) => aabbOverlap(pair.a, pair.b));
+
+  coreInvariant(validateArcadeComputeBackend(computeBackend), 'invalid arcade compute backend');
+  coreInvariant(computeBackend.capabilities.includes('aabb-overlap-pairs'), 'compute backend lacks AABB pair support');
+  const numericFormat = computeBackend.numericFormat === 'f32' ? 'f32' : 'f64';
+  const batch = createArcadeSpatialBatch(index.bodies, { numericFormat });
+  const candidatePairs = createArcadeAabbPairBuffer(batch, candidates);
+  const overlapPairs = computeBackend.filterAabbPairs(batch, candidatePairs);
+  arcadeAssertAabbPairBuffer(batch, overlapPairs);
+  const pairs = [];
+  for (let offset = 0; offset < overlapPairs.length; offset += 2) {
+    const a = batch.bodies[overlapPairs[offset]];
+    const b = batch.bodies[overlapPairs[offset + 1]];
+    const first = a.id < b.id ? a : b;
+    const second = a.id < b.id ? b : a;
+    pairs.push(Object.freeze({ a: first, b: second }));
+  }
+  return pairs.sort((a, b) => arcadePairKey(a.a, a.b).localeCompare(arcadePairKey(b.a, b.b)));
 }
 
 export function computeCollisionManifold(aBody, bBody) {
@@ -6326,7 +7981,7 @@ export function createCollisionWorld(options = {}) {
     },
     step() {
       lastIndex = buildSpatialIndex([...bodies.values()], cellSize);
-      const pairs = spatialCollisionPairs(lastIndex);
+      const pairs = spatialCollisionPairs(lastIndex, { computeBackend: options.computeBackend });
       const current = new Map();
       for (const pair of pairs) {
         const key = arcadePairKey(pair.a, pair.b);
@@ -6530,8 +8185,6 @@ export function createPixiSpritePool(options = {}) {
 function normalizeAssetManifest(manifest) {
   coreInvariant(manifest && typeof manifest === 'object', 'asset manifest is required');
   const assets = [...(manifest.assets ?? [])].map((asset) => Object.freeze({
-    dependencies: [],
-    groups: asset.group ? [asset.group] : [],
     ...asset,
     groups: Object.freeze([...(asset.groups ?? (asset.group ? [asset.group] : []))]),
     dependencies: Object.freeze([...(asset.dependencies ?? [])]),
@@ -6568,6 +8221,13 @@ export function validateAssetManifest(manifest) {
   return Object.freeze({ version: normalized.version, assets: normalized.assets });
 }
 
+function disposeScopedResource(resource) {
+  if (typeof resource?.destroy === 'function') return resource.destroy();
+  if (typeof resource?.close === 'function') return resource.close();
+  if (typeof resource?.stop === 'function') return resource.stop();
+  return undefined;
+}
+
 export function createResourceScope(options = {}) {
   const entries = [];
   const children = [];
@@ -6576,12 +8236,7 @@ export function createResourceScope(options = {}) {
     name: options.name ?? 'scope',
     track(resource, disposer) {
       coreInvariant(!released, 'resource scope is released');
-      const resolvedDisposer = disposer ?? ((value) => {
-        if (typeof value?.destroy === 'function') return value.destroy();
-        if (typeof value?.close === 'function') return value.close();
-        if (typeof value?.stop === 'function') return value.stop();
-        return undefined;
-      });
+      const resolvedDisposer = disposer ?? disposeScopedResource;
       entries.push({ resource, disposer: resolvedDisposer });
       return resource;
     },
@@ -6659,7 +8314,56 @@ function abortAssetLoadError() {
 export function createAssetLoader(options = {}) {
   const loaders = { ...(options.loaders ?? {}) };
   const cache = new Map();
+  const cacheRecords = new Map();
+  const pending = new Map();
   const defaultRetries = Math.max(0, Math.floor(finiteNumber(options.retries, 1)));
+
+  const createCacheRecord = (id, value, dispose = null) => {
+    const record = {
+      value,
+      dispose,
+      refs: 0,
+      ids: new Set([id]),
+    };
+    cache.set(id, value);
+    cacheRecords.set(id, record);
+    return record;
+  };
+
+  const linkCacheAlias = (id, record) => {
+    cache.set(id, record.value);
+    cacheRecords.set(id, record);
+    record.ids.add(id);
+  };
+
+  const cacheRecord = (id) => {
+    const value = cache.get(id);
+    if (value === undefined && !cache.has(id)) return null;
+    const existing = cacheRecords.get(id);
+    if (existing?.value === value) return existing;
+    existing?.ids.delete(id);
+    return createCacheRecord(id, value, null);
+  };
+
+  const releaseCacheRecord = async (record) => {
+    record.refs = Math.max(0, record.refs - 1);
+    if (record.refs > 0) return;
+    for (const id of [...record.ids]) {
+      if (cacheRecords.get(id) !== record) continue;
+      cacheRecords.delete(id);
+      if (cache.get(id) === record.value) cache.delete(id);
+    }
+    record.ids.clear();
+    if (typeof record.dispose === 'function') await record.dispose(record.value);
+  };
+
+  const retainCacheRecord = (id, scope) => {
+    const record = cacheRecord(id);
+    coreInvariant(record, `asset cache record is missing: ${id}`);
+    record.refs += 1;
+    scope.track(record, releaseCacheRecord);
+    return record.value;
+  };
 
   const loader = {
     cache,
@@ -6672,9 +8376,14 @@ export function createAssetLoader(options = {}) {
     clear(id) {
       if (id === undefined) {
         const count = cache.size;
+        for (const [cacheId, record] of cacheRecords) record.ids.delete(cacheId);
+        cacheRecords.clear();
         cache.clear();
         return count;
       }
+      const record = cacheRecords.get(id);
+      record?.ids.delete(id);
+      cacheRecords.delete(id);
       return cache.delete(id);
     },
     async loadManifest(manifest, loadOptions = {}) {
@@ -6683,6 +8392,7 @@ export function createAssetLoader(options = {}) {
       const budget = loadOptions.budgetBytes ?? Number.POSITIVE_INFINITY;
       const declaredBytes = plan.reduce((total, asset) => total + Math.max(0, finiteNumber(asset.bytes, 0)), 0);
       coreInvariant(declaredBytes <= budget, `asset preload budget exceeded: ${declaredBytes} > ${budget}`);
+      const ownsScope = loadOptions.scope === undefined;
       const scope = loadOptions.scope ?? createResourceScope({ name: loadOptions.scopeName ?? 'assets' });
       const result = new Map();
       let loadedBytes = 0;
@@ -6691,42 +8401,75 @@ export function createAssetLoader(options = {}) {
       const loadOne = async (asset) => {
         if (loadOptions.signal?.aborted) throw abortAssetLoadError();
         if (cache.has(asset.id)) return cache.get(asset.id);
-        const typeLoader = loadOptions.loaders?.[asset.type] ?? loaders[asset.type] ?? options.load;
-        coreInvariant(typeof typeLoader === 'function', `no loader registered for asset type: ${asset.type}`);
-        let lastError;
-        const retries = Math.max(0, Math.floor(finiteNumber(asset.retries, defaultRetries)));
-        for (let attempt = 0; attempt <= retries; attempt += 1) {
-          if (loadOptions.signal?.aborted) throw abortAssetLoadError();
+        const pendingEntry = pending.get(asset.id);
+        if (pendingEntry) {
+          if (pendingEntry.signal === loadOptions.signal) return pendingEntry.promise;
           try {
-            const value = await typeLoader(asset, Object.freeze({ attempt, signal: loadOptions.signal, loader }));
-            cache.set(asset.id, value);
-            scope.track(value, asset.dispose);
-            return value;
-          } catch (error) {
-            lastError = error;
+            await pendingEntry.promise;
+          } catch {
+            // A differently-owned load may fail or abort without poisoning this caller.
           }
+          if (loadOptions.signal?.aborted) throw abortAssetLoadError();
+          if (cache.has(asset.id)) return cache.get(asset.id);
         }
-        if (asset.fallbackId) {
-          const fallback = await loadOne(normalized.byId.get(asset.fallbackId));
-          cache.set(asset.id, fallback);
-          return fallback;
+        const operation = (async () => {
+          const typeLoader = loadOptions.loaders?.[asset.type] ?? loaders[asset.type] ?? options.load;
+          coreInvariant(typeof typeLoader === 'function', `no loader registered for asset type: ${asset.type}`);
+          let lastError;
+          const retries = Math.max(0, Math.floor(finiteNumber(asset.retries, defaultRetries)));
+          for (let attempt = 0; attempt <= retries; attempt += 1) {
+            if (loadOptions.signal?.aborted) throw abortAssetLoadError();
+            try {
+              const value = await typeLoader(asset, Object.freeze({ attempt, signal: loadOptions.signal, loader }));
+              createCacheRecord(asset.id, value, asset.dispose ?? disposeScopedResource);
+              return value;
+            } catch (error) {
+              lastError = error;
+            }
+          }
+          if (asset.fallbackId) {
+            const fallback = await loadOne(normalized.byId.get(asset.fallbackId));
+            const fallbackRecord = cacheRecord(asset.fallbackId);
+            coreInvariant(fallbackRecord, `fallback cache record is missing: ${asset.fallbackId}`);
+            linkCacheAlias(asset.id, fallbackRecord);
+            return fallback;
+          }
+          throw lastError;
+        })();
+        const entry = { promise: operation, signal: loadOptions.signal };
+        pending.set(asset.id, entry);
+        try {
+          return await operation;
+        } finally {
+          if (pending.get(asset.id) === entry) pending.delete(asset.id);
         }
-        throw lastError;
       };
 
-      for (const asset of plan) {
-        const value = await loadOne(asset);
-        result.set(asset.id, value);
-        loadedCount += 1;
-        loadedBytes += Math.max(0, finiteNumber(asset.bytes, 0));
-        loadOptions.onProgress?.(Object.freeze({
-          id: asset.id,
-          loadedCount,
-          totalCount: plan.length,
-          loadedBytes,
-          declaredBytes,
-          progress: plan.length ? loadedCount / plan.length : 1,
-        }));
+      try {
+        for (const asset of plan) {
+          await loadOne(asset);
+          const value = retainCacheRecord(asset.id, scope);
+          result.set(asset.id, value);
+          loadedCount += 1;
+          loadedBytes += Math.max(0, finiteNumber(asset.bytes, 0));
+          loadOptions.onProgress?.(Object.freeze({
+            id: asset.id,
+            loadedCount,
+            totalCount: plan.length,
+            loadedBytes,
+            declaredBytes,
+            progress: plan.length ? loadedCount / plan.length : 1,
+          }));
+        }
+      } catch (error) {
+        if (ownsScope) {
+          try {
+            await scope.release();
+          } catch (releaseError) {
+            throw new AggregateError([error, releaseError], 'asset loading and cleanup failed');
+          }
+        }
+        throw error;
       }
       return Object.freeze({
         assets: result,
@@ -6748,6 +8491,8 @@ export function createAudioMixer(options = {}) {
   const busNames = options.buses ?? ['music', 'sfx', 'ui', 'voice'];
   const buses = new Map();
   const active = new Set();
+  let destroyed = false;
+  let destroyPromise = null;
   const masterState = { volume: clampNumber(options.masterVolume ?? 1, 0, 1), muted: false, ducks: new Map() };
 
   const effectiveVolume = (state) => {
@@ -6798,6 +8543,7 @@ export function createAudioMixer(options = {}) {
       };
     },
     playBuffer(buffer, playOptions = {}) {
+      coreInvariant(!destroyed, 'audio mixer is destroyed');
       const bus = requireBus(playOptions.bus ?? 'sfx');
       const source = context.createBufferSource();
       const gain = context.createGain();
@@ -6824,13 +8570,20 @@ export function createAudioMixer(options = {}) {
       };
       source.onended = () => active.delete(handle);
       active.add(handle);
-      source.start(playOptions.when ?? 0, playOptions.offset ?? 0);
+      try {
+        source.start(playOptions.when ?? 0, playOptions.offset ?? 0);
+      } catch (error) {
+        active.delete(handle);
+        throw error;
+      }
       return handle;
     },
     async resume() {
+      coreInvariant(!destroyed, 'audio mixer is destroyed');
       await context.resume?.();
     },
     async suspend() {
+      coreInvariant(!destroyed, 'audio mixer is destroyed');
       await context.suspend?.();
     },
     snapshot() {
@@ -6841,9 +8594,27 @@ export function createAudioMixer(options = {}) {
         activeSources: active.size,
       });
     },
-    async destroy() {
-      for (const handle of [...active]) handle.stop();
-      await context.close?.();
+    destroy() {
+      if (destroyPromise) return destroyPromise;
+      destroyed = true;
+      destroyPromise = (async () => {
+        const errors = [];
+        for (const handle of [...active]) {
+          try {
+            handle.stop();
+          } catch (error) {
+            errors.push(error);
+          }
+        }
+        try {
+          await context.close?.();
+        } catch (error) {
+          errors.push(error);
+        }
+        if (errors.length === 1) throw errors[0];
+        if (errors.length > 1) throw new AggregateError(errors, 'audio mixer cleanup failed');
+      })();
+      return destroyPromise;
     },
   };
   return mixer;
@@ -7274,6 +9045,8 @@ export function createInputHintTracker(options = {}) {
     },
     noteActionState(state, timestamp) {
       const sources = Object.values(state ?? {}).map((entry) => entry?.source).filter(Boolean);
+      if (sources.some((source) => source.startsWith('touch:'))) return this.note('touch', timestamp);
+      if (sources.some((source) => source.startsWith('pointer:'))) return this.note('pointer', timestamp);
       if (sources.some((source) => source.startsWith('gamepad:'))) return this.note('gamepad', timestamp);
       if (sources.some((source) => source.startsWith('key:'))) return this.note('keyboard', timestamp);
       return false;
@@ -7393,6 +9166,212 @@ export function createStorageAdapter(storage) {
   };
 }
 
+export function createBrowserStorageAdapter(options = {}) {
+  let storage = options.storage;
+  if (!storage) {
+    try {
+      storage = globalThis.localStorage;
+    } catch {
+      storage = null;
+    }
+  }
+  coreInvariant(storage?.getItem && storage?.setItem, 'browser storage requires localStorage or an explicit Storage object');
+  const base = createStorageAdapter(storage);
+  const prefix = String(options.prefix ?? '').trim();
+  const separator = options.separator ?? ':';
+  const qualifiedPrefix = prefix ? `${prefix}${separator}` : '';
+  const qualify = (key) => `${qualifiedPrefix}${key}`;
+  return {
+    getItem: (key) => base.getItem(qualify(key)),
+    setItem: (key, value) => base.setItem(qualify(key), value),
+    removeItem: (key) => base.removeItem?.(qualify(key)),
+    keys() {
+      return (base.keys?.() ?? [])
+        .filter((key) => !qualifiedPrefix || key.startsWith(qualifiedPrefix))
+        .map((key) => qualifiedPrefix ? key.slice(qualifiedPrefix.length) : key)
+        .sort();
+    },
+  };
+}
+
+export const ARCADE_STATE_BUNDLE_FORMAT = 'arcade-state-bundle';
+export const ARCADE_STATE_BUNDLE_VERSION = 1;
+
+function validateStateBundle(bundle) {
+  coreInvariant(bundle && typeof bundle === 'object', 'state bundle must be an object');
+  coreInvariant(bundle.format === ARCADE_STATE_BUNDLE_FORMAT, 'unsupported state bundle format');
+  coreInvariant(bundle.formatVersion === ARCADE_STATE_BUNDLE_VERSION, 'unsupported state bundle version');
+  coreInvariant(typeof bundle.namespace === 'string' && bundle.namespace.length > 0, 'state bundle namespace is required');
+  coreInvariant(bundle.entries && typeof bundle.entries === 'object' && !Array.isArray(bundle.entries), 'state bundle entries are required');
+  const { checksum, ...payload } = bundle;
+  coreInvariant(typeof checksum === 'string' && checksum === deterministicHash(payload), 'state bundle checksum mismatch');
+  return payload;
+}
+
+export function createStateBundleStore(options = {}) {
+  const namespace = String(options.namespace ?? '').trim();
+  coreInvariant(namespace.length > 0, 'state bundle namespace is required');
+  const definitions = Object.fromEntries(Object.entries(options.stores ?? {}).sort(([left], [right]) => left.localeCompare(right)));
+  coreInvariant(Object.keys(definitions).length > 0, 'state bundle requires at least one store definition');
+  const adapter = options.adapter ?? createBrowserStorageAdapter({
+    storage: options.storage,
+    prefix: options.storagePrefix ?? '',
+  });
+  coreInvariant(typeof adapter.removeItem === 'function', 'state bundle adapter requires removeItem for atomic imports');
+  const now = options.now ?? (() => Date.now());
+  const storeKey = (name) => `${namespace}.${name}`;
+  const definitionFor = (name) => {
+    const definition = definitions[name];
+    coreInvariant(definition, `unknown state store: ${name}`);
+    const version = Math.floor(finiteNumber(definition.version, 1));
+    coreInvariant(version >= 1, `state store ${name} version must be positive`);
+    return Object.freeze({ ...definition, version });
+  };
+  const versionedStore = (name) => {
+    const definition = definitionFor(name);
+    return createVersionedStore({
+      ...definition,
+      adapter,
+      key: storeKey(name),
+      now,
+    });
+  };
+  const migrateEntry = (name, entry) => {
+    const definition = definitionFor(name);
+    coreInvariant(entry && typeof entry === 'object', `state bundle entry ${name} must be an object`);
+    let version = Math.floor(finiteNumber(entry.version, 0));
+    coreInvariant(version >= 1, `state bundle entry ${name} has an invalid version`);
+    coreInvariant(version <= definition.version, `state bundle entry ${name} version ${version} is newer than ${definition.version}`);
+    let data = arcadeClone(entry.data);
+    while (version < definition.version) {
+      const nextVersion = version + 1;
+      const migration = definition.migrations?.[nextVersion];
+      coreInvariant(typeof migration === 'function', `missing migration for state bundle entry ${name} to version ${nextVersion}`);
+      data = migration(data, Object.freeze({ from: version, to: nextVersion }));
+      version = nextVersion;
+    }
+    coreInvariant(definition.validate ? definition.validate(data) !== false : true, `state bundle entry ${name} failed validation`);
+    return Object.freeze({ version, data: arcadeClone(data) });
+  };
+  const relatedKeys = () => Object.keys(definitions).flatMap((name) => {
+    const key = storeKey(name);
+    const definition = definitionFor(name);
+    return [key, definition.backupKey ?? `${key}.backup`, `${key}.tmp`];
+  });
+  const snapshotKeys = () => new Map(relatedKeys().map((key) => [key, adapter.getItem(key)]));
+  const restoreKeys = (snapshot) => {
+    for (const [key, value] of snapshot) {
+      if (value === null) adapter.removeItem?.(key);
+      else adapter.setItem(key, value);
+    }
+  };
+  const exportBundle = (metadata = {}) => {
+    const entries = {};
+    for (const name of Object.keys(definitions)) {
+      const definition = definitionFor(name);
+      entries[name] = Object.freeze({
+        version: definition.version,
+        data: arcadeClone(versionedStore(name).load().data),
+      });
+    }
+    const payload = {
+      format: ARCADE_STATE_BUNDLE_FORMAT,
+      formatVersion: ARCADE_STATE_BUNDLE_VERSION,
+      namespace,
+      runtimeVersion: ARCADE_RUNTIME_VERSION,
+      exportedAt: finiteNumber(now(), Date.now()),
+      entries: Object.freeze(entries),
+      metadata: stableSnapshot(metadata ?? {}),
+    };
+    return Object.freeze({ ...payload, checksum: deterministicHash(payload) });
+  };
+
+  const service = {
+    adapter,
+    list: () => Object.freeze(Object.keys(definitions)),
+    load(name) {
+      return versionedStore(name).load();
+    },
+    save(name, data, metadata) {
+      return versionedStore(name).save(data, metadata);
+    },
+    clear(name) {
+      if (name !== undefined) {
+        versionedStore(name).clear();
+        return 1;
+      }
+      for (const storeName of Object.keys(definitions)) versionedStore(storeName).clear();
+      return Object.keys(definitions).length;
+    },
+    exportBundle,
+    serialize(metadata = {}, space = 2) {
+      return JSON.stringify(exportBundle(metadata), null, space);
+    },
+    importBundle(input, importOptions = {}) {
+      const bundle = typeof input === 'string' ? JSON.parse(input) : arcadeClone(input);
+      const payload = validateStateBundle(bundle);
+      if (payload.namespace !== namespace && importOptions.allowNamespaceMismatch !== true) {
+        throw new Error(`state bundle namespace ${payload.namespace} does not match ${namespace}`);
+      }
+      const entryNames = Object.keys(payload.entries).sort();
+      const knownNames = Object.keys(definitions);
+      for (const name of entryNames) coreInvariant(definitions[name], `state bundle contains unknown store: ${name}`);
+      if (importOptions.allowPartial !== true) {
+        for (const name of knownNames) coreInvariant(Object.hasOwn(payload.entries, name), `state bundle is missing store: ${name}`);
+      }
+      const migrated = new Map(entryNames.map((name) => [name, migrateEntry(name, payload.entries[name])]));
+      const snapshot = snapshotKeys();
+      try {
+        for (const [name, entry] of migrated) {
+          versionedStore(name).save(entry.data, { savedAt: payload.exportedAt });
+        }
+      } catch (error) {
+        restoreKeys(snapshot);
+        throw error;
+      }
+      return Object.freeze({
+        namespace,
+        imported: Object.freeze([...migrated.keys()]),
+        sourceRuntimeVersion: payload.runtimeVersion ?? null,
+        exportedAt: finiteNumber(payload.exportedAt, 0),
+        metadata: arcadeClone(payload.metadata ?? {}),
+      });
+    },
+    download(downloadOptions = {}) {
+      const serialized = service.serialize(downloadOptions.metadata ?? {}, downloadOptions.space ?? 2);
+      const BlobCtor = downloadOptions.Blob ?? globalThis.Blob;
+      const urlApi = downloadOptions.URL ?? globalThis.URL;
+      const documentTarget = downloadOptions.document ?? globalThis.document;
+      coreInvariant(typeof BlobCtor === 'function', 'state bundle download requires Blob');
+      coreInvariant(urlApi?.createObjectURL && urlApi?.revokeObjectURL, 'state bundle download requires URL object URLs');
+      coreInvariant(documentTarget?.createElement, 'state bundle download requires a document');
+      const blob = new BlobCtor([serialized], { type: 'application/json' });
+      const url = urlApi.createObjectURL(blob);
+      const filename = downloadOptions.filename ?? `${namespace}.arcade-state.json`;
+      try {
+        const anchor = documentTarget.createElement('a');
+        anchor.href = url;
+        anchor.download = filename;
+        if (anchor.style) anchor.style.display = 'none';
+        documentTarget.body?.appendChild?.(anchor);
+        anchor.click?.();
+        anchor.remove?.();
+      } finally {
+        urlApi.revokeObjectURL(url);
+      }
+      const bytes = typeof globalThis.TextEncoder === 'function'
+        ? new globalThis.TextEncoder().encode(serialized).byteLength
+        : serialized.length;
+      return Object.freeze({ filename, bytes, serialized });
+    },
+    async upload(file, importOptions = {}) {
+      coreInvariant(file && typeof file.text === 'function', 'state bundle upload requires a File or Blob with text()');
+      return service.importBundle(await file.text(), importOptions);
+    },
+  };
+  return service;
+}
+
 function parseStoreEnvelope(raw) {
   const envelope = JSON.parse(raw);
   coreInvariant(envelope?.format === 1, 'unsupported store envelope');
@@ -7411,6 +9390,33 @@ export function createVersionedStore(options = {}) {
   const tempKey = `${key}.tmp`;
   const defaults = () => arcadeClone(typeof options.defaults === 'function' ? options.defaults() : options.defaults ?? {});
   const validate = (data) => options.validate ? options.validate(data) !== false : true;
+
+  const parseStoreRecord = (raw, source) => {
+    const parsed = JSON.parse(raw);
+    if (parsed?.format === 1) {
+      return Object.freeze({ envelope: parseStoreEnvelope(raw), preEnvelopeMigrated: false });
+    }
+    coreInvariant(typeof options.preEnvelopeMigration === 'function', 'unsupported store envelope');
+    const promoted = options.preEnvelopeMigration(
+      arcadeClone(parsed),
+      Object.freeze({ source, key, targetVersion: version }),
+    );
+    coreInvariant(
+      promoted && typeof promoted === 'object' && Object.hasOwn(promoted, 'data'),
+      'pre-envelope migration must return an object with data',
+    );
+    const promotedVersion = Math.floor(finiteNumber(promoted.version, version));
+    coreInvariant(promotedVersion >= 0 && promotedVersion <= version, 'invalid pre-envelope migration version');
+    const envelope = {
+      format: 1,
+      version: promotedVersion,
+      savedAt: finiteNumber(promoted.savedAt, options.now?.() ?? Date.now()),
+      revision: Math.max(0, Math.floor(finiteNumber(promoted.revision, 0))),
+      data: arcadeClone(promoted.data),
+    };
+    envelope.checksum = deterministicHash(envelope.data);
+    return Object.freeze({ envelope, preEnvelopeMigrated: true });
+  };
 
   const migrate = (envelope) => {
     let currentVersion = envelope.version;
@@ -7431,7 +9437,7 @@ export function createVersionedStore(options = {}) {
     const raw = adapter.getItem(key);
     if (raw === null) return -1;
     try {
-      return Math.max(-1, Math.floor(finiteNumber(parseStoreEnvelope(raw).revision, -1)));
+      return Math.max(-1, Math.floor(finiteNumber(parseStoreRecord(raw, 'primary').envelope.revision, -1)));
     } catch {
       return -1;
     }
@@ -7472,16 +9478,18 @@ export function createVersionedStore(options = {}) {
       for (const [source, raw] of candidates) {
         if (raw === null) continue;
         try {
-          const envelope = parseStoreEnvelope(raw);
+          const parsed = parseStoreRecord(raw, source);
+          const envelope = parsed.envelope;
           const result = migrate(envelope);
-          if (result.migrated || source !== 'primary') {
+          const migrated = parsed.preEnvelopeMigrated || result.migrated;
+          if (migrated || source !== 'primary') {
             commit(
               result.data,
               { savedAt: envelope.savedAt, revision: envelope.revision + 1 },
               { backupPrevious: source === 'primary' },
             );
           }
-          return Object.freeze({ data: arcadeClone(result.data), source, migrated: result.migrated, recovered: source !== 'primary', version });
+          return Object.freeze({ data: arcadeClone(result.data), source, migrated, recovered: source !== 'primary', version });
         } catch (error) {
           options.onCorruption?.(Object.freeze({ source, error }));
         }
@@ -8020,7 +10028,6 @@ export function drawArcadeNoticeCanvas(context, notice, options = {}, theme = DE
   context.restore();
   return Object.freeze({ x, y, width, height, accent, ratio, textLayout });
 }
-
 function arcadePixiFrameCapacity(value, fallback) {
   const resolved = Math.floor(finiteNumber(value, fallback));
   coreInvariant(resolved > 0, 'Pixi frame-pool capacity must be a positive integer');
@@ -8882,14 +10889,1349 @@ export function createLocalTransportPair(options = {}) {
   return Object.freeze([first, second]);
 }
 
-export function createRuntimeInspector(options = {}) {
+function inspectorSerializable(value, seen = new WeakSet(), depth = 0) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (value === undefined || typeof value === 'function' || typeof value === 'symbol') return null;
+  if (depth > 24) return '[max-depth]';
+  if (typeof value !== 'object') return String(value);
+  if (seen.has(value)) return '[circular]';
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) return value.map((entry) => inspectorSerializable(entry, seen, depth + 1));
+    if (value instanceof Map) {
+      return Object.fromEntries([...value.entries()]
+        .map(([key, entry]) => [String(key), inspectorSerializable(entry, seen, depth + 1)])
+        .sort(([a], [b]) => a.localeCompare(b)));
+    }
+    if (value instanceof Set) return [...value].map((entry) => inspectorSerializable(entry, seen, depth + 1));
+    if (ArrayBuffer.isView(value)) return Array.from(value);
+    if (value instanceof Date) return value.toISOString();
+    const output = {};
+    for (const key of Object.keys(value).sort()) {
+      let entry;
+      try { entry = value[key]; } catch { entry = '[unavailable]'; }
+      if (entry === undefined || typeof entry === 'function' || typeof entry === 'symbol') continue;
+      output[key] = inspectorSerializable(entry, seen, depth + 1);
+    }
+    return output;
+  } finally {
+    seen.delete(value);
+  }
+}
+
+function inspectorRead(source) {
+  if (typeof source === 'function') return source();
+  if (source?.snapshot && typeof source.snapshot === 'function') return source.snapshot();
+  return source;
+}
+
+function inspectorHostSnapshot(host) {
+  const base = inspectorSerializable(host?.snapshot?.() ?? {});
+  const serviceState = {};
+  if (host?.service && Array.isArray(base?.services)) {
+    for (const name of base.services) {
+      try { serviceState[name] = inspectorSerializable(inspectorRead(host.service(name))); }
+      catch (error) { serviceState[name] = { inspectorError: String(error?.message ?? error) }; }
+    }
+  }
+  return { ...base, serviceState };
+}
+
+function inspectorDiffValues(before, after, path = '$', changes = []) {
+  if (Object.is(before, after)) return changes;
+  const beforeObject = before !== null && typeof before === 'object';
+  const afterObject = after !== null && typeof after === 'object';
+  const beforeArray = Array.isArray(before);
+  const afterArray = Array.isArray(after);
+  if (!beforeObject || !afterObject || beforeArray !== afterArray) {
+    changes.push(Object.freeze({ kind: 'changed', path, before, after }));
+    return changes;
+  }
+  const beforeKeys = beforeArray ? before.map((_, index) => String(index)) : Object.keys(before);
+  const afterKeys = afterArray ? after.map((_, index) => String(index)) : Object.keys(after);
+  const keys = [...new Set([...beforeKeys, ...afterKeys])].sort((a, b) => {
+    if (beforeArray && /^\d+$/.test(a) && /^\d+$/.test(b)) return Number(a) - Number(b);
+    return a.localeCompare(b);
+  });
+  for (const key of keys) {
+    const nextPath = beforeArray ? `${path}[${key}]` : path === '$' ? key : `${path}.${key}`;
+    if (!(key in before)) changes.push(Object.freeze({ kind: 'added', path: nextPath, after: after[key] }));
+    else if (!(key in after)) changes.push(Object.freeze({ kind: 'removed', path: nextPath, before: before[key] }));
+    else inspectorDiffValues(before[key], after[key], nextPath, changes);
+  }
+  return changes;
+}
+
+function inspectorManifestAnimationMap(manifest) {
+  const animations = new Map();
+  for (const sheet of manifest?.sheets ?? []) {
+    for (const [name, animation] of Object.entries(sheet.animations ?? {})) {
+      animations.set(`${sheet.id}:${name}`, animation);
+    }
+  }
+  return animations;
+}
+
+function inspectorManifestDiff(before, after) {
+  const previous = inspectorManifestAnimationMap(before);
+  const next = inspectorManifestAnimationMap(after);
+  const addedAnimations = [...next.keys()].filter((key) => !previous.has(key)).sort();
+  const removedAnimations = [...previous.keys()].filter((key) => !next.has(key)).sort();
+  const frameCountChanges = [];
+  const hitboxChanges = [];
+  const hurtboxChanges = [];
+  for (const key of [...next.keys()].filter((entry) => previous.has(entry)).sort()) {
+    const left = previous.get(key);
+    const right = next.get(key);
+    if (left.frames !== right.frames) frameCountChanges.push(Object.freeze({ animation: key, before: left.frames, after: right.frames }));
+    if (JSON.stringify(left.hitboxes ?? []) !== JSON.stringify(right.hitboxes ?? [])) {
+      hitboxChanges.push(Object.freeze({ animation: key, before: left.hitboxes ?? [], after: right.hitboxes ?? [] }));
+    }
+    if (JSON.stringify(left.hurtboxes ?? []) !== JSON.stringify(right.hurtboxes ?? [])) {
+      hurtboxChanges.push(Object.freeze({ animation: key, before: left.hurtboxes ?? [], after: right.hurtboxes ?? [] }));
+    }
+  }
+  const beforeSheets = new Map((before?.sheets ?? []).map((sheet) => [sheet.id, sheet]));
+  const textureChanges = [];
+  for (const sheet of after?.sheets ?? []) {
+    const oldSheet = beforeSheets.get(sheet.id);
+    if (oldSheet && oldSheet.file !== sheet.file) {
+      textureChanges.push(Object.freeze({ sheetId: sheet.id, before: oldSheet.file, after: sheet.file }));
+    }
+  }
+  return Object.freeze({
+    addedAnimations: Object.freeze(addedAnimations),
+    removedAnimations: Object.freeze(removedAnimations),
+    frameCountChanges: Object.freeze(frameCountChanges),
+    hitboxChanges: Object.freeze(hitboxChanges),
+    hurtboxChanges: Object.freeze(hurtboxChanges),
+    textureChanges: Object.freeze(textureChanges),
+    changed: addedAnimations.length + removedAnimations.length + frameCountChanges.length
+      + hitboxChanges.length + hurtboxChanges.length + textureChanges.length > 0,
+  });
+}
+
+function inspectorResolveArguments(hostOrOptions, maybeOptions) {
+  if (maybeOptions !== undefined) return { host: hostOrOptions ?? null, options: maybeOptions ?? {} };
+  const candidate = hostOrOptions ?? {};
+  const isHost = candidate && typeof candidate === 'object'
+    && typeof candidate.snapshot === 'function'
+    && (typeof candidate.step === 'function' || typeof candidate.service === 'function');
+  return isHost ? { host: candidate, options: {} } : { host: candidate.host ?? null, options: candidate };
+}
+
+function createInspectorTelemetry(options = {}) {
+  const historyFrames = Math.max(1, Math.floor(finiteNumber(options.historyFrames, 120)));
+  const now = options.now ?? (() => globalThis.performance?.now?.() ?? Date.now());
+  const histories = new Map();
+  const pools = new Map();
+  const pendingInputs = new Map();
+  let previousHeap = null;
+  let latest = Object.freeze({
+    simulationMs: 0, renderMs: 0, idleMs: 0, frameMs: 0,
+    allocationBytes: 0, gcBytes: 0, textureBytes: 0, audioBytes: 0,
+    inputLatencyMs: 0, inspectorMs: 0,
+  });
+  const push = (name, value) => {
+    const history = histories.get(name) ?? [];
+    history.push(Math.max(0, finiteNumber(value, 0)));
+    if (history.length > historyFrames) history.splice(0, history.length - historyFrames);
+    histories.set(name, history);
+  };
+  const telemetry = {
+    historyFrames,
+    recordFrame(sample = {}) {
+      const heap = finiteNumber(sample.heapBytes ?? globalThis.performance?.memory?.usedJSHeapSize, previousHeap ?? 0);
+      const allocationBytes = sample.allocationBytes === undefined && previousHeap !== null
+        ? Math.max(0, heap - previousHeap)
+        : Math.max(0, finiteNumber(sample.allocationBytes, 0));
+      const gcBytes = previousHeap === null ? 0 : Math.max(0, previousHeap - heap);
+      previousHeap = heap;
+      const simulationMs = Math.max(0, finiteNumber(sample.simulationMs, 0));
+      const renderMs = Math.max(0, finiteNumber(sample.renderMs, 0));
+      const frameMs = Math.max(simulationMs + renderMs, finiteNumber(sample.frameMs, simulationMs + renderMs));
+      latest = Object.freeze({
+        simulationMs,
+        renderMs,
+        idleMs: Math.max(0, frameMs - simulationMs - renderMs),
+        frameMs,
+        allocationBytes,
+        gcBytes,
+        textureBytes: Math.max(0, finiteNumber(sample.textureBytes, latest.textureBytes)),
+        audioBytes: Math.max(0, finiteNumber(sample.audioBytes, latest.audioBytes)),
+        inputLatencyMs: Math.max(0, finiteNumber(sample.inputLatencyMs, latest.inputLatencyMs)),
+        inspectorMs: Math.max(0, finiteNumber(sample.inspectorMs, 0)),
+      });
+      for (const [name, value] of Object.entries(latest)) push(name, value);
+      return latest;
+    },
+    noteInput(id, time = now()) { pendingInputs.set(id, time); return time; },
+    consumeInput(id, time = now()) {
+      const started = pendingInputs.get(id);
+      if (started === undefined) return null;
+      pendingInputs.delete(id);
+      const inputLatencyMs = Math.max(0, time - started);
+      latest = Object.freeze({ ...latest, inputLatencyMs });
+      return inputLatencyMs;
+    },
+    setPool(name, snapshot) { pools.set(name, inspectorSerializable(snapshot)); },
+    history(name) { return Object.freeze([...(histories.get(name) ?? [])]); },
+    latest() { return latest; },
+    snapshot() {
+      return Object.freeze({
+        latest,
+        pools: Object.freeze(Object.fromEntries([...pools.entries()].sort(([a], [b]) => a.localeCompare(b)))),
+        historyFrames,
+      });
+    },
+    clear() { histories.clear(); pools.clear(); pendingInputs.clear(); previousHeap = null; return true; },
+  };
+  return telemetry;
+}
+
+function inspectorCameraSnapshot(camera) {
+  const value = inspectorRead(camera) ?? {};
+  return {
+    x: finiteNumber(value.x, 0),
+    y: finiteNumber(value.y, 0),
+    zoom: Math.max(0.000001, finiteNumber(value.zoom, 1)),
+    viewportWidth: Math.max(1, finiteNumber(value.viewportWidth, 1)),
+    viewportHeight: Math.max(1, finiteNumber(value.viewportHeight, 1)),
+    anchorX: finiteNumber(value.anchorX, 0),
+    anchorY: finiteNumber(value.anchorY, 0),
+  };
+}
+
+function inspectorWorldToScreen(point, camera) {
+  const state = inspectorCameraSnapshot(camera);
+  return Object.freeze({
+    x: (finiteNumber(point?.x, 0) - state.x) * state.zoom + state.viewportWidth * state.anchorX,
+    y: (finiteNumber(point?.y, 0) - state.y) * state.zoom + state.viewportHeight * state.anchorY,
+  });
+}
+
+function inspectorRectCommand(rect, camera, style = {}) {
+  const start = inspectorWorldToScreen({ x: rect.x, y: rect.y }, camera);
+  const end = inspectorWorldToScreen({
+    x: finiteNumber(rect.x, 0) + finiteNumber(rect.w ?? rect.width, 0),
+    y: finiteNumber(rect.y, 0) + finiteNumber(rect.h ?? rect.height, 0),
+  }, camera);
+  return Object.freeze({
+    kind: 'rect',
+    x: Math.min(start.x, end.x),
+    y: Math.min(start.y, end.y),
+    w: Math.abs(end.x - start.x),
+    h: Math.abs(end.y - start.y),
+    color: style.color ?? 0xffffff,
+    alpha: finiteNumber(style.alpha, 0.08),
+    label: style.label,
+    dashed: style.dashed === true,
+  });
+}
+
+function inspectorDashedLine(draw, x1, y1, x2, y2, dash = 6, gap = 4) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const length = Math.hypot(dx, dy) || 1;
+  for (let offset = 0; offset < length; offset += dash + gap) {
+    const end = Math.min(length, offset + dash);
+    draw(
+      x1 + dx * offset / length,
+      y1 + dy * offset / length,
+      x1 + dx * end / length,
+      y1 + dy * end / length,
+    );
+  }
+}
+
+function inspectorCanvasOverlayRenderer(canvas) {
+  return {
+    render(commands) {
+      const context = canvas?.getContext?.('2d');
+      if (!context) return false;
+      const bounds = canvas.getBoundingClientRect?.() ?? { width: canvas.width, height: canvas.height };
+      const width = Math.max(1, Math.floor(bounds.width));
+      const height = Math.max(1, Math.floor(bounds.height));
+      const dpr = Math.max(1, finiteNumber(globalThis.devicePixelRatio, 1));
+      if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+      }
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      context.clearRect(0, 0, width, height);
+      context.font = '10px ui-monospace, monospace';
+      for (const command of commands) {
+        const color = `#${Number(command.color ?? 0xffffff).toString(16).padStart(6, '0')}`;
+        context.save();
+        context.strokeStyle = color;
+        context.fillStyle = color;
+        context.globalAlpha = 0.95;
+        context.lineWidth = 1;
+        if (command.kind === 'rect') {
+          context.globalAlpha = command.alpha ?? 0.08;
+          context.fillRect(command.x, command.y, command.w, command.h);
+          context.globalAlpha = 0.95;
+          if (command.dashed) context.setLineDash([6, 4]);
+          context.strokeRect(command.x + 0.5, command.y + 0.5, command.w, command.h);
+          if (command.label) context.fillText(String(command.label), command.x + 3, command.y + 11);
+        } else if (command.kind === 'line') {
+          context.beginPath();
+          context.moveTo(command.x1, command.y1);
+          context.lineTo(command.x2, command.y2);
+          context.stroke();
+        }
+        context.restore();
+      }
+      return true;
+    },
+    destroy() { canvas?.remove?.(); },
+  };
+}
+
+function inspectorPixiOverlayRenderer(PIXI, stage) {
+  if (!PIXI?.Graphics || !stage?.addChild) return null;
+  const graphics = new PIXI.Graphics();
+  graphics.label = 'arcade-runtime-inspector-overlay';
+  graphics.zIndex = 2147483000;
+  stage.sortableChildren = true;
+  stage.addChild(graphics);
+  const labels = [];
+  let labelLayer = null;
+  if (PIXI.Container && PIXI.Text) {
+    labelLayer = new PIXI.Container();
+    labelLayer.label = 'arcade-runtime-inspector-labels';
+    labelLayer.zIndex = 2147483001;
+    stage.addChild(labelLayer);
+  }
+  const drawLine = (x1, y1, x2, y2, color) => {
+    graphics.moveTo(x1, y1);
+    graphics.lineTo(x2, y2);
+    graphics.stroke({ color, width: 1, alpha: 0.95 });
+  };
+  return {
+    graphics,
+    render(commands) {
+      graphics.clear();
+      let usedLabels = 0;
+      for (const command of commands) {
+        if (command.kind === 'rect') {
+          if (command.dashed) {
+            const edge = (x1, y1, x2, y2) => inspectorDashedLine(
+              (ax, ay, bx, by) => drawLine(ax, ay, bx, by, command.color),
+              x1, y1, x2, y2,
+            );
+            edge(command.x, command.y, command.x + command.w, command.y);
+            edge(command.x + command.w, command.y, command.x + command.w, command.y + command.h);
+            edge(command.x + command.w, command.y + command.h, command.x, command.y + command.h);
+            edge(command.x, command.y + command.h, command.x, command.y);
+          } else {
+            graphics.rect(command.x, command.y, command.w, command.h);
+            graphics.fill({ color: command.color, alpha: command.alpha ?? 0.08 });
+            graphics.stroke({ color: command.color, width: 1, alpha: 0.95 });
+          }
+        } else if (command.kind === 'line') {
+          drawLine(command.x1, command.y1, command.x2, command.y2, command.color);
+        }
+        if (command.label && labelLayer) {
+          let label = labels[usedLabels];
+          if (!label) {
+            label = new PIXI.Text({ text: '', style: { fontFamily: 'monospace', fontSize: 10, fill: 0xffffff } });
+            labels.push(label);
+            labelLayer.addChild(label);
+          }
+          label.text = String(command.label);
+          label.x = finiteNumber(command.x ?? command.x1, 0) + 3;
+          label.y = finiteNumber(command.y ?? command.y1, 0) + 2;
+          label.visible = true;
+          usedLabels += 1;
+        }
+      }
+      for (let index = usedLabels; index < labels.length; index += 1) labels[index].visible = false;
+      return true;
+    },
+    destroy() {
+      graphics.removeFromParent?.();
+      graphics.destroy?.();
+      labelLayer?.removeFromParent?.();
+      labelLayer?.destroy?.({ children: true });
+    },
+  };
+}
+
+export const ARCADE_AUTHORING_IR_VERSION = 1;
+
+const ARCADE_AUTHORING_KINDS = Object.freeze(new Set([
+  'asset-manifest',
+  'encounter-plan',
+  'sprite-manifest',
+  'stage-graph',
+]));
+
+function arcadeAuthoringCatalogIds(catalog) {
+  if (catalog === undefined || catalog === null) return [];
+  if (catalog instanceof Set) return [...catalog].map((value) => String(value));
+  if (catalog instanceof Map) return [...catalog.keys()].map((value) => String(value));
+  if (Array.isArray(catalog)) return catalog.map((value) => String(value?.id ?? value)).filter(Boolean);
+  if (typeof catalog === 'object') return Object.keys(catalog);
+  return [String(catalog)];
+}
+
+function arcadeAuthoringMergedCatalog(catalog, ids) {
+  return Object.freeze([...new Set([...arcadeAuthoringCatalogIds(catalog), ...ids].filter(Boolean))].sort());
+}
+
+function arcadeAuthoringLocation(document) {
+  const line = Math.max(1, Math.floor(finiteNumber(document?.location?.line, 1)));
+  const column = Math.max(1, Math.floor(finiteNumber(document?.location?.column, 1)));
+  return Object.freeze({ line, column });
+}
+
+function arcadeAuthoringDiagnostic(document, severity, code, path, message, extra = {}) {
+  return Object.freeze({
+    severity,
+    code,
+    source: String(document?.source || '<authoring-bundle>'),
+    path: String(path ?? ''),
+    message: String(message),
+    documentId: document?.id === undefined ? null : String(document.id),
+    kind: document?.kind === undefined ? null : String(document.kind),
+    location: arcadeAuthoringLocation(document),
+    ...extra,
+  });
+}
+
+function arcadeAuthoringDocumentOrder(left, right) {
+  return left.kind.localeCompare(right.kind)
+    || left.id.localeCompare(right.id)
+    || left.source.localeCompare(right.source);
+}
+
+function arcadeAuthoringDiagnosticOrder(left, right) {
+  return left.source.localeCompare(right.source)
+    || left.location.line - right.location.line
+    || left.location.column - right.location.column
+    || left.path.localeCompare(right.path)
+    || left.severity.localeCompare(right.severity)
+    || left.code.localeCompare(right.code)
+    || left.message.localeCompare(right.message);
+}
+
+function arcadeAuthoringCompiledDocument(document, value, reloadBoundary) {
+  return Object.freeze({
+    kind: document.kind,
+    id: document.id,
+    source: document.source,
+    location: arcadeAuthoringLocation(document),
+    reloadBoundary,
+    value,
+  });
+}
+
+function arcadeAuthoringCompilerInput(bundle) {
+  if (!bundle || typeof bundle !== 'object') return null;
+  return bundle;
+}
+
+export function compileArcadeAuthoringBundle(bundle, options = {}) {
+  const input = arcadeAuthoringCompilerInput(bundle);
+  const diagnostics = [];
+  const accepted = [];
+  const compiled = [];
+  const bundleDocument = Object.freeze({
+    id: 'bundle',
+    kind: 'authoring-bundle',
+    source: String(options.source ?? bundle?.source ?? '<authoring-bundle>'),
+    location: bundle?.location,
+  });
+
+  if (!input) {
+    diagnostics.push(arcadeAuthoringDiagnostic(bundleDocument, 'error', 'invalid-bundle', '', 'authoring bundle must be an object'));
+  } else if (input.version !== ARCADE_AUTHORING_IR_VERSION) {
+    diagnostics.push(arcadeAuthoringDiagnostic(
+      bundleDocument,
+      'error',
+      'unsupported-version',
+      'version',
+      `authoring bundle version must be ${ARCADE_AUTHORING_IR_VERSION}`,
+      { expectedVersion: ARCADE_AUTHORING_IR_VERSION, actualVersion: input.version ?? null },
+    ));
+  }
+
+  const documents = input && Array.isArray(input.documents) ? input.documents : [];
+  if (input && !Array.isArray(input.documents)) {
+    diagnostics.push(arcadeAuthoringDiagnostic(bundleDocument, 'error', 'invalid-documents', 'documents', 'authoring bundle documents must be an array'));
+  }
+
+  const identities = new Set();
+  for (let index = 0; index < documents.length; index += 1) {
+    const raw = documents[index];
+    const document = raw && typeof raw === 'object'
+      ? Object.freeze({
+        ...raw,
+        id: String(raw.id ?? '').trim(),
+        kind: String(raw.kind ?? '').trim(),
+        source: String(raw.source ?? '').trim(),
+      })
+      : Object.freeze({ id: '', kind: '', source: '', value: raw });
+    const basePath = `documents[${index}]`;
+    let valid = true;
+    if (!document.id) {
+      diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', 'missing-document-id', `${basePath}.id`, 'authoring document id is required'));
+      valid = false;
+    }
+    if (!document.source) {
+      diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', 'missing-document-source', `${basePath}.source`, 'authoring document source is required'));
+      valid = false;
+    }
+    if (!ARCADE_AUTHORING_KINDS.has(document.kind)) {
+      diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', 'unknown-document-kind', `${basePath}.kind`, `unknown authoring document kind "${document.kind || '<empty>'}"`));
+      valid = false;
+    }
+    if (document.value === undefined) {
+      diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', 'missing-document-value', `${basePath}.value`, 'authoring document value is required'));
+      valid = false;
+    }
+    if (valid) {
+      const identity = `${document.kind}\u0000${document.id}`;
+      if (identities.has(identity)) {
+        diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', 'duplicate-document-id', `${basePath}.id`, `duplicate ${document.kind} document id "${document.id}"`));
+        valid = false;
+      } else identities.add(identity);
+    }
+    if (valid) accepted.push(document);
+  }
+
+  const assetIds = new Set();
+  const assetOwners = new Map();
+  for (const document of accepted.filter((entry) => entry.kind === 'asset-manifest')) {
+    try {
+      const normalized = validateAssetManifest(document.value);
+      for (const asset of normalized.assets) {
+        const owner = assetOwners.get(asset.id);
+        if (owner) {
+          diagnostics.push(arcadeAuthoringDiagnostic(
+            document,
+            'error',
+            'duplicate-asset-id',
+            `assets.${asset.id}`,
+            `asset id "${asset.id}" is already declared by ${owner.source}`,
+            { referenceId: asset.id, previousSource: owner.source },
+          ));
+        } else {
+          assetOwners.set(asset.id, document);
+          assetIds.add(asset.id);
+        }
+      }
+      compiled.push(arcadeAuthoringCompiledDocument(document, normalized, 'validation-only'));
+    } catch (error) {
+      diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', 'invalid-asset-manifest', '', String(error?.message ?? error)));
+    }
+  }
+
+  for (const document of accepted.filter((entry) => entry.kind === 'sprite-manifest')) {
+    if (!validateArcadeSpriteManifest(document.value)) {
+      diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', 'invalid-sprite-manifest', '', 'invalid arcade sprite manifest'));
+      continue;
+    }
+    try {
+      compiled.push(arcadeAuthoringCompiledDocument(
+        document,
+        normalizeArcadeSpriteManifest(document.value),
+        'state-preserving',
+      ));
+    } catch (error) {
+      diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', 'invalid-sprite-manifest', '', String(error?.message ?? error)));
+    }
+  }
+
+  const declaredEncounterPlanIds = accepted
+    .filter((entry) => entry.kind === 'encounter-plan')
+    .map((entry) => entry.id);
+  const baseCatalogs = { ...(options.catalogs ?? {}) };
+  const encounterCatalogs = {
+    ...baseCatalogs,
+    assets: arcadeAuthoringMergedCatalog(baseCatalogs.assets, [...assetIds]),
+    encounterPlans: arcadeAuthoringMergedCatalog(baseCatalogs.encounterPlans, declaredEncounterPlanIds),
+  };
+  const validEncounterPlanIds = new Set();
+  for (const document of accepted.filter((entry) => entry.kind === 'encounter-plan')) {
+    try {
+      const result = validateEncounterPlan(document.value, encounterCatalogs);
+      if (result.plan?.id && result.plan.id !== document.id) {
+        diagnostics.push(arcadeAuthoringDiagnostic(
+          document,
+          'error',
+          'document-id-mismatch',
+          'id',
+          `encounter plan id "${result.plan.id}" does not match document id "${document.id}"`,
+        ));
+      }
+      for (const issue of result.errors) {
+        diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', issue.code, issue.path, issue.message, {
+          referenceType: issue.referenceType,
+          referenceId: issue.referenceId,
+        }));
+      }
+      if (result.ok && result.plan?.id === document.id) {
+        validEncounterPlanIds.add(document.id);
+        compiled.push(arcadeAuthoringCompiledDocument(document, result.plan, 'validation-only'));
+      }
+    } catch (error) {
+      diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', 'invalid-encounter-plan', '', String(error?.message ?? error)));
+    }
+  }
+
+  const stageCatalogs = {
+    ...baseCatalogs,
+    assets: arcadeAuthoringMergedCatalog(baseCatalogs.assets, [...assetIds]),
+    encounterPlans: arcadeAuthoringMergedCatalog(baseCatalogs.encounterPlans, [...validEncounterPlanIds]),
+  };
+  for (const document of accepted.filter((entry) => entry.kind === 'stage-graph')) {
+    try {
+      const result = validateStageGraph(document.value, stageCatalogs);
+      if (result.graph?.id && result.graph.id !== document.id) {
+        diagnostics.push(arcadeAuthoringDiagnostic(
+          document,
+          'error',
+          'document-id-mismatch',
+          'id',
+          `stage graph id "${result.graph.id}" does not match document id "${document.id}"`,
+        ));
+      }
+      for (const issue of result.errors) {
+        diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', issue.code, issue.path, issue.message, {
+          referenceType: issue.referenceType,
+          referenceId: issue.referenceId,
+        }));
+      }
+      for (const issue of result.warnings) {
+        diagnostics.push(arcadeAuthoringDiagnostic(document, 'warning', issue.code, issue.path, issue.message));
+      }
+      if (result.ok && result.graph?.id === document.id) {
+        compiled.push(arcadeAuthoringCompiledDocument(document, result.graph, 'validation-only'));
+      }
+    } catch (error) {
+      diagnostics.push(arcadeAuthoringDiagnostic(document, 'error', 'invalid-stage-graph', '', String(error?.message ?? error)));
+    }
+  }
+
+  compiled.sort(arcadeAuthoringDocumentOrder);
+  diagnostics.sort(arcadeAuthoringDiagnosticOrder);
+  const ir = Object.freeze({
+    version: ARCADE_AUTHORING_IR_VERSION,
+    documents: Object.freeze(compiled),
+  });
+  const frozenDiagnostics = Object.freeze(diagnostics);
+  return Object.freeze({
+    ok: frozenDiagnostics.every((diagnostic) => diagnostic.severity !== 'error'),
+    version: ARCADE_AUTHORING_IR_VERSION,
+    hash: deterministicHash(ir),
+    documents: ir.documents,
+    diagnostics: frozenDiagnostics,
+  });
+}
+
+export function registerArcadeAuthoringBundle(inspector, bundleOrCompilation, options = {}) {
+  coreInvariant(typeof inspector?.registerManifest === 'function', 'authoring registration requires a runtime inspector');
+  const compilation = bundleOrCompilation
+    && bundleOrCompilation.version === ARCADE_AUTHORING_IR_VERSION
+    && typeof bundleOrCompilation.ok === 'boolean'
+    && Array.isArray(bundleOrCompilation.documents)
+    && Array.isArray(bundleOrCompilation.diagnostics)
+    ? bundleOrCompilation
+    : compileArcadeAuthoringBundle(bundleOrCompilation, options);
+  const registrations = [];
+  const registeredManifestIds = [];
+  const validationOnlyIds = [];
+  if (!compilation.ok) {
+    return Object.freeze({
+      compilation,
+      registeredManifestIds: Object.freeze([]),
+      validationOnlyIds: Object.freeze([]),
+      unregister: () => false,
+    });
+  }
+  try {
+    for (const document of compilation.documents) {
+      if (document.kind === 'sprite-manifest' && document.reloadBoundary === 'state-preserving') {
+        const registration = inspector.registerManifest(document.id, document.value, {
+          source: document.source,
+          authoringHash: compilation.hash,
+        });
+        registrations.push(registration.unregister);
+        registeredManifestIds.push(document.id);
+      } else validationOnlyIds.push(`${document.kind}:${document.id}`);
+    }
+  } catch (error) {
+    for (const unregister of registrations.reverse()) unregister?.();
+    throw error;
+  }
+  let active = true;
+  return Object.freeze({
+    compilation,
+    registeredManifestIds: Object.freeze(registeredManifestIds),
+    validationOnlyIds: Object.freeze(validationOnlyIds),
+    unregister() {
+      if (!active) return false;
+      active = false;
+      for (const unregister of registrations.reverse()) unregister?.();
+      return true;
+    },
+  });
+}
+
+export function createRuntimeInspector(hostOrOptions = {}, maybeOptions) {
+  const resolved = inspectorResolveArguments(hostOrOptions, maybeOptions);
+  const host = resolved.host;
+  const options = resolved.options;
   const sources = new Map();
   const captures = [];
-  const capacity = Math.max(1, Math.floor(finiteNumber(options.capacity, 120)));
+  const manifests = new Map();
+  const spriteInstances = new Set();
+  const overlaySources = new Map();
+  const pools = new Map();
+  const listeners = new Map();
+  const disposers = [];
+  const capacity = Math.max(1, Math.floor(finiteNumber(options.capacity ?? options.snapshotCapacity, 120)));
   const now = options.now ?? (() => Date.now());
+  const performanceNow = options.performanceNow ?? (() => globalThis.performance?.now?.() ?? Date.now());
+  const telemetryOptions = typeof options.telemetry === 'object' ? options.telemetry : {};
+  const telemetry = createInspectorTelemetry({ historyFrames: telemetryOptions.historyFrames ?? 120, now: performanceNow });
+  const overlayOptions = typeof options.overlay === 'object' ? options.overlay : {};
+  const overlayEnabled = new Map([
+    ['grid', Boolean(overlayOptions.grid ?? overlayOptions.collision)],
+    ['collision', Boolean(overlayOptions.collision)],
+    ['hitboxes', Boolean(overlayOptions.hitboxes)],
+    ['hurtboxes', Boolean(overlayOptions.hurtboxes ?? overlayOptions.hitboxes)],
+    ['contacts', Boolean(overlayOptions.contacts ?? overlayOptions.collision)],
+    ['camera', Boolean(overlayOptions.camera)],
+    ['selection', true],
+  ]);
+  const overlayKeys = Object.freeze({
+    grid: 'g', collision: 'c', hitboxes: 'h', hurtboxes: 'j', contacts: 'p', camera: 'b',
+    ...(overlayOptions.keys ?? {}),
+  });
+  const sceneNodeIds = new WeakMap();
+  const sceneNodes = new Map();
+  const hotReloadLog = [];
   let nextCaptureIndex = 0;
+  let nextSceneNodeId = 1;
+  let selectedCapture = -1;
+  let selectedSceneObject = null;
+  let selectedEntity = null;
+  let selectedEntityPool = null;
+  let selectedEntityIndex = -1;
+  let overlayRenderer = null;
+  let panel = null;
+  let panelBody = null;
+  let activeTab = 'state';
+  let socket = null;
+  let reconnectTimer = null;
+  let destroyed = false;
+  let lastInspectorMs = 0;
+  let lastPanelRefresh = Number.NEGATIVE_INFINITY;
+  let pendingSimulationMs = 0;
+
+  const emit = (name, payload) => {
+    for (const listener of [...(listeners.get(name) ?? [])]) listener(payload);
+    options.onEvent?.(name, payload);
+  };
+  const logHotReload = (entry) => {
+    const value = Object.freeze({ time: now(), ...entry });
+    hotReloadLog.push(value);
+    if (hotReloadLog.length > 50) hotReloadLog.splice(0, hotReloadLog.length - 50);
+    emit('hot-reload', value);
+    return value;
+  };
+  const hostService = (...names) => {
+    if (!host?.has || !host?.service) return null;
+    for (const name of names) {
+      try { if (host.has(name)) return host.service(name); } catch { /* optional dev service */ }
+    }
+    return null;
+  };
+  const pixiRuntime = () => options.pixiRuntime ?? hostService('pixi', 'pixiRuntime', 'renderer');
+  const cameraSource = () => overlaySources.get('camera') ?? options.camera ?? hostService('camera', 'cameraTransform', 'cameraRig') ?? {};
+
+  const collectManifestBoxes = (key) => {
+    const boxes = [];
+    for (const record of spriteInstances) {
+      const state = manifests.get(record.manifestId);
+      if (!state) continue;
+      const instance = record.instance;
+      const sheetId = record.sheetId ?? instance?.sheetId ?? state.manifest.sheets[0]?.id;
+      const sheet = state.manifest.sheets.find((entry) => entry.id === sheetId);
+      const animationName = record.animation?.(instance)
+        ?? instance?.animationName ?? instance?.currentAnimation ?? instance?.animation;
+      const animation = sheet?.animations?.[animationName];
+      if (!animation) continue;
+      const scaleX = finiteNumber(instance?.scale?.x ?? instance?.scaleX, 1);
+      const scaleY = finiteNumber(instance?.scale?.y ?? instance?.scaleY, 1);
+      const x = finiteNumber(instance?.x ?? instance?.position?.x, 0);
+      const y = finiteNumber(instance?.y ?? instance?.position?.y, 0);
+      const anchor = animation.anchor ?? [sheet.frameSize[0] / 2, sheet.frameSize[1]];
+      const frameIndex = Math.max(0, Math.floor(finiteNumber(record.frame?.(instance) ?? instance?.frameIndex ?? instance?.currentFrame, 0)));
+      for (const box of animation[key] ?? []) {
+        if (box.frame !== undefined && box.frame !== frameIndex) continue;
+        boxes.push(Object.freeze({
+          x: x + (finiteNumber(box.x, 0) - anchor[0]) * scaleX,
+          y: y + (finiteNumber(box.y, 0) - anchor[1]) * scaleY,
+          w: finiteNumber(box.w, 0) * Math.abs(scaleX),
+          h: finiteNumber(box.h, 0) * Math.abs(scaleY),
+          label: box.label ?? `${sheetId}:${animationName}:${frameIndex}`,
+        }));
+      }
+    }
+    return boxes;
+  };
+
+  const overlayCommands = () => {
+    const commands = [];
+    const camera = cameraSource();
+    const collision = inspectorRead(overlaySources.get('collision') ?? overlayOptions.source ?? null);
+    const index = collision?.index ?? collision?.spatialIndex;
+    const bodies = index?.bodies ?? collision?.bodies ?? [];
+    if (overlayEnabled.get('grid') && index?.cells instanceof Map) {
+      const cellSize = finiteNumber(index.cellSize, 64);
+      for (const [key, occupants] of index.cells) {
+        const [cellX, cellY] = String(key).split(':').map(Number);
+        commands.push(inspectorRectCommand(
+          { x: cellX * cellSize, y: cellY * cellSize, w: cellSize, h: cellSize },
+          camera,
+          { color: 0x748ffc, alpha: 0.035, label: String(occupants.length) },
+        ));
+      }
+    }
+    if (overlayEnabled.get('collision')) {
+      for (const body of bodies) {
+        const classification = overlayOptions.classifyBody?.(body)
+          ?? (body.isTrigger === true || body.type === 'trigger'
+            ? 'trigger'
+            : body.static === true || body.dynamic === false || body.type === 'static'
+              ? 'static'
+              : 'dynamic');
+        const trigger = classification === 'trigger';
+        const isStatic = classification === 'static';
+        const color = trigger ? 0xffd43b : isStatic ? 0x339af0 : 0x51cf66;
+        commands.push(inspectorRectCommand(body, camera, { color, alpha: 0.08, label: body.id }));
+      }
+    }
+    if (overlayEnabled.get('hitboxes')) {
+      const hitboxes = inspectorRead(overlaySources.get('hitboxes')) ?? collectManifestBoxes('hitboxes');
+      for (const box of hitboxes ?? []) commands.push(inspectorRectCommand(box, camera, { color: 0xff4d4f, alpha: 0.13, label: box.label ?? box.id ?? 'hit' }));
+    }
+    if (overlayEnabled.get('hurtboxes')) {
+      const hurtboxes = inspectorRead(overlaySources.get('hurtboxes')) ?? collectManifestBoxes('hurtboxes');
+      for (const box of hurtboxes ?? []) commands.push(inspectorRectCommand(box, camera, { color: 0x40c057, alpha: 0.11, label: box.label ?? box.id ?? 'hurt' }));
+    }
+    if (overlayEnabled.get('contacts')) {
+      for (const contact of collision?.contacts ?? []) {
+        if (!contact.a || !contact.b) continue;
+        const center = (body) => inspectorWorldToScreen({
+          x: finiteNumber(body.x, 0) + finiteNumber(body.w ?? body.width, 0) / 2,
+          y: finiteNumber(body.y, 0) + finiteNumber(body.h ?? body.height, 0) / 2,
+        }, camera);
+        const a = center(contact.a);
+        const b = center(contact.b);
+        commands.push(Object.freeze({ kind: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: 0xf783ac }));
+        if (contact.manifold) {
+          const midX = (a.x + b.x) / 2;
+          const midY = (a.y + b.y) / 2;
+          commands.push(Object.freeze({
+            kind: 'line', x1: midX, y1: midY,
+            x2: midX + finiteNumber(contact.manifold.normalX, 0) * 20,
+            y2: midY + finiteNumber(contact.manifold.normalY, 0) * 20,
+            color: 0xf783ac,
+          }));
+        }
+      }
+    }
+    if (overlayEnabled.get('camera')) {
+      const state = inspectorCameraSnapshot(camera);
+      commands.push(Object.freeze({
+        kind: 'rect', x: 0, y: 0, w: state.viewportWidth, h: state.viewportHeight,
+        color: 0xe599f7, alpha: 0.015, label: 'camera frustum', dashed: true,
+      }));
+    }
+    const selected = selectedEntity ?? selectedSceneObject;
+    if (overlayEnabled.get('selection') && selected) {
+      let bounds;
+      try { bounds = selected.getBounds?.(); } catch { bounds = null; }
+      bounds ??= selected.bounds;
+      if (!bounds && Number.isFinite(selected.x) && Number.isFinite(selected.y)) bounds = selected;
+      if (bounds) {
+        if (selected === selectedSceneObject && selected.getBounds) {
+          commands.push(Object.freeze({
+            kind: 'rect', x: finiteNumber(bounds.x, 0), y: finiteNumber(bounds.y, 0),
+            w: finiteNumber(bounds.width ?? bounds.w, 0), h: finiteNumber(bounds.height ?? bounds.h, 0),
+            color: 0xffffff, alpha: 0.035, label: 'selected', dashed: true,
+          }));
+        } else commands.push(inspectorRectCommand(bounds, camera, { color: 0xffffff, alpha: 0.035, label: 'selected', dashed: true }));
+      }
+    }
+    return Object.freeze(commands);
+  };
+
+  const ensureOverlayRenderer = () => {
+    if (overlayRenderer || !options.overlay) return overlayRenderer;
+    if (typeof overlayOptions.render === 'function') {
+      overlayRenderer = { render: overlayOptions.render, destroy: overlayOptions.destroy ?? (() => {}) };
+      return overlayRenderer;
+    }
+    const runtime = pixiRuntime();
+    overlayRenderer = inspectorPixiOverlayRenderer(overlayOptions.PIXI ?? options.PIXI, overlayOptions.stage ?? runtime?.stage);
+    if (overlayRenderer) return overlayRenderer;
+    const documentRef = options.document ?? globalThis.document;
+    const gameCanvas = overlayOptions.canvas ?? runtime?.canvas ?? options.canvas;
+    if (!documentRef?.createElement || !gameCanvas?.getBoundingClientRect) return null;
+    const overlayCanvas = documentRef.createElement('canvas');
+    overlayCanvas.dataset.arcadeInspectorOverlay = 'true';
+    Object.assign(overlayCanvas.style, { position: 'fixed', pointerEvents: 'none', zIndex: '2147482999' });
+    const syncBounds = () => {
+      const rect = gameCanvas.getBoundingClientRect();
+      Object.assign(overlayCanvas.style, {
+        left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`,
+      });
+    };
+    syncBounds();
+    (documentRef.body ?? gameCanvas.parentElement)?.append?.(overlayCanvas);
+    overlayRenderer = inspectorCanvasOverlayRenderer(overlayCanvas);
+    globalThis.addEventListener?.('resize', syncBounds);
+    globalThis.addEventListener?.('scroll', syncBounds, true);
+    disposers.push(() => globalThis.removeEventListener?.('resize', syncBounds));
+    disposers.push(() => globalThis.removeEventListener?.('scroll', syncBounds, true));
+    return overlayRenderer;
+  };
+
+  const sceneGraph = {
+    root() {
+      const configured = typeof options.sceneGraph === 'object' ? options.sceneGraph.root : null;
+      return (typeof configured === 'function' ? configured() : configured)
+        ?? pixiRuntime()?.stage ?? hostService('sceneGraph')?.root ?? null;
+    },
+    tree(filter = null) {
+      sceneNodes.clear();
+      let visited = 0;
+      const visit = (node, depth = 0) => {
+        if (!node || visited >= 2000 || depth > 32) return null;
+        visited += 1;
+        let id = sceneNodeIds.get(node);
+        if (!id) { id = `display-${nextSceneNodeId++}`; sceneNodeIds.set(node, id); }
+        sceneNodes.set(id, node);
+        const type = node.constructor?.name ?? 'Object';
+        const children = [...(node.children ?? [])].map((child) => visit(child, depth + 1)).filter(Boolean);
+        const accepted = !filter || String(type).toLowerCase().includes(String(filter).toLowerCase());
+        if (!accepted && children.length === 0) return null;
+        const transform = node.worldTransform ?? {};
+        return Object.freeze({
+          id, type, label: node.label ?? node.name ?? type,
+          x: finiteNumber(node.x ?? node.position?.x, 0), y: finiteNumber(node.y ?? node.position?.y, 0),
+          scaleX: finiteNumber(node.scale?.x, 1), scaleY: finiteNumber(node.scale?.y, 1),
+          rotation: finiteNumber(node.rotation, 0), alpha: finiteNumber(node.alpha, 1), visible: node.visible !== false,
+          worldTransform: Object.freeze({
+            a: finiteNumber(transform.a, 1), b: finiteNumber(transform.b, 0), c: finiteNumber(transform.c, 0),
+            d: finiteNumber(transform.d, 1), tx: finiteNumber(transform.tx, 0), ty: finiteNumber(transform.ty, 0),
+          }),
+          children: Object.freeze(children),
+        });
+      };
+      return visit(sceneGraph.root());
+    },
+    select(idOrObject) {
+      selectedSceneObject = typeof idOrObject === 'string' ? sceneNodes.get(idOrObject) ?? null : idOrObject ?? null;
+      selectedEntity = null;
+      emit('scene-select', selectedSceneObject);
+      return selectedSceneObject;
+    },
+    selected: () => selectedSceneObject,
+    reorder(idOrObject, index) {
+      const object = typeof idOrObject === 'string' ? sceneNodes.get(idOrObject) : idOrObject;
+      const parent = object?.parent;
+      if (!object || !parent?.setChildIndex) return false;
+      const targetIndex = Math.max(0, Math.min((parent.children?.length ?? 1) - 1, Math.floor(finiteNumber(index, 0))));
+      parent.setChildIndex(object, targetIndex);
+      emit('scene-reorder', Object.freeze({ id: sceneNodeIds.get(object), index: targetIndex }));
+      return true;
+    },
+    snapshot() { return inspectorSerializable(sceneGraph.tree()); },
+  };
+
+  const entities = {
+    registerPool(name, pool, adapter = {}) {
+      coreInvariant(typeof name === 'string' && name.length > 0, 'inspector pool name is required');
+      pools.set(name, { pool, adapter });
+      return () => pools.delete(name);
+    },
+    list() {
+      return Object.freeze([...pools.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, record]) => {
+        const snapshot = inspectorSerializable(record.pool?.snapshot?.() ?? {});
+        const active = finiteNumber(snapshot.active, record.pool?.activeValues?.().length ?? 0);
+        const poolCapacity = finiteNumber(snapshot.capacity ?? record.pool?.capacity, active);
+        return Object.freeze({ name, capacity: poolCapacity, active, free: Math.max(0, poolCapacity - active), snapshot });
+      }));
+    },
+    values(name) {
+      const record = pools.get(name);
+      coreInvariant(record, `unknown inspector pool: ${name}`);
+      return record.adapter.values?.(record.pool) ?? record.pool?.activeValues?.() ?? record.pool?.values?.() ?? [];
+    },
+    select(name, idOrIndex) {
+      const values = entities.values(name);
+      selectedEntity = typeof idOrIndex === 'number'
+        ? values[idOrIndex]
+        : values.find((entry) => entry === idOrIndex || entry?.id === idOrIndex) ?? null;
+      selectedEntityPool = selectedEntity ? name : null;
+      selectedEntityIndex = selectedEntity ? values.indexOf(selectedEntity) : -1;
+      selectedSceneObject = null;
+      emit('entity-select', selectedEntity);
+      return selectedEntity;
+    },
+    edit(name, idOrIndex, patch) {
+      const record = pools.get(name);
+      coreInvariant(record, `unknown inspector pool: ${name}`);
+      const entity = entities.select(name, idOrIndex);
+      coreInvariant(entity, 'inspector entity not found');
+      if (record.adapter.patch) record.adapter.patch(entity, patch, record.pool);
+      else Object.assign(entity, patch);
+      emit('entity-edit', Object.freeze({ name, patch: inspectorSerializable(patch) }));
+      return entity;
+    },
+    kill(name, idOrIndex) {
+      const record = pools.get(name);
+      coreInvariant(record, `unknown inspector pool: ${name}`);
+      const entity = entities.select(name, idOrIndex);
+      if (!entity) return false;
+      const result = record.adapter.kill?.(entity, record.pool)
+        ?? record.pool?.release?.(entity) ?? record.pool?.despawn?.(entity) ?? false;
+      if (selectedEntity === entity) {
+        selectedEntity = null;
+        selectedEntityPool = null;
+        selectedEntityIndex = -1;
+      }
+      emit('entity-kill', Object.freeze({ name }));
+      return Boolean(result);
+    },
+    spawn(name, initial = {}) {
+      const record = pools.get(name);
+      coreInvariant(record, `unknown inspector pool: ${name}`);
+      let entity;
+      if (record.adapter.spawn) entity = record.adapter.spawn(initial, record.pool);
+      else if (record.pool?.acquire) entity = record.pool.acquire((value) => Object.assign(value, initial));
+      else if (record.pool?.spawn) {
+        entity = record.pool.spawn((value) => Object.assign(value, initial));
+        if (entity && typeof entity === 'object') Object.assign(entity, initial);
+      }
+      if (entity === undefined || entity === null) throw new Error(`inspector pool cannot spawn: ${name}`);
+      emit('entity-spawn', Object.freeze({ name }));
+      return entity;
+    },
+    selected: () => selectedEntity,
+    snapshot() {
+      return Object.freeze(entities.list().map((pool) => Object.freeze({
+        ...pool, entities: inspectorSerializable(entities.values(pool.name)),
+      })));
+    },
+  };
+
+  const reloadTexture = async (manifestId, sheet, reason) => {
+    const hotReload = options.hotReload ?? {};
+    if (typeof hotReload.reloadTexture === 'function') {
+      return hotReload.reloadTexture(sheet, Object.freeze({ manifestId, reason }));
+    }
+    const runtime = pixiRuntime();
+    const assets = hotReload.PIXI?.Assets ?? options.PIXI?.Assets;
+    const alias = hotReload.textureAlias?.(manifestId, sheet) ?? sheet.id;
+    const separator = String(sheet.file).includes('?') ? '&' : '?';
+    const src = `${sheet.file}${separator}arcade_hmr=${encodeURIComponent(String(now()))}`;
+    try {
+      if (runtime?.unloadTexture) await runtime.unloadTexture(alias);
+      else await assets?.unload?.(alias);
+    } catch { /* alias may not be cached */ }
+    if (runtime?.loadTexture) return runtime.loadTexture(alias, src);
+    if (assets?.load) return assets.load({ alias, src, data: { scaleMode: 'nearest' } });
+    return null;
+  };
+
+  const applyManifestReload = async (message) => {
+    if (!message || typeof message !== 'object') return null;
+    if (message.type === 'arcade:manifest-error') {
+      logHotReload({ type: 'error', id: message.id ?? message.path, error: message.error });
+      options.hotReload?.onError?.(message);
+      return null;
+    }
+    if (message.type === 'arcade:atlas-reload') {
+      const path = String(message.path ?? '');
+      let textures = 0;
+      const reloadedManifests = new Map();
+      for (const [manifestId, state] of manifests) {
+        const manifestTextures = {};
+        for (const sheet of state.manifest.sheets) {
+          const file = String(sheet.file ?? '');
+          if (file === path || file.endsWith(`/${path}`) || path.endsWith(`/${file}`)
+            || file.split('/').at(-1) === path.split('/').at(-1)) {
+            manifestTextures[sheet.id] = await reloadTexture(manifestId, sheet, 'atlas');
+            textures += 1;
+          }
+        }
+        if (Object.keys(manifestTextures).length) reloadedManifests.set(manifestId, Object.freeze(manifestTextures));
+      }
+      let refreshedSprites = 0;
+      for (const record of spriteInstances) {
+        const manifestTextures = reloadedManifests.get(record.manifestId);
+        if (!manifestTextures) continue;
+        const state = manifests.get(record.manifestId);
+        const context = Object.freeze({
+          id: record.manifestId, manifest: state.manifest, textures: manifestTextures, reason: 'atlas',
+          animationName: record.animation?.(record.instance) ?? record.instance?.animationName ?? record.instance?.currentAnimation,
+          frame: record.frame?.(record.instance) ?? record.instance?.frameIndex ?? record.instance?.currentFrame ?? 0,
+        });
+        if (record.apply) await record.apply(record.instance, context);
+        else record.instance?.refreshTexture?.(context);
+        refreshedSprites += 1;
+      }
+      const result = Object.freeze({ type: 'atlas', path, textures, refreshedSprites });
+      logHotReload(result);
+      return result;
+    }
+    if (message.type !== undefined && message.type !== 'arcade:manifest-reload') return null;
+    const id = String(message.id ?? message.path ?? 'manifest.json');
+    let manifestSource = message.manifest;
+    if (manifestSource === undefined && message.url) {
+      const fetchRef = options.hotReload?.fetch ?? globalThis.fetch;
+      coreInvariant(typeof fetchRef === 'function', 'manifest hot reload requires fetch support');
+      const separator = String(message.url).includes('?') ? '&' : '?';
+      const response = await fetchRef(`${message.url}${separator}arcade_hmr=${encodeURIComponent(String(now()))}`, { cache: 'no-store' });
+      coreInvariant(response?.ok !== false, `manifest hot reload request failed: ${response?.status ?? 'unknown'}`);
+      manifestSource = await response.json();
+    }
+    const normalized = normalizeArcadeSpriteManifest(manifestSource);
+    const previous = manifests.get(id)?.manifest ?? Object.freeze({ sheets: Object.freeze([]) });
+    const diff = inspectorManifestDiff(previous, normalized);
+    manifests.set(id, { manifest: normalized, options: manifests.get(id)?.options ?? {} });
+    const changedTextures = new Set(message.atlasChanged ?? []);
+    for (const change of diff.textureChanges) changedTextures.add(change.sheetId);
+    const textures = {};
+    for (const sheet of normalized.sheets) {
+      if (changedTextures.has(sheet.id) || changedTextures.has(sheet.file)) {
+        textures[sheet.id] = await reloadTexture(id, sheet, 'manifest');
+      }
+    }
+    let swapped = 0;
+    for (const record of spriteInstances) {
+      if (record.manifestId !== id) continue;
+      const instance = record.instance;
+      const animationName = record.animation?.(instance)
+        ?? instance?.animationName ?? instance?.currentAnimation ?? instance?.animation;
+      const frame = record.frame?.(instance) ?? instance?.frameIndex ?? instance?.currentFrame ?? 0;
+      const context = Object.freeze({ id, manifest: normalized, diff, textures: Object.freeze(textures), animationName, frame });
+      if (record.apply) await record.apply(instance, context);
+      else if (typeof instance?.reloadManifest === 'function') await instance.reloadManifest(normalized, context);
+      else if (typeof instance?.setManifest === 'function') await instance.setManifest(normalized, context);
+      else if (instance && 'manifest' in instance) instance.manifest = normalized;
+      instance?.refreshTexture?.(context);
+      if (animationName && typeof instance?.play === 'function') instance.play(animationName, { preserveFrame: true, frame });
+      else if (typeof instance?.setFrame === 'function') instance.setFrame(frame);
+      swapped += 1;
+    }
+    const result = Object.freeze({ id, manifest: normalized, diff, swapped, textures: Object.freeze(textures) });
+    logHotReload({ type: 'manifest', id, diff, swapped, textures: Object.keys(textures).length });
+    options.hotReload?.onManifestReload?.(result);
+    emit('manifest-reload', result);
+    return result;
+  };
+
+  const renderJsonTree = (documentRef, parent, value, label, depth = 0) => {
+    if (depth > 12 || value === null || typeof value !== 'object') {
+      const row = documentRef.createElement('div');
+      row.textContent = `${label}: ${typeof value === 'string' ? JSON.stringify(value) : String(value)}`;
+      parent.append(row);
+      return;
+    }
+    const details = documentRef.createElement('details');
+    details.open = depth < 2;
+    const summary = documentRef.createElement('summary');
+    summary.textContent = `${label} ${Array.isArray(value) ? `[${value.length}]` : `{${Object.keys(value).length}}`}`;
+    details.append(summary);
+    for (const [key, entry] of Object.entries(value)) renderJsonTree(documentRef, details, entry, key, depth + 1);
+    parent.append(details);
+  };
+
+  const renderSparkline = (canvas, values) => {
+    const context = canvas?.getContext?.('2d');
+    if (!context) return;
+    const width = Math.max(100, Math.floor(canvas.clientWidth || 180));
+    const height = 28;
+    const dpr = Math.max(1, finiteNumber(globalThis.devicePixelRatio, 1));
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, width, height);
+    if (!values.length) return;
+    const maximum = Math.max(0.000001, ...values.map((value) => Math.max(0, finiteNumber(value, 0))));
+    context.beginPath();
+    for (let index = 0; index < values.length; index += 1) {
+      const x = values.length === 1 ? 0 : index / (values.length - 1) * width;
+      const y = height - 1 - Math.max(0, finiteNumber(values[index], 0)) / maximum * (height - 2);
+      if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
+    }
+    context.strokeStyle = '#adb5bd';
+    context.lineWidth = 1;
+    context.stroke();
+  };
+
+  const renderPanel = () => {
+    if (!panel || panel.hidden || !panelBody) return false;
+    panelBody.replaceChildren();
+    const documentRef = panel.ownerDocument;
+    const toolbar = documentRef.createElement('div'); toolbar.className = 'ari-row';
+    for (const tab of ['state', 'telemetry', 'scene', 'entities', 'hot-reload']) {
+      const button = documentRef.createElement('button');
+      button.textContent = tab;
+      button.dataset.active = String(tab === activeTab);
+      button.onclick = () => { activeTab = tab; renderPanel(); };
+      toolbar.append(button);
+    }
+    panelBody.append(toolbar);
+    if (activeTab === 'state') {
+      const actions = documentRef.createElement('div'); actions.className = 'ari-row';
+      const capture = documentRef.createElement('button'); capture.textContent = 'capture'; capture.onclick = () => { inspector.capture('manual'); renderPanel(); };
+      const exportButton = documentRef.createElement('button'); exportButton.textContent = 'export'; exportButton.onclick = () => {
+        const json = inspector.export();
+        if (options.onExport) { options.onExport(json); return; }
+        if (!globalThis.Blob || !globalThis.URL?.createObjectURL) return;
+        const url = globalThis.URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+        const link = documentRef.createElement('a'); link.href = url; link.download = 'arcade-runtime-snapshots.json'; link.click();
+        globalThis.URL.revokeObjectURL(url);
+      };
+      const importInput = documentRef.createElement('input'); importInput.type = 'file'; importInput.accept = 'application/json,.json'; importInput.title = 'import snapshots';
+      importInput.onchange = async () => {
+        const file = importInput.files?.[0]; if (!file) return;
+        inspector.import(await file.text()); renderPanel();
+      };
+      const range = documentRef.createElement('input'); range.type = 'range'; range.min = '0'; range.max = String(Math.max(0, captures.length - 1)); range.value = String(Math.max(0, selectedCapture));
+      range.oninput = () => { inspector.seek(Number(range.value)); renderPanel(); };
+      actions.append(capture, exportButton, importInput, range); panelBody.append(actions);
+      const current = captures[selectedCapture] ?? captures.at(-1);
+      if (current) renderJsonTree(documentRef, panelBody, current, `${current.index}: ${current.label}`);
+      if (captures.length >= 2) {
+        const changes = inspector.diff(captures.at(-2), captures.at(-1));
+        for (const entry of changes.slice(0, 100)) {
+          const row = documentRef.createElement('div'); row.className = `ari-${entry.kind}`; row.textContent = `${entry.kind} ${entry.path}`; panelBody.append(row);
+        }
+      }
+    } else if (activeTab === 'telemetry') {
+      const latest = telemetry.latest();
+      const frame = documentRef.createElement('div');
+      frame.textContent = `frame ${latest.frameMs.toFixed(2)}ms · sim ${latest.simulationMs.toFixed(2)} · render ${latest.renderMs.toFixed(2)} · idle ${latest.idleMs.toFixed(2)}`;
+      panelBody.append(frame);
+      const budget = documentRef.createElement('div'); budget.className = 'ari-budget';
+      const total = Math.max(0.001, latest.frameMs || 1000 / 60);
+      for (const [kind, value] of [['sim', latest.simulationMs], ['render', latest.renderMs], ['idle', latest.idleMs]]) {
+        const part = documentRef.createElement('i'); part.className = `ari-${kind}`; part.style.width = `${Math.min(100, value / total * 100)}%`; budget.append(part);
+      }
+      panelBody.append(budget);
+      for (const name of ['simulationMs', 'renderMs', 'frameMs', 'allocationBytes', 'gcBytes', 'textureBytes', 'audioBytes', 'inputLatencyMs', 'inspectorMs']) {
+        const row = documentRef.createElement('div'); row.className = 'ari-metric';
+        const label = documentRef.createElement('span'); label.textContent = name;
+        const spark = documentRef.createElement('canvas'); spark.className = 'ari-spark';
+        const value = documentRef.createElement('span'); value.textContent = name.endsWith('Bytes') ? String(Math.round(latest[name])) : latest[name].toFixed(2);
+        row.append(label, spark, value); panelBody.append(row); renderSparkline(spark, telemetry.history(name));
+      }
+      for (const pool of entities.list()) { const row = documentRef.createElement('div'); row.textContent = `${pool.name}: ${pool.active}/${pool.capacity} (${pool.free} free)`; panelBody.append(row); }
+    } else if (activeTab === 'scene') {
+      const filter = documentRef.createElement('input'); filter.placeholder = 'type filter'; filter.value = sceneGraph.filter ?? '';
+      filter.oninput = () => { sceneGraph.filter = filter.value; renderPanel(); }; panelBody.append(filter);
+      const appendNode = (node, depth = 0) => {
+        if (!node) return;
+        const row = documentRef.createElement('div'); row.className = 'ari-node'; row.style.marginLeft = `${depth * 10}px`;
+        row.textContent = `${node.type} ${node.label} (${node.x.toFixed(1)}, ${node.y.toFixed(1)})`;
+        row.draggable = true;
+        row.ondragstart = (event) => event.dataTransfer?.setData('text/plain', node.id);
+        row.ondragover = (event) => event.preventDefault();
+        row.ondrop = (event) => {
+          event.preventDefault();
+          const dragged = sceneNodes.get(event.dataTransfer?.getData('text/plain'));
+          const target = sceneNodes.get(node.id);
+          if (dragged?.parent && dragged.parent === target?.parent) {
+            sceneGraph.reorder(dragged, target.parent.children.indexOf(target));
+            renderPanel();
+          }
+        };
+        row.onclick = () => { sceneGraph.select(node.id); inspector.renderOverlay(); renderPanel(); };
+        panelBody.append(row);
+        for (const child of node.children) appendNode(child, depth + 1);
+      };
+      const tree = sceneGraph.tree(sceneGraph.filter || null); appendNode(tree);
+      if (selectedSceneObject) {
+        const transform = selectedSceneObject.worldTransform ?? {};
+        renderJsonTree(documentRef, panelBody, {
+          type: selectedSceneObject.constructor?.name ?? 'Object', label: selectedSceneObject.label ?? selectedSceneObject.name,
+          position: { x: selectedSceneObject.x ?? selectedSceneObject.position?.x, y: selectedSceneObject.y ?? selectedSceneObject.position?.y },
+          scale: { x: selectedSceneObject.scale?.x, y: selectedSceneObject.scale?.y }, rotation: selectedSceneObject.rotation,
+          alpha: selectedSceneObject.alpha, visible: selectedSceneObject.visible,
+          worldTransform: { a: transform.a, b: transform.b, c: transform.c, d: transform.d, tx: transform.tx, ty: transform.ty },
+        }, 'selection');
+      }
+    } else if (activeTab === 'entities') {
+      for (const pool of entities.list()) {
+        const details = documentRef.createElement('details'); const summary = documentRef.createElement('summary');
+        summary.textContent = `${pool.name} ${pool.active}/${pool.capacity}`; details.append(summary);
+        for (const [index, entity] of entities.values(pool.name).entries()) {
+          const row = documentRef.createElement('div'); row.className = 'ari-row';
+          const select = documentRef.createElement('button'); select.textContent = entity?.id ?? `#${index}`; select.className = 'ari-grow';
+          select.onclick = () => { entities.select(pool.name, index); inspector.renderOverlay(); renderPanel(); };
+          const kill = documentRef.createElement('button'); kill.textContent = 'kill'; kill.onclick = () => { entities.kill(pool.name, index); inspector.renderOverlay(); renderPanel(); };
+          row.append(select, kill); details.append(row);
+        }
+        const spawn = documentRef.createElement('button'); spawn.textContent = 'spawn'; spawn.onclick = () => { entities.spawn(pool.name, {}); renderPanel(); }; details.append(spawn);
+        panelBody.append(details);
+      }
+      if (selectedEntity) {
+        renderJsonTree(documentRef, panelBody, inspectorSerializable(selectedEntity), 'selected entity');
+        const patch = documentRef.createElement('textarea'); patch.rows = 5; patch.placeholder = '{"x": 10, "velocity": {"x": 2}}'; patch.value = '{}'; panelBody.append(patch);
+        const edit = documentRef.createElement('button'); edit.textContent = 'apply patch'; edit.onclick = () => {
+          try { entities.edit(selectedEntityPool, selectedEntityIndex, JSON.parse(patch.value)); inspector.renderOverlay(); renderPanel(); }
+          catch (error) { patch.value = JSON.stringify({ error: String(error?.message ?? error) }, null, 2); }
+        }; panelBody.append(edit);
+      }
+    } else {
+      for (const entry of [...hotReloadLog].reverse()) {
+        const pre = documentRef.createElement('pre'); pre.textContent = JSON.stringify(entry, null, 2); panelBody.append(pre);
+      }
+    }
+    return true;
+  };
+
+  const ensurePanel = () => {
+    if (panel || options.ui === false) return panel;
+    if (!options.panel && !options.sceneGraph && !options.entityInspector && !options.telemetry && !options.hotReload) return null;
+    const documentRef = options.document ?? globalThis.document;
+    if (!documentRef?.createElement) return null;
+    panel = documentRef.createElement('aside');
+    panel.className = 'arcade-runtime-inspector';
+    panel.hidden = options.open === false;
+    const style = documentRef.createElement('style');
+    style.textContent = '.arcade-runtime-inspector{position:fixed;right:0;top:0;bottom:0;width:min(430px,48vw);z-index:2147483000;background:rgba(12,14,18,.96);color:#e8edf5;border-left:1px solid #3b4350;font:12px/1.35 ui-monospace,monospace;display:flex;flex-direction:column}.arcade-runtime-inspector[hidden]{display:none}.arcade-runtime-inspector header{padding:8px;border-bottom:1px solid #333b47;display:flex;gap:8px}.arcade-runtime-inspector header strong{flex:1}.arcade-runtime-inspector main{overflow:auto;padding:8px}.arcade-runtime-inspector button,.arcade-runtime-inspector input,.arcade-runtime-inspector textarea{font:inherit;color:inherit;background:#1d222b;border:1px solid #46505e;border-radius:4px;padding:3px 6px}.arcade-runtime-inspector textarea{display:block;width:100%;box-sizing:border-box;margin:6px 0}.arcade-runtime-inspector button[data-active=true]{background:#384456}.ari-row{display:flex;gap:4px;margin-bottom:6px}.ari-row input{min-width:0;flex:1}.ari-grow{flex:1;text-align:left}.ari-node{padding:2px 3px;cursor:pointer}.ari-node:hover{background:#242c37}.arcade-runtime-inspector details{margin-left:8px}.arcade-runtime-inspector pre{white-space:pre-wrap;overflow-wrap:anywhere}.ari-added{color:#8ce99a}.ari-removed{color:#ff8787}.ari-changed{color:#ffd43b}.ari-budget{display:flex;height:12px;border:1px solid #46505e;border-radius:3px;overflow:hidden;margin:5px 0}.ari-budget i{display:block;height:100%}.ari-budget .ari-sim{background:#4dabf7}.ari-budget .ari-render{background:#51cf66}.ari-budget .ari-idle{background:#495057}.ari-metric{display:grid;grid-template-columns:110px 1fr 64px;gap:5px;align-items:center;margin:3px 0}.ari-spark{width:100%;height:28px;background:#11151b}';
+    panel.append(style);
+    const header = documentRef.createElement('header'); const title = documentRef.createElement('strong'); title.textContent = '@arcade/runtime inspector';
+    const close = documentRef.createElement('button'); close.textContent = '×'; close.onclick = () => inspector.close(); header.append(title, close); panel.append(header);
+    panelBody = documentRef.createElement('main'); panel.append(panelBody);
+    (options.mount ?? documentRef.body)?.append?.(panel);
+    renderPanel();
+    return panel;
+  };
 
   const inspector = {
+    host,
+    telemetry,
+    sceneGraph,
+    entities,
+    on(name, listener) {
+      coreInvariant(typeof listener === 'function', 'inspector listener must be a function');
+      const set = listeners.get(name) ?? new Set(); set.add(listener); listeners.set(name, set);
+      return () => set.delete(listener);
+    },
     register(name, source) {
       coreInvariant(typeof name === 'string' && name.length > 0, 'inspector source name is required');
       coreInvariant(!sources.has(name), `inspector source already exists: ${name}`);
@@ -8899,45 +12241,275 @@ export function createRuntimeInspector(options = {}) {
     inspect(name) {
       const source = sources.get(name);
       coreInvariant(source !== undefined, `unknown inspector source: ${name}`);
-      const value = typeof source === 'function' ? source() : source?.snapshot ? source.snapshot() : source;
-      return stableSnapshot(value);
+      return stableSnapshot(inspectorSerializable(inspectorRead(source)));
     },
     capture(label = 'capture', metadata = {}) {
       const values = {};
       for (const name of [...sources.keys()].sort()) values[name] = inspector.inspect(name);
+      if (options.sceneGraph && !sources.has('sceneGraph')) {
+        values.sceneGraph = stableSnapshot(inspectorSerializable(sceneGraph.snapshot()));
+      }
+      if (pools.size > 0 && !sources.has('pools')) {
+        values.pools = stableSnapshot(inspectorSerializable(entities.snapshot()));
+      }
+      const normalizedMetadata = stableSnapshot(inspectorSerializable(metadata));
       const capture = Object.freeze({
-        index: nextCaptureIndex,
-        label,
-        time: now(),
-        metadata: stableSnapshot(metadata),
-        values: Object.freeze(values),
-        hash: deterministicHash({ label, metadata, values }),
+        index: nextCaptureIndex, label, time: now(), metadata: normalizedMetadata,
+        values: Object.freeze(values), hash: deterministicHash({ label, metadata: normalizedMetadata, values }),
       });
-      captures.push(capture);
-      nextCaptureIndex += 1;
+      captures.push(capture); nextCaptureIndex += 1;
       if (captures.length > capacity) captures.shift();
-      options.onCapture?.(capture);
+      selectedCapture = captures.length - 1;
+      options.onCapture?.(capture); emit('capture', capture);
       return capture;
     },
-    history() {
-      return Object.freeze([...captures]);
+    history() { return Object.freeze([...captures]); },
+    diff(before, after) {
+      const resolve = (value) => typeof value === 'number'
+        ? captures.find((capture) => capture.index === value) ?? captures[value]
+        : value;
+      const left = resolve(before); const right = resolve(after);
+      coreInvariant(left && right, 'inspector diff requires two snapshots');
+      return Object.freeze(inspectorDiffValues(left.values ?? left, right.values ?? right));
     },
-    export() {
-      return JSON.stringify({ version: 1, captures }, null, 2);
+    seek(position) {
+      if (!captures.length) { selectedCapture = -1; return null; }
+      selectedCapture = Math.max(0, Math.min(captures.length - 1, Math.floor(finiteNumber(position, captures.length - 1))));
+      const capture = captures[selectedCapture];
+      options.restoreSnapshot?.(capture, host);
+      emit('seek', capture);
+      return capture;
     },
-    clear() {
-      const count = captures.length;
-      captures.length = 0;
-      return count;
+    current: () => captures[selectedCapture] ?? null,
+    export() { return JSON.stringify({ version: 2, captures }, null, 2); },
+    import(serialized, importOptions = {}) {
+      const parsed = typeof serialized === 'string' ? JSON.parse(serialized) : serialized;
+      coreInvariant(Array.isArray(parsed?.captures), 'invalid runtime inspector snapshot export');
+      if (importOptions.append !== true) captures.length = 0;
+      for (const capture of parsed.captures) captures.push(Object.freeze(stableSnapshot(inspectorSerializable(capture))));
+      if (captures.length > capacity) captures.splice(0, captures.length - capacity);
+      nextCaptureIndex = Math.max(nextCaptureIndex, ...captures.map((capture) => finiteNumber(capture.index, -1) + 1), 0);
+      selectedCapture = captures.length - 1;
+      emit('import', Object.freeze({ count: captures.length }));
+      return captures.length;
+    },
+    clear() { const count = captures.length; captures.length = 0; selectedCapture = -1; return count; },
+    registerManifest(id, manifest, manifestOptions = {}) {
+      const normalized = normalizeArcadeSpriteManifest(manifest);
+      const key = String(id); manifests.set(key, { manifest: normalized, options: manifestOptions });
+      return Object.freeze({ id: key, manifest: normalized, unregister: () => manifests.delete(key) });
+    },
+    manifest(id) { return manifests.get(String(id))?.manifest ?? null; },
+    manifestDiff(before, after) {
+      return inspectorManifestDiff(normalizeArcadeSpriteManifest(before), normalizeArcadeSpriteManifest(after));
+    },
+    registerSpriteInstance(manifestId, instance, adapter = {}) {
+      const record = { manifestId: String(manifestId), instance, ...adapter };
+      spriteInstances.add(record);
+      return () => spriteInstances.delete(record);
+    },
+    applyManifestReload,
+    registerOverlaySource(name, source) { overlaySources.set(name, source); return () => overlaySources.delete(name); },
+    toggleOverlay(name, force) {
+      coreInvariant(overlayEnabled.has(name), `unknown inspector overlay: ${name}`);
+      const enabled = force === undefined ? !overlayEnabled.get(name) : Boolean(force);
+      overlayEnabled.set(name, enabled); inspector.renderOverlay(); return enabled;
+    },
+    overlaySnapshot() { return Object.freeze({ enabled: Object.freeze(Object.fromEntries(overlayEnabled)), commands: overlayCommands() }); },
+    renderOverlay() { ensureOverlayRenderer(); return overlayRenderer?.render(overlayCommands()) ?? false; },
+    open() { ensurePanel(); if (panel) panel.hidden = false; renderPanel(); return Boolean(panel); },
+    close() { if (panel) panel.hidden = true; return Boolean(panel); },
+    toggle() { ensurePanel(); if (!panel) return false; panel.hidden = !panel.hidden; if (!panel.hidden) renderPanel(); return !panel.hidden; },
+    refresh(refreshOptions = {}) {
+      if (destroyed) return 0;
+      const started = performanceNow();
+      for (const pool of entities.list()) telemetry.setPool(pool.name, pool);
+      const textureBytes = typeof telemetryOptions.textureBytes === 'function' ? telemetryOptions.textureBytes() : telemetry.latest().textureBytes;
+      const audioBytes = typeof telemetryOptions.audioBytes === 'function' ? telemetryOptions.audioBytes() : telemetry.latest().audioBytes;
+      const runtimePerformance = pixiRuntime()?.performanceSnapshot?.() ?? {};
+      const simulationMs = runtimePerformance.update?.lastMs
+        ?? (pendingSimulationMs > 0 ? pendingSimulationMs : telemetry.latest().simulationMs);
+      const renderMs = runtimePerformance.render?.lastMs ?? telemetry.latest().renderMs;
+      const frameMs = runtimePerformance.frame?.lastMs ?? Math.max(telemetry.latest().frameMs, simulationMs + renderMs);
+      telemetry.recordFrame({ ...telemetry.latest(), simulationMs, renderMs, frameMs, textureBytes, audioBytes, inspectorMs: lastInspectorMs });
+      pendingSimulationMs = 0;
+      inspector.renderOverlay();
+      const timestamp = performanceNow();
+      if (refreshOptions.panel === true || timestamp - lastPanelRefresh >= Math.max(16, finiteNumber(options.panelRefreshMs, 100))) {
+        renderPanel(); lastPanelRefresh = timestamp;
+      }
+      lastInspectorMs = Math.max(0, performanceNow() - started);
+      return lastInspectorMs;
+    },
+    profileOverhead(iterations = 1000) {
+      const count = Math.max(1, Math.floor(finiteNumber(iterations, 1000)));
+      const previousPanelRefresh = lastPanelRefresh;
+      lastPanelRefresh = Number.POSITIVE_INFINITY;
+      const started = performanceNow();
+      let totalMs = 0;
+      try {
+        for (let index = 0; index < count; index += 1) inspector.refresh();
+        totalMs = Math.max(0, performanceNow() - started);
+      } finally {
+        lastPanelRefresh = previousPanelRefresh;
+      }
+      const meanMs = totalMs / count;
+      return Object.freeze({ iterations: count, totalMs, meanMs, budgetMs: 1, pass: meanMs < 1 });
     },
     snapshot() {
-      return Object.freeze({ sources: Object.freeze([...sources.keys()].sort()), captures: captures.length, capacity, nextCaptureIndex });
+      return Object.freeze({
+        sources: Object.freeze([...sources.keys()].sort()), captures: captures.length, capacity, nextCaptureIndex,
+        manifests: manifests.size, spriteInstances: spriteInstances.size, pools: pools.size,
+        overlays: Object.freeze(Object.fromEntries(overlayEnabled)), panelOpen: Boolean(panel && !panel.hidden),
+        lastInspectorMs, telemetry: telemetry.snapshot(), destroyed,
+      });
+    },
+    destroy() {
+      if (destroyed) return false;
+      destroyed = true;
+      clearTimeout(reconnectTimer); reconnectTimer = null; socket?.close?.(); socket = null;
+      for (const dispose of disposers.splice(0).reverse()) dispose?.();
+      overlayRenderer?.destroy?.(); overlayRenderer = null;
+      panel?.remove?.(); panel = null; panelBody = null;
+      sources.clear(); manifests.clear(); spriteInstances.clear(); overlaySources.clear(); pools.clear(); listeners.clear();
+      return true;
     },
   };
+
   for (const [name, source] of Object.entries(options.sources ?? {})) inspector.register(name, source);
-  if (options.host) inspector.register('host', options.host);
+  if (host) inspector.register('host', () => inspectorHostSnapshot(host));
+  for (const [name, pool] of Object.entries(options.pools ?? {})) entities.registerPool(name, pool);
+  for (const [name, source] of Object.entries(overlayOptions.sources ?? {})) overlaySources.set(name, source);
+
+  const keyHandler = (event) => {
+    if (event.defaultPrevented || event.repeat) return;
+    if (event.target?.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName ?? '')) return;
+    if (event.ctrlKey && event.shiftKey && String(event.key).toLowerCase() === 's') {
+      event.preventDefault(); inspector.capture('keyboard'); inspector.refresh({ panel: true }); return;
+    }
+    if (options.keyToggle !== false && event.key === (options.keyToggle ?? '`')) { event.preventDefault(); inspector.toggle(); return; }
+    for (const [name, key] of Object.entries(overlayKeys)) {
+      if (String(event.key).toLowerCase() === String(key).toLowerCase()) { inspector.toggleOverlay(name); break; }
+    }
+  };
+  const documentRef = options.document ?? globalThis.document;
+  if (options.keyToggle !== false || options.overlay) {
+    documentRef?.addEventListener?.('keydown', keyHandler);
+    disposers.push(() => documentRef?.removeEventListener?.('keydown', keyHandler));
+  }
+
+  if (host?.events?.on) {
+    let stepStarted = null;
+    const beforeStep = host.events.on('host:before-step', () => { stepStarted = performanceNow(); });
+    const afterStep = host.events.on('host:after-step', () => {
+      if (stepStarted === null) return;
+      pendingSimulationMs += Math.max(0, performanceNow() - stepStarted);
+      stepStarted = null;
+    });
+    const afterRender = host.events.on('host:render', () => inspector.refresh());
+    disposers.push(beforeStep, afterStep, afterRender);
+  }
+
+  if (options.hotReload) {
+    const hotReload = options.hotReload;
+    const eventTarget = hotReload.eventTarget ?? globalThis;
+    const eventName = hotReload.eventName ?? 'arcade-runtime:hot-reload';
+    const applyIncomingReload = (message) => applyManifestReload(message).catch((error) => {
+      logHotReload({ type: 'error', error: String(error?.message ?? error) });
+      hotReload.onError?.(error);
+      return null;
+    });
+    const eventListener = (event) => applyIncomingReload(event.detail ?? event.data ?? event);
+    eventTarget?.addEventListener?.(eventName, eventListener);
+    disposers.push(() => eventTarget?.removeEventListener?.(eventName, eventListener));
+    const connectSocket = () => {
+      if (destroyed || hotReload.enabled === false) return;
+      const WebSocketRef = hotReload.WebSocket ?? globalThis.WebSocket;
+      if (!WebSocketRef && !hotReload.socketFactory) return;
+      if (!hotReload.url && !hotReload.wsPort) return;
+      const protocol = globalThis.location?.protocol === 'https:' ? 'wss' : 'ws';
+      const hostname = hotReload.host ?? globalThis.location?.hostname ?? '127.0.0.1';
+      const url = hotReload.url ?? `${protocol}://${hostname}:${Math.floor(finiteNumber(hotReload.wsPort, 9876))}/__arcade_inspector__`;
+      socket = hotReload.socketFactory?.(url) ?? new WebSocketRef(url);
+      socket.addEventListener?.('message', (event) => {
+        try { applyIncomingReload(JSON.parse(String(event.data))); }
+        catch (error) { logHotReload({ type: 'error', error: String(error?.message ?? error) }); hotReload.onError?.(error); }
+      });
+      socket.addEventListener?.('open', () => logHotReload({ type: 'socket', state: 'open', url }));
+      socket.addEventListener?.('close', () => {
+        socket = null; logHotReload({ type: 'socket', state: 'closed', url });
+        if (!destroyed && hotReload.reconnect !== false) {
+          reconnectTimer = setTimeout(connectSocket, Math.max(100, finiteNumber(hotReload.reconnectMs, 500)));
+        }
+      });
+    };
+    connectSocket();
+  }
+
+  ensurePanel();
   return inspector;
 }
+
+function createRuntimeInspectorVitePlugin(options = {}) {
+  const eventName = options.eventName ?? 'arcade-runtime:hot-reload';
+  let disposeWatcher = null;
+  return {
+    name: 'arcade-runtime-inspector-hot-reload',
+    enforce: 'pre',
+    configureServer(server) {
+      const normalize = (value) => String(value ?? '').replaceAll('\\', '/').replace(/\/+$/, '');
+      const projectRoot = normalize(server.config.root);
+      const configuredDir = normalize(options.manifestDir ?? './assets/sprites').replace(/^\.\//, '').replace(/^\/+/, '');
+      const root = `${projectRoot}/${configuredDir}`.replace(/\/{2,}/g, '/');
+      server.watcher.add(root);
+      const publish = (filename) => {
+        const absolute = normalize(filename);
+        if (absolute !== root && !absolute.startsWith(`${root}/`)) return;
+        const normalizedPath = absolute === root ? '' : absolute.slice(root.length + 1);
+        if (/\.json$/i.test(normalizedPath)) {
+          const url = absolute.startsWith(`${projectRoot}/`)
+            ? `/${absolute.slice(projectRoot.length + 1)}`
+            : `/@fs/${absolute}`;
+          server.ws.send({
+            type: 'custom',
+            event: 'arcade:manifest-reload',
+            data: Object.freeze({ type: 'arcade:manifest-reload', id: normalizedPath, path: normalizedPath, url }),
+          });
+        } else if (/\.png$/i.test(normalizedPath)) {
+          server.ws.send({
+            type: 'custom',
+            event: 'arcade:atlas-reload',
+            data: Object.freeze({ type: 'arcade:atlas-reload', path: normalizedPath }),
+          });
+        }
+      };
+      const listener = (filename) => { publish(filename); };
+      server.watcher.on('change', listener);
+      server.watcher.on('add', listener);
+      disposeWatcher = () => {
+        server.watcher.off('change', listener);
+        server.watcher.off('add', listener);
+      };
+      server.httpServer?.once?.('close', disposeWatcher);
+    },
+    transformIndexHtml() {
+      const bridge = [
+        'arcade:manifest-reload',
+        'arcade:atlas-reload',
+        'arcade:manifest-error',
+      ].map((name) => `import.meta.hot.on(${JSON.stringify(name)},(detail)=>globalThis.dispatchEvent(new CustomEvent(${JSON.stringify(eventName)},{detail})));`).join('');
+      return [{
+        tag: 'script',
+        attrs: { type: 'module' },
+        children: `if(import.meta.hot){${bridge}}`,
+        injectTo: 'body',
+      }];
+    },
+    closeBundle() { disposeWatcher?.(); disposeWatcher = null; },
+  };
+}
+
+createRuntimeInspector.vitePlugin = createRuntimeInspectorVitePlugin;
 
 export function createReplayTimeline(options = {}) {
   const stream = typeof options.stream === 'string' ? parseCommandStream(options.stream) : options.stream;

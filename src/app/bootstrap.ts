@@ -2,6 +2,7 @@
  * Game initialization and bootstrap
  */
 
+import { installMobileTouchControls } from '@/core/input/mobile-touch';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, DEFAULT_SETTINGS } from './config';
 import type { GameSettings } from './config';
 
@@ -88,6 +89,11 @@ export async function bootstrap(): Promise<{
 }> {
   // Initialize canvas
   const canvas = initCanvas();
+  const gameContainer = document.getElementById('game-container');
+  if (!gameContainer) {
+    throw new Error('Game container not found');
+  }
+  installMobileTouchControls(canvas, gameContainer);
 
   // Load settings
   const settings = loadSettings();
