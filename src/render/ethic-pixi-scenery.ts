@@ -1,6 +1,6 @@
 import type { FightState } from '@/game/fight/fight-controller';
 import { getLaneGroundY } from '@/game/fight/fight-controller';
-import { type Container, Graphics, Text } from 'pixi.js';
+import { type Container, Graphics, Text, Texture, TilingSprite } from 'pixi.js';
 import type { Camera } from './camera';
 import {
   calculateWrappedParallaxX,
@@ -44,17 +44,26 @@ export function createEthicPixiScenery(options: {
   overlay: Container;
   width: number;
   height: number;
+  floorTextures?: ReadonlyMap<string, Texture>;
 }) {
   const sky = new Graphics();
   const far = new Graphics();
   const mid = new Graphics();
   const arena = new Graphics();
+  const floorTiles = new TilingSprite({
+    texture: Texture.EMPTY,
+    width: options.width,
+    height: 100,
+  });
+  floorTiles.y = options.height - 100;
+  floorTiles.alpha = 0.72;
+  floorTiles.visible = false;
   const atmosphere = new Graphics();
   const foreground = new Graphics();
   const feedback = new Graphics();
   options.backdrop.addChild(sky, far);
   options.worldBack.addChild(mid, atmosphere);
-  options.world.addChild(arena);
+  options.world.addChild(arena, floorTiles);
   options.worldFront.addChild(foreground);
   options.overlay.addChild(feedback);
 
@@ -193,6 +202,15 @@ export function createEthicPixiScenery(options: {
 
       arena.clear();
       arena.rect(0, options.height - 100, options.width, 100).fill({ color: profile.floorColor });
+      const floorTexture = profile.floorTileUrl
+        ? options.floorTextures?.get(profile.floorTileUrl)
+        : undefined;
+      floorTiles.visible = Boolean(floorTexture);
+      if (floorTexture) {
+        floorTiles.texture = floorTexture;
+        floorTiles.tilePosition.x = -camera.x * 0.22;
+        floorTiles.tilePosition.y = 0;
+      }
       arena
         .rect(0, options.height - 100, options.width, 8)
         .fill({ color: profile.floorHighlight, alpha: 0.55 });
@@ -261,6 +279,7 @@ export function createEthicPixiScenery(options: {
       far.destroy();
       mid.destroy();
       arena.destroy();
+      floorTiles.destroy();
       atmosphere.destroy();
       foreground.destroy();
       feedback.destroy();

@@ -1,6 +1,5 @@
 import type { GameMode } from '@/app/app-shell/types';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '@/app/config';
-import type { PlayerInput } from '@/core';
 import {
   ARCADE_UI_FONT,
   ETHIC_UI,
@@ -12,45 +11,6 @@ import type { ArcadeCommandAction } from '@/ui/arcade-ui';
 
 function command(id: string, label: string, keyboard: string, priority = 0): ArcadeCommandAction {
   return { id, label, inputs: { keyboard }, priority };
-}
-
-interface TransientMenuState {
-  storyMenuIndex: number;
-  pauseMenuIndex: number;
-  stageRewardPreviousLatch: boolean;
-  stageRewardNextLatch: boolean;
-}
-
-export function updateStoryMenu(
-  state: TransientMenuState,
-  input: PlayerInput
-): 'cancel' | 'resume' | 'new-run' | null {
-  if ((input.moveUp || input.moveDown) && !state.stageRewardNextLatch) {
-    state.storyMenuIndex = state.storyMenuIndex === 0 ? 1 : 0;
-    state.stageRewardNextLatch = true;
-  }
-  if (!input.moveUp && !input.moveDown) state.stageRewardNextLatch = false;
-  if (input.cancel || input.pause) return 'cancel';
-  if (!input.confirm && !input.attackPressed) return null;
-  return state.storyMenuIndex === 1 ? 'new-run' : 'resume';
-}
-
-export function updatePauseMenu(
-  state: TransientMenuState,
-  input: PlayerInput
-): 'resume' | 'settings' | 'menu' | null {
-  if (input.moveUp && !state.stageRewardPreviousLatch) {
-    state.pauseMenuIndex = (state.pauseMenuIndex + 2) % 3;
-    state.stageRewardPreviousLatch = true;
-  }
-  if (!input.moveUp) state.stageRewardPreviousLatch = false;
-  if (input.moveDown && !state.stageRewardNextLatch) {
-    state.pauseMenuIndex = (state.pauseMenuIndex + 1) % 3;
-    state.stageRewardNextLatch = true;
-  }
-  if (!input.moveDown) state.stageRewardNextLatch = false;
-  if (!input.confirm) return null;
-  return state.pauseMenuIndex === 0 ? 'resume' : state.pauseMenuIndex === 1 ? 'settings' : 'menu';
 }
 
 export function renderStoryResumeMenu(ctx: CanvasRenderingContext2D, selectedIndex: number): void {
@@ -116,7 +76,11 @@ export function renderPauseMenu(
   const rows = [
     'RESUME FIGHT',
     'SETTINGS // CONTROLS',
-    gameMode === 'stage' ? 'ABANDON STORY RUN' : 'RETURN TO MAIN MENU',
+    gameMode === 'stage'
+      ? 'ABANDON STORY RUN'
+      : gameMode === 'training'
+        ? 'LEAVE PRACTICE'
+        : 'RETURN TO MAIN MENU',
   ];
   rows.forEach((label, index) => {
     drawArcadeMenuRow(

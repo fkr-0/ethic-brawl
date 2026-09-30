@@ -23,6 +23,7 @@ import {
   resolveFightStageEvent,
 } from './fight-presentation';
 import { createFighterAnimationView } from './fighter-animation-view';
+import { resolveSpritePoseFacingRight } from './sprite-facing';
 import type { AnimationClip, AttackPhase, CharacterAnimationMap } from './sprites';
 import {
   canRenderSprites,
@@ -81,6 +82,8 @@ export function renderSpecialMeter(
     direction: isPlayer2 ? 'reverse' : 'forward',
   });
   const ready = fighter.specialCooldown <= 0;
+  const riposteReady = fighter.riposteFrames > 0;
+  const riposteStrike = fighter.riposteAttackActive;
 
   ctx.fillStyle = 'rgba(13, 5, 24, 0.88)';
   ctx.fillRect(x, y, width, 8);
@@ -95,12 +98,16 @@ export function renderSpecialMeter(
   ctx.fillRect(isPlayer2 ? x + width - cooldownWidth : x, y + 12, cooldownWidth, 3);
 
   ctx.font = `800 8px ${ARCADE_UI_FONT}`;
-  ctx.fillStyle = ready ? '#39FF14' : '#B8A9C9';
+  ctx.fillStyle = riposteReady || riposteStrike ? '#FFD700' : ready ? '#39FF14' : '#B8A9C9';
   ctx.textAlign = isPlayer2 ? 'right' : 'left';
   ctx.fillText(
-    ready
-      ? `SPECIAL READY · ${Math.round(fighter.specialState.currentEnergy)} CONVICTION`
-      : `SPECIAL ${Math.ceil(fighter.specialCooldown / 60)}s · ${Math.round(fighter.specialState.currentEnergy)} CONVICTION`,
+    riposteStrike
+      ? `RIPOSTE STRIKE · ${Math.round(fighter.specialState.currentEnergy)} CONVICTION`
+      : riposteReady
+        ? `RIPOSTE ${fighter.riposteFrames}f · ${Math.round(fighter.specialState.currentEnergy)} CONVICTION`
+        : ready
+          ? `SPECIAL READY · ${Math.round(fighter.specialState.currentEnergy)} CONVICTION`
+          : `SPECIAL ${Math.ceil(fighter.specialCooldown / 60)}s · ${Math.round(fighter.specialState.currentEnergy)} CONVICTION`,
     isPlayer2 ? x + width : x,
     y + 27
   );
@@ -260,6 +267,20 @@ export function renderBackground(
 /**
  * Render ground/arena
  */
+const floorTileImageCache = new Map<string, HTMLImageElement>();
+
+function getFloorTileImage(url: string): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  let image = floorTileImageCache.get(url);
+  if (!image) {
+    image = new Image();
+    image.decoding = 'async';
+    image.src = url;
+    floorTileImageCache.set(url, image);
+  }
+  return image.complete && image.naturalWidth > 0 ? image : null;
+}
+
 export function renderArena(
   ctx: CanvasRenderingContext2D,
   _camera: Camera,
@@ -269,6 +290,18 @@ export function renderArena(
   // Ground
   ctx.fillStyle = profile.floorColor;
   ctx.fillRect(0, CANVAS_HEIGHT - 100, CANVAS_WIDTH, 100);
+
+  if (profile.floorTileUrl) {
+    const tileImage = getFloorTileImage(profile.floorTileUrl);
+    const pattern = tileImage ? ctx.createPattern(tileImage, 'repeat') : null;
+    if (pattern) {
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, CANVAS_HEIGHT - 100, CANVAS_WIDTH, 100);
+      ctx.restore();
+    }
+  }
 
   const floorGradient = ctx.createLinearGradient(0, CANVAS_HEIGHT - 100, 0, CANVAS_HEIGHT);
   floorGradient.addColorStop(0, `${profile.floorHighlight}88`);
@@ -631,6 +664,7 @@ function renderFighterWithSprite(
     animation.turnaroundAmount > 0 ? Math.sin(turnaroundPhase * Math.PI) * 0.34 : 0;
   const facingSign = facingRight ? 1 : -1;
   const actionOffsetX = animation.actionOffsetX * facingSign;
+  const spriteFacingRight = resolveSpritePoseFacingRight(fighter, animState.currentClip.id);
 
   ctx.save();
   ctx.globalAlpha = fighter.state === 'knockdown' ? 0.28 : 0.22;
@@ -648,7 +682,7 @@ function renderFighterWithSprite(
     offsetX: number,
     opacity: number,
     blur = 0,
-    poseFacingRight = facingRight,
+    poseFacingRight = spriteFacingRight,
     additive = false
   ): boolean => {
     ctx.save();
@@ -697,14 +731,21 @@ function renderFighterWithSprite(
   const transition = fighterClipTransitionCache.get(fighter.id);
   const transitionAlpha = transition ? transition.ttl / transition.totalTtl : 0;
   if (transition && transitionAlpha > 0) {
-    drawSpritePose(transition.clip, transition.frame, 0, transitionAlpha * 0.28, 0.38);
+    drawSpritePose(
+      transition.clip,
+      transition.frame,
+      0,
+      transitionAlpha * 0.28,
+      0.38,
+      resolveSpritePoseFacingRight(fighter, transition.clip.id)
+    );
   }
   if (turnGhostAlpha > 0.02) {
     drawSpritePose(currentClip, animState.currentFrame, 0, turnGhostAlpha, 0.55, !facingRight);
   }
 
   const velocity = fighter.moveVelocityX + fighter.velocityX;
-  const trailDirection = velocity === 0 ? (facingRight ? -1 : 1) : velocity > 0 ? -1 : 1;
+  const trailDirection = velocity === 0 ? (spriteFacingRight ? -1 : 1) : velocity > 0 ? -1 : 1;
   const trailAlpha = Math.max(animation.afterImageAlpha, animation.motionBlur * 0.32);
   const trailDistance = 10 + animation.motionBlur * 18;
   if (trailAlpha > 0.04) {
@@ -714,7 +755,7 @@ function renderFighterWithSprite(
       trailDirection * trailDistance,
       trailAlpha * 0.36,
       1.2 + animation.motionBlur * 1.2,
-      facingRight,
+      spriteFacingRight,
       true
     );
     drawSpritePose(
@@ -723,7 +764,7 @@ function renderFighterWithSprite(
       trailDirection * trailDistance * 0.52,
       trailAlpha * 0.62,
       0.55 + animation.motionBlur * 0.55,
-      facingRight,
+      spriteFacingRight,
       true
     );
   }

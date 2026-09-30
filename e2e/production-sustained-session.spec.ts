@@ -122,71 +122,15 @@ function matchResetSignature(snapshot: E2EProbeSnapshot) {
 }
 
 async function captureAiCombatTrace(page: Page, maxFrame = 240) {
-  return page.evaluate(
-    (targetFrame) =>
-      new Promise<
-        Array<{
-          frame: number;
-          player1Action: string;
-          player2Action: string;
-          player1State: string | null;
-          player2State: string | null;
-          player1Health: number | null;
-          player2Health: number | null;
-          player1X: number | null;
-          player2X: number | null;
-          player1Lane: number | null;
-          player2Lane: number | null;
-          player1Energy: number | null;
-          player2Energy: number | null;
-          player1AttackId: string | null;
-          player2AttackId: string | null;
-        }>
-      >((resolve, reject) => {
-        const deadline = performance.now() + 15_000;
-        const sampleState = () => {
-          const snapshot = window.__ETHIC_BRAWL_E2E__?.getSnapshot();
-          if (!snapshot) throw new Error('Ethic Brawl E2E probe disappeared during AI trace');
-          return {
-            frame: snapshot.fight.frameCount,
-            player1Action: snapshot.fight.player1AIAction,
-            player2Action: snapshot.fight.player2AIAction,
-            player1State: snapshot.fight.player1State,
-            player2State: snapshot.fight.player2State,
-            player1Health: snapshot.fight.player1Health,
-            player2Health: snapshot.fight.player2Health,
-            player1X: snapshot.fight.player1X,
-            player2X: snapshot.fight.player2X,
-            player1Lane: snapshot.fight.player1Lane,
-            player2Lane: snapshot.fight.player2Lane,
-            player1Energy: snapshot.fight.player1Energy,
-            player2Energy: snapshot.fight.player2Energy,
-            player1AttackId: snapshot.fight.player1AttackId,
-            player2AttackId: snapshot.fight.player2AttackId,
-          };
-        };
-        const samples = new Map<number, ReturnType<typeof sampleState>>();
-        const capture = () => {
-          try {
-            const sample = sampleState();
-            if (sample.frame > 0 && !samples.has(sample.frame)) samples.set(sample.frame, sample);
-            if (sample.frame >= targetFrame) {
-              resolve([...samples.values()]);
-              return;
-            }
-            if (performance.now() >= deadline) {
-              reject(new Error(`AI trace did not reach fight frame ${targetFrame}`));
-              return;
-            }
-            requestAnimationFrame(capture);
-          } catch (error) {
-            reject(error);
-          }
-        };
-        capture();
-      }),
-    maxFrame
-  );
+  await expect
+    .poll(async () => (await getSnapshot(page)).fight.frameCount, { timeout: 15_000 })
+    .toBeGreaterThanOrEqual(maxFrame);
+  return page.evaluate((targetFrame) => {
+    const probe = window.__ETHIC_BRAWL_E2E__;
+    if (!probe?.getFightTrace)
+      throw new Error('Ethic Brawl fight trace probe disappeared during AI trace');
+    return probe.getFightTrace().filter((sample) => sample.frame <= targetFrame);
+  }, maxFrame);
 }
 
 function expectDeterministicReplay(
@@ -195,9 +139,9 @@ function expectDeterministicReplay(
 ): number {
   const replayedByFrame = new Map(replayed.map((sample) => [sample.frame, sample]));
   const common = first.filter((sample) => replayedByFrame.has(sample.frame));
-  // The game may advance multiple fixed simulation frames between browser rAF samples. Require a
-  // substantial shared frame set, then keep exact equality for every authoritative frame sampled
-  // by both runs instead of mistaking browser callback density for simulation nondeterminism.
+  // Trace samples are recorded inside authoritative FightRuntime updates, not browser rAF callbacks.
+  // Keep the substantial shared-frame threshold and exact equality so browser scheduling cannot
+  // either create a false nondeterminism failure or weaken the replay gate under host load.
   expect(common.length).toBeGreaterThanOrEqual(96);
   for (const sample of common) {
     expect(
@@ -236,6 +180,12 @@ test('sustains repeated Versus, AI Showcase, and full Story lifecycle without pr
     await exercisePauseSettingsRoundTrip(page);
     await resolveCurrentMatch(page, 1);
     await waitForScene(page, 'results');
+    // Phase 3 made Rematch the default local-results action. Select the
+    // explicit Return to main action instead of relying on the pre-Phase-3
+    // Enter-to-start behavior.
+    await tapKey(page, 's');
+    await tapKey(page, 's');
+    expect((await getSnapshot(page)).app.resultsMenuIndex).toBe(2);
     await tapKey(page, 'Enter');
     await waitForScene(page, 'start');
   }

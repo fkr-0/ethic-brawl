@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { resolveViteBase } from './scripts/vite-base';
 import { runtimeSpriteProjection } from './scripts/vite-runtime-sprite-plugin.mjs';
 
 const arcadeRuntimeModule = resolve(__dirname, 'vendor/arcade-runtime.mjs');
@@ -21,10 +22,8 @@ const arcadeRuntimeCapabilities = [
   'tooling',
 ] as const;
 
-export default defineConfig({
-  // The artifacts hub mounts this build below /ethic-brawl/. Relative bundle
-  // URLs keep both the standalone preview and the deployed subpath working.
-  base: './',
+export default defineConfig(({ command }) => ({
+  base: resolveViteBase(command),
   publicDir: false,
   plugins: [runtimeSpriteProjection()],
   resolve: {
@@ -40,6 +39,11 @@ export default defineConfig({
   server: {
     port: 3000,
     open: false,
+  },
+  esbuild: {
+    // Production UI exposes these states in-game; omit informational console chatter.
+    // Warnings and errors stay intact for release diagnostics.
+    pure: ['console.info'],
   },
   build: {
     outDir: 'dist',
@@ -72,4 +76,4 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.ts'],
   },
-});
+}));

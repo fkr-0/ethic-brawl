@@ -79,4 +79,36 @@ describe('release app-shell integration', () => {
     expect(appState.characterSelectPhase).toBe(1);
     expect(transitions).toEqual([]);
   });
+
+  it('accepts two pause-menu direction press edges without requiring an intervening sampled release frame', async () => {
+    const { appState, input, scenes } = createHarness();
+    const pause = requireScene(scenes, 'pause');
+
+    await pause.enter();
+    input.player1.moveDown = true;
+    input.player1.moveDownPressed = true;
+    pause.update(1);
+    expect(appState.pauseMenuIndex).toBe(1);
+
+    // The physical key was released and re-pressed between two game updates:
+    // held remains true, but the semantic pressed edge must still select again.
+    input.player1.moveDownPressed = true;
+    pause.update(1);
+    expect(appState.pauseMenuIndex).toBe(2);
+  });
+
+  it('accepts repeated settings-tab press edges without requiring a sampled release frame', async () => {
+    const { appState, input, scenes } = createHarness();
+    const settings = requireScene(scenes, 'settings');
+
+    await settings.enter();
+    input.player1.moveRight = true;
+    input.player1.moveRightPressed = true;
+    settings.update(1);
+    expect(appState.settings.menuTab).toBe('accessibility');
+
+    input.player1.moveRightPressed = true;
+    settings.update(1);
+    expect(appState.settings.menuTab).toBe('keybindings');
+  });
 });

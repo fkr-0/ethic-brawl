@@ -15,6 +15,7 @@ import {
 } from '@arcade/runtime/pixi';
 import { createBrowserPerformanceSampler } from '@arcade/runtime/tooling';
 import { ETHIC_PIXI_LAYERS } from './arcade-runtime-contract';
+import { STORY_STAGE_TILE_URLS } from '@/content/stages/story-stage-assets';
 import { createEthicPixiHud } from './ethic-pixi-hud';
 import { createEthicPixiCombat } from './ethic-pixi-combat';
 import { createEthicPixiScenery } from './ethic-pixi-scenery';
@@ -51,6 +52,12 @@ export async function createEthicPixiBridge(
     layers: ETHIC_PIXI_LAYERS,
     autoRender: false,
   });
+  const floorTextures = new Map<string, Texture>();
+  await Promise.all(
+    STORY_STAGE_TILE_URLS.map(async (url) => {
+      floorTextures.set(url, await Assets.load<Texture>(url));
+    })
+  );
   const nativeScenery = createEthicPixiScenery({
     backdrop: runtime.layer('backdrop'),
     worldBack: runtime.layer('world-back'),
@@ -59,6 +66,7 @@ export async function createEthicPixiBridge(
     overlay: runtime.layer('overlay'),
     width: options.width,
     height: options.height,
+    floorTextures,
   });
   const hardwareBudget = createEthicHardwareBudgetMonitor(getBrowserHardwareProfile());
   const performanceSampler = createBrowserPerformanceSampler({ refreshEverySamples: 120 });

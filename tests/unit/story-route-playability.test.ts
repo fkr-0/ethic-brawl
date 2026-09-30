@@ -9,7 +9,13 @@ import {
   getUnlockedStoryRouteIds,
 } from '@/content/stages';
 import { STAGE_ONE_ENCOUNTERS } from '@/content/stages/stage-one-vertical-slice';
-import { endCampaign, getCampaignSnapshot, getCampaignState, initCampaign, restoreCampaignState } from '@/game/campaign';
+import {
+  endCampaign,
+  getCampaignSnapshot,
+  getCampaignState,
+  initCampaign,
+  restoreCampaignState,
+} from '@/game/campaign';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const NEW_ROUTE_ARCHETYPES = {
@@ -75,7 +81,9 @@ describe('playable story routes', () => {
   });
 
   it('authors conviction-meter doctrine copy for every selectable philosopher', () => {
-    expect(Object.keys(PHILOSOPHER_CONVICTION_FLAVOR).sort()).toEqual([...RELEASE_ROSTER_IDS].sort());
+    expect(Object.keys(PHILOSOPHER_CONVICTION_FLAVOR).sort()).toEqual(
+      [...RELEASE_ROSTER_IDS].sort()
+    );
     for (const philosopher of RELEASE_ROSTER_IDS) {
       expect(PHILOSOPHER_CONVICTION_FLAVOR[philosopher].length).toBeGreaterThan(30);
     }

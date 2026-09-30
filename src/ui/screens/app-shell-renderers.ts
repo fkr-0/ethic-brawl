@@ -1,13 +1,11 @@
-import type { FightOutcomeSummary, GameMode } from '@/app/app-shell/types';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '@/app/config';
 import type { CharacterId } from '@/content/characters/character-data';
-import { getCharacter, getCharacterNormalChain } from '@/content/characters/character-data';
+import type { StoryStageId } from '@/content/stages/story-stage-data';
+import { getStoryStageThumbnailUrl } from '@/content/stages/story-stage-assets';
+import { getCharacter } from '@/content/characters/character-data';
 import { getEnemyVisual } from '@/content/enemies/enemy-visual-data';
-import { getSpecialsForCharacter } from '@/content/specials/special-data';
 
 import { PLAYER1_BINDINGS, PLAYER2_BINDINGS, type InputBinding, type PlayerInput } from '@/core';
-
-import { commandSlotToLabel } from '@/game/fight/command-input';
 import {
   getAtlasFrame,
   getCharacterAnimationMap,
@@ -18,9 +16,7 @@ import {
   ARCADE_UI_FONT,
   ETHIC_UI,
   drawArcadeBackdrop,
-  drawArcadeChip,
   drawArcadeCommandBar,
-  drawArcadeMeter,
   drawArcadeMenuRow,
   drawArcadePanel,
   drawArcadeScreenTitle,
@@ -97,12 +93,19 @@ export function renderLoading(ctx: CanvasRenderingContext2D): void {
 }
 
 export function renderMainMenu(ctx: CanvasRenderingContext2D, selectedIndex: number): void {
-  const options = ['VERSUS // LOCAL', 'AI VS AI // SHOWCASE', 'STORY // BABYLON', 'SETTINGS'];
+  const options = [
+    'VERSUS // LOCAL',
+    'AI VS AI // SHOWCASE',
+    'STORY // BABYLON',
+    'SETTINGS',
+    'TRAINING // PRACTICE',
+  ];
   const descriptions = [
     'Two players · 13 release fighters · authored command kits',
     '18 runtime fighters · autonomous animation lab',
     '13 release fighters · 3 encounters · stable checkpoints',
     'Gameplay, accessibility, and remappable controls',
+    '13 release fighters · Training Box · live drills and sparring AI',
   ];
   drawArcadeBackdrop(ctx);
   drawArcadeScreenTitle(ctx, {
@@ -119,7 +122,7 @@ export function renderMainMenu(ctx: CanvasRenderingContext2D, selectedIndex: num
     x: panelX,
     y: panelY,
     width: 460,
-    height: 300,
+    height: 344,
     strong: true,
     label: 'Mode routing',
   });
@@ -130,7 +133,7 @@ export function renderMainMenu(ctx: CanvasRenderingContext2D, selectedIndex: num
   }
   ctx.font = `12px ${ARCADE_UI_FONT}`;
   ctx.fillStyle = ETHIC_UI.muted;
-  ctx.fillText(descriptions[selectedIndex] ?? '', CANVAS_WIDTH / 2, panelY + 278);
+  ctx.fillText(descriptions[selectedIndex] ?? '', CANVAS_WIDTH / 2, panelY + 322);
 
   drawArcadeCommandBar(ctx, [
     command('navigate', 'navigate', 'W / S', 10),
@@ -139,232 +142,8 @@ export function renderMainMenu(ctx: CanvasRenderingContext2D, selectedIndex: num
   ]);
 }
 
-export function renderCharacterSelect(
-  ctx: CanvasRenderingContext2D,
-  characterIds: CharacterId[],
-  player1SelectIndex: number,
-  player2SelectIndex: number,
-  phase: 1 | 2,
-  gameMode: GameMode = 'vs'
-): void {
-  drawArcadeBackdrop(ctx);
-
-  const title =
-    gameMode === 'stage'
-      ? 'SELECT YOUR PHILOSOPHER — BABYLON'
-      : gameMode === 'ai-vs-ai'
-        ? phase === 1
-          ? 'SELECT AI FIGHTER 1'
-          : 'SELECT AI FIGHTER 2'
-        : phase === 1
-          ? 'SELECT PLAYER 1'
-          : 'SELECT PLAYER 2';
-  const subtitle =
-    gameMode === 'stage'
-      ? `${characterIds.length} release fighters · 3 encounters · checkpoints`
-      : gameMode === 'ai-vs-ai'
-        ? `${characterIds.length} runtime fighters · autonomous laboratory`
-        : phase === 1
-          ? 'Lock the first doctrine profile'
-          : 'Lock the opposing doctrine profile';
-  drawArcadeScreenTitle(ctx, {
-    eyebrow:
-      gameMode === 'stage'
-        ? 'Campaign uplink // route selection'
-        : gameMode === 'ai-vs-ai'
-          ? 'Autonomous review // developer runtime roster lab'
-          : 'Local versus // fighter routing',
-    title,
-    subtitle,
-    y: 8,
-    titleSize: 27,
-    accent: gameMode === 'stage' ? ETHIC_UI.warning : ETHIC_UI.accentAlt,
-  });
-
-  const columns = 6;
-  const cardWidth = 96;
-  const cardHeight = 104;
-  const gapX = 8;
-  const gapY = 10;
-  const startX = 22;
-  const startY = 86;
-  const activeIndex = phase === 1 ? player1SelectIndex : player2SelectIndex;
-
-  for (let i = 0; i < characterIds.length; i++) {
-    const x = startX + (i % columns) * (cardWidth + gapX);
-    const y = startY + Math.floor(i / columns) * (cardHeight + gapY);
-    const characterId = characterIds[i];
-    if (!characterId) continue;
-    const character = getCharacter(characterId);
-    const isActive = i === activeIndex;
-    const isP1 = i === player1SelectIndex;
-    const isP2 = i === player2SelectIndex;
-
-    drawArcadePanel(ctx, {
-      x,
-      y,
-      width: cardWidth,
-      height: cardHeight,
-      accent: isActive ? ETHIC_UI.text : character.colors.primary,
-      strong: isActive,
-    });
-
-    if (isActive) {
-      ctx.save();
-      ctx.globalAlpha = 0.12;
-      ctx.fillStyle = character.colors.primary;
-      ctx.fillRect(x + 5, y + 5, cardWidth - 10, cardHeight - 10);
-      ctx.restore();
-    }
-
-    const accentColor = character.colors.primary;
-    ctx.strokeStyle = isActive ? '#FFFFFF' : accentColor;
-    ctx.lineWidth = isActive ? 4 : 2;
-    ctx.strokeRect(x, y, cardWidth, cardHeight);
-
-    const spriteRendered = renderCharacterSpritePreview(
-      ctx,
-      characterId,
-      x + cardWidth / 2,
-      y + 78,
-      72,
-      70,
-      isActive ? 1 : 0.82
-    );
-    if (!spriteRendered) {
-      ctx.fillStyle = accentColor;
-      ctx.fillRect(x + 32, y + 20, 32, 56);
-    }
-
-    ctx.font = `800 10px ${ARCADE_UI_FONT}`;
-    ctx.fillStyle = accentColor;
-    ctx.textAlign = 'center';
-    ctx.fillText(character.name.toUpperCase().slice(0, 14), x + cardWidth / 2, y + cardHeight - 9);
-
-    if (isP1) {
-      drawArcadeChip(ctx, {
-        x: x + 6,
-        y: y + 6,
-        width: 32,
-        text: 'P1',
-        accent: ETHIC_UI.accent,
-        active: phase === 1,
-      });
-    }
-    if (isP2 && gameMode === 'vs') {
-      drawArcadeChip(ctx, {
-        x: x + cardWidth - 6,
-        y: y + 6,
-        width: 32,
-        text: 'P2',
-        accent: ETHIC_UI.warning,
-        active: phase === 2,
-        align: 'right',
-      });
-    }
-  }
-
-  const selectedId = characterIds[activeIndex];
-  if (selectedId) {
-    const selected = getCharacter(selectedId);
-    const panelX = 662;
-    const panelY = 86;
-    const panelWidth = 276;
-    const panelHeight = 390;
-    drawArcadePanel(ctx, {
-      x: panelX,
-      y: panelY,
-      width: panelWidth,
-      height: panelHeight,
-      accent: selected.colors.primary,
-      strong: true,
-      label: 'Doctrine profile',
-    });
-
-    renderCharacterSpritePreview(ctx, selectedId, panelX + 58, panelY + 128, 102, 120);
-    ctx.textAlign = 'left';
-    ctx.font = `900 13px ${ARCADE_UI_FONT}`;
-    ctx.fillStyle = ETHIC_UI.text;
-    ctx.fillText(selected.name.toUpperCase(), panelX + 112, panelY + 34);
-    ctx.font = `750 10px ${ARCADE_UI_FONT}`;
-    ctx.fillStyle = selected.colors.accent;
-    ctx.fillText(selected.subtitle.toUpperCase(), panelX + 112, panelY + 56);
-
-    const stats = [
-      ['POW', selected.baseStats.strength],
-      ['DEF', selected.baseStats.defense],
-      ['INT', selected.baseStats.intelligence],
-      ['AGI', selected.baseStats.agility],
-    ] as const;
-    stats.forEach(([label, value], index) => {
-      const y = panelY + 84 + index * 24;
-      drawArcadeMeter(ctx, {
-        x: panelX + 112,
-        y,
-        width: 140,
-        height: 9,
-        value,
-        max: 10,
-        accent: selected.colors.primary,
-        label,
-        valueLabel: `${value}/10`,
-      });
-    });
-
-    const normalChain = getCharacterNormalChain(selected);
-    ctx.font = `800 11px ${ARCADE_UI_FONT}`;
-    ctx.fillStyle = selected.colors.primary;
-    ctx.fillText('NORMAL CHAIN', panelX + 18, panelY + 174);
-    ctx.font = `10px ${ARCADE_UI_FONT}`;
-    ctx.fillStyle = '#D7CDE2';
-    ctx.fillText(
-      normalChain
-        .map((attack) => attack.name)
-        .join('  ›  ')
-        .slice(0, 42),
-      panelX + 18,
-      panelY + 191
-    );
-
-    ctx.font = `800 11px ${ARCADE_UI_FONT}`;
-    ctx.fillStyle = selected.colors.primary;
-    ctx.fillText('COMMAND MOVESET', panelX + 18, panelY + 216);
-    const specials = getSpecialsForCharacter(selectedId).slice(0, 4);
-    specials.forEach((move, index) => {
-      const y = panelY + 236 + index * 20;
-      ctx.font = `800 10px ${ARCADE_UI_FONT}`;
-      ctx.fillStyle = selected.colors.accent;
-      ctx.fillText(commandSlotToLabel(move.commandSlot), panelX + 18, y);
-      ctx.font = `10px ${ARCADE_UI_FONT}`;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(move.displayName.toUpperCase().slice(0, 25), panelX + 92, y);
-    });
-
-    ctx.font = `900 12px ${ARCADE_UI_FONT}`;
-    ctx.fillStyle = selected.colors.accent;
-    ctx.fillText(selected.gimmick.name.toUpperCase(), panelX + 18, panelY + 326);
-    ctx.font = `10px ${ARCADE_UI_FONT}`;
-    ctx.fillStyle = '#B8A9C9';
-    drawWrappedText(
-      ctx,
-      selected.gimmick.description,
-      panelX + 18,
-      panelY + 344,
-      panelWidth - 36,
-      14,
-      2
-    );
-  }
-
-  drawArcadeCommandBar(ctx, [
-    command('choose', 'choose doctrine', 'D-Pad', 10),
-    command('confirm', gameMode === 'stage' ? 'enter Babylon' : 'lock fighter', 'Confirm', 9),
-    command('cancel', 'back', 'Cancel'),
-    command('help', 'controls', 'Shift + /'),
-  ]);
-}
-
 export interface StageIntroViewModel {
+  stageId: StoryStageId;
   stageNumber: number;
   stageName: string;
   tagline: string;
@@ -383,6 +162,21 @@ export interface StageIntroViewModel {
   ruleSummary: string;
 }
 
+const stageThumbnailImageCache = new Map<string, HTMLImageElement>();
+
+function getStageThumbnailImage(stageId: StoryStageId): HTMLImageElement | null {
+  const url = getStoryStageThumbnailUrl(stageId);
+  if (!url || typeof Image === 'undefined') return null;
+  let image = stageThumbnailImageCache.get(url);
+  if (!image) {
+    image = new Image();
+    image.decoding = 'async';
+    image.src = url;
+    stageThumbnailImageCache.set(url, image);
+  }
+  return image.complete && image.naturalWidth > 0 ? image : null;
+}
+
 export function renderStageIntro(ctx: CanvasRenderingContext2D, stage: StageIntroViewModel): void {
   const enemy = getCharacter(stage.enemyCharacterId);
   const player = getCharacter(stage.playerCharacterId);
@@ -392,6 +186,16 @@ export function renderStageIntro(ctx: CanvasRenderingContext2D, stage: StageIntr
   background.addColorStop(1, '#2B1822');
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+  const thumbnail = getStageThumbnailImage(stage.stageId);
+  if (thumbnail) {
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    ctx.drawImage(thumbnail, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.fillStyle = 'rgba(8, 5, 17, 0.48)';
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.restore();
+  }
 
   ctx.save();
   ctx.globalAlpha = 0.18;
@@ -539,129 +343,6 @@ export function renderStageProgress(
     CANVAS_HEIGHT - 25
   );
   ctx.restore();
-}
-
-export interface ResultsViewModel {
-  gameMode: GameMode;
-  player1Name: string;
-  player2Name: string;
-  stageNumber: number;
-  stageEncounterIndex: number;
-  stageEncounterWins: number;
-  stageEncounterCount: number;
-}
-
-export function renderResults(
-  ctx: CanvasRenderingContext2D,
-  result: FightOutcomeSummary | null,
-  view: ResultsViewModel
-): void {
-  drawArcadeBackdrop(ctx);
-  drawArcadePanel(ctx, {
-    x: CANVAS_WIDTH / 2 - 280,
-    y: 88,
-    width: 560,
-    height: 370,
-    accent: result?.winner === 1 ? ETHIC_UI.accent : ETHIC_UI.danger,
-    strong: true,
-    label: 'Verdict ledger',
-  });
-
-  const stageDefeat = view.gameMode === 'stage' && result?.winner === 2;
-  const aborted = result === null;
-  const stageCleared =
-    view.gameMode === 'stage' &&
-    !aborted &&
-    !stageDefeat &&
-    view.stageEncounterWins >= view.stageEncounterCount;
-  const winnerName = result?.winner === 2 ? view.player2Name : view.player1Name;
-  const aiShowcase = view.gameMode === 'ai-vs-ai';
-
-  ctx.font = 'bold 48px "Courier New", monospace';
-  ctx.fillStyle = aborted
-    ? '#B8A9C9'
-    : stageDefeat
-      ? '#FF073A'
-      : stageCleared
-        ? '#39FF14'
-        : '#FF00FF';
-  ctx.textAlign = 'center';
-  ctx.fillText(
-    aborted
-      ? 'MATCH ABORTED'
-      : stageDefeat
-        ? 'DEFEAT'
-        : stageCleared
-          ? 'BABYLON CLEARED'
-          : aiShowcase
-            ? 'AI REVIEW COMPLETE'
-            : 'VICTORY',
-    CANVAS_WIDTH / 2,
-    140
-  );
-
-  ctx.font = '24px "Courier New", monospace';
-  ctx.fillStyle = '#00F5FF';
-  ctx.fillText(
-    aborted ? 'NO VERDICT REACHED' : `${winnerName.toUpperCase()} PREVAILS`,
-    CANVAS_WIDTH / 2,
-    205
-  );
-
-  if (view.gameMode === 'stage') {
-    ctx.font = '16px "Courier New", monospace';
-    ctx.fillStyle = '#FF9F1C';
-    ctx.fillText(
-      `STAGE ${Math.max(1, view.stageNumber - (stageCleared ? 1 : 0))} · WAVE ${view.stageEncounterIndex + 1}/${view.stageEncounterCount} · ${view.stageEncounterWins} CLEARED`,
-      CANVAS_WIDTH / 2,
-      240
-    );
-    if (stageCleared) {
-      ctx.font = 'bold 11px "Courier New", monospace';
-      ctx.fillStyle = '#B8A9C9';
-      ctx.fillText('RUN ARCHIVED · RETURN TO THE MAIN MENU WHEN READY', CANVAS_WIDTH / 2, 264);
-    }
-  }
-
-  ctx.font = '18px "Courier New", monospace';
-  ctx.fillStyle = '#FFFFFF';
-  const time = result
-    ? `${Math.floor(result.totalTime / 60)}:${Math.floor(result.totalTime % 60)
-        .toString()
-        .padStart(2, '0')}`
-    : '0:00';
-  ctx.fillText(`Time: ${time}`, CANVAS_WIDTH / 2, 292);
-  ctx.fillText(`Max Combo: ${result?.maxCombo ?? 0}`, CANVAS_WIDTH / 2, 322);
-  ctx.fillText(`Score: ${result?.score ?? 0}`, CANVAS_WIDTH / 2, 352);
-  if (result?.perfect) {
-    ctx.fillStyle = '#FFD700';
-    ctx.fillText('PERFECT!', CANVAS_WIDTH / 2, 382);
-  }
-
-  ctx.font = '20px "Courier New", monospace';
-  if (stageDefeat) {
-    ctx.fillStyle = '#39FF14';
-    ctx.fillText('CONFIRM: Retry this wave', CANVAS_WIDTH / 2, 442);
-    ctx.fillStyle = '#B8A9C9';
-    ctx.fillText('CANCEL: Abandon Story run', CANVAS_WIDTH / 2, 478);
-  } else if (aiShowcase) {
-    ctx.fillStyle = '#39FF14';
-    ctx.fillText('CONFIRM: Run another review', CANVAS_WIDTH / 2, 442);
-    ctx.fillStyle = '#B8A9C9';
-    ctx.fillText('CANCEL: Return to menu', CANVAS_WIDTH / 2, 478);
-  } else {
-    ctx.fillStyle = '#39FF14';
-    ctx.fillText('Press CONFIRM to continue', CANVAS_WIDTH / 2, 458);
-  }
-  drawArcadeCommandBar(
-    ctx,
-    stageDefeat || aiShowcase
-      ? [
-          command('confirm', stageDefeat ? 'retry' : 'run again', 'Confirm', 10),
-          command('cancel', stageDefeat ? 'abandon run' : 'return', 'Cancel'),
-        ]
-      : [command('confirm', 'continue', 'Confirm', 10)]
-  );
 }
 
 function formatBindingKeys(keys: string[]): string {

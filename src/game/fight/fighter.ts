@@ -99,6 +99,8 @@ export class Fighter {
   rollFrames = 0;
   rollCooldownFrames = 0;
   rollDirection: Direction | null = null;
+  riposteFrames = 0;
+  riposteAttackActive = false;
 
   // Attack
   currentAttack: AttackData | null = null;
@@ -107,6 +109,8 @@ export class Fighter {
   attackChainIndex = 0;
   attackChainTimeout = 0;
   bufferedAttackFrames = 0;
+  /** Observable combat truth for successful hit-confirm recovery cancels. */
+  confirmedRecoveryCancels = 0;
 
   // Special
   specialCooldown = 0;
@@ -239,7 +243,7 @@ export class Fighter {
     const attack = createCharacterAttack(this.character, index);
     if (!attack) return false;
 
-    this.currentAttack = this.applyStatFrameScaling(attack);
+    this.currentAttack = this.applyRiposteAdvantage(attack);
     this.attackFacing = this.facing;
     this.attackFrame = 0;
     this.attackPhaseState = createActionPhaseState(this.currentAttack);
@@ -268,7 +272,11 @@ export class Fighter {
       return false;
     }
 
-    return this.beginNormalAttack(this.attackChainIndex, currentFrame, true);
+    const chained = this.beginNormalAttack(this.attackChainIndex, currentFrame, true);
+    if (chained) {
+      this.confirmedRecoveryCancels++;
+    }
+    return chained;
   }
 
   /**
@@ -356,6 +364,25 @@ export class Fighter {
       startup: this.applyAgilityToFrames(attack.startup),
       recovery: this.applyAgilityToFrames(attack.recovery),
     };
+  }
+
+  private applyRiposteAdvantage(attack: AttackData): AttackData {
+    const scaled = this.applyStatFrameScaling(attack);
+    if (this.riposteFrames <= 0) {
+      this.riposteAttackActive = false;
+      return scaled;
+    }
+
+    this.riposteFrames = 0;
+    this.riposteAttackActive = true;
+    return {
+      ...scaled,
+      startup: Math.max(1, scaled.startup - FRAME_DATA.RIPOSTE_STARTUP_REDUCTION),
+    };
+  }
+
+  grantRiposte(frames: number = FRAME_DATA.RIPOSTE_ADVANTAGE): void {
+    this.riposteFrames = Math.max(this.riposteFrames, frames);
   }
 
   private resetAttackPresentation(): void {
@@ -468,6 +495,22 @@ export class Fighter {
     return this.beginNormalAttack(index, currentFrame, false);
   }
 
+  startGrab(attack: AttackData, currentFrame = 0): boolean {
+    if (!attack.isGrab || !this.canTransitionTo('attacking')) return false;
+
+    this.currentAttack = this.applyRiposteAdvantage({ ...attack });
+    this.attackFacing = this.facing;
+    this.attackFrame = 0;
+    this.attackPhaseState = createActionPhaseState(this.currentAttack);
+    this.attackContacts.clear();
+    this.configureAttackPresentation(this.currentAttack);
+    this.queuePresentationCues(-1, 0, currentFrame);
+    this.attackChainTimeout = 0;
+    this.bufferedAttackFrames = 0;
+    this.setState('attacking');
+    return true;
+  }
+
   startSpecial(currentFrame = 0): boolean {
     const attack = createSpecialAttack(this.characterId, this.character.special);
     return this.startSpecialAttack(attack, currentFrame);
@@ -486,7 +529,7 @@ export class Fighter {
   startSpecialAttack(attack: AttackData, currentFrame = 0): boolean {
     if (!this.canTransitionTo('special')) return false;
 
-    this.currentAttack = this.applyStatFrameScaling(attack);
+    this.currentAttack = this.applyRiposteAdvantage(attack);
     this.attackFacing = this.facing;
     this.attackFrame = 0;
     this.attackPhaseState = createActionPhaseState(this.currentAttack);
@@ -566,6 +609,8 @@ export class Fighter {
     options?: { knockdown?: boolean }
   ): void {
     this.health = Math.max(0, this.health - damage);
+    this.riposteFrames = 0;
+    this.riposteAttackActive = false;
     this.moveVelocityX = 0;
     this.blockstunFrames = 0;
     this.applyExternalImpulse(knockbackX, knockbackY, decay);
@@ -578,6 +623,7 @@ export class Fighter {
 
     if (hitstun > 0) {
       this.currentAttack = null;
+      this.riposteAttackActive = false;
       this.attackFacing = null;
       this.attackFrame = 0;
       this.attackPhaseState = null;
@@ -628,6 +674,7 @@ export class Fighter {
         const shouldConsumeBufferedAttack = this.bufferedAttackFrames > 0;
 
         this.currentAttack = null;
+        this.riposteAttackActive = false;
         this.attackFacing = null;
         this.attackFrame = 0;
         this.attackPhaseState = null;
@@ -644,6 +691,10 @@ export class Fighter {
 
     if (this.bufferedAttackFrames > 0) {
       this.bufferedAttackFrames--;
+    }
+
+    if (this.riposteFrames > 0) {
+      this.riposteFrames--;
     }
 
     // Update attack chain timeout

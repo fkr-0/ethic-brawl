@@ -1,6 +1,7 @@
 import { ROUNDS_TO_WIN } from '@/app/config';
 import { type CharacterId, getCharacter } from '@/content/characters/character-data';
 import type { PlayerInput as CorePlayerInput } from '@/core/input/input-binding';
+import { TRAINING_STAGE } from '@/game/stages/stage-system';
 import {
   type FightRuleSet,
   type FightState,
@@ -65,6 +66,24 @@ export interface FightRuntimeStatus {
   hasFightResult: boolean;
 }
 
+export interface FightDeterministicTraceSample {
+  frame: number;
+  player1Action: string;
+  player2Action: string;
+  player1State: string;
+  player2State: string;
+  player1Health: number;
+  player2Health: number;
+  player1X: number;
+  player2X: number;
+  player1Lane: number;
+  player2Lane: number;
+  player1Energy: number;
+  player2Energy: number;
+  player1AttackId: string | null;
+  player2AttackId: string | null;
+}
+
 /**
  * AI showcase rounds are intentionally compact: enough health for authored
  * chains, defense, and specials to appear, but short enough for rapid roster
@@ -82,10 +101,31 @@ export const AI_SHOWCASE_FIGHT_RULES: FightRuleSet = {
   player2HealthMultiplier: 3,
 };
 
+/**
+ * Practice stays on the authoritative fight controller while using the
+ * already-authored Training Box identity. The app shell recycles the same
+ * FightRuntime after a KO, so there is no second combat simulation.
+ */
+export const TRAINING_FIGHT_RULES: FightRuleSet = {
+  id: TRAINING_STAGE.id,
+  label: `${TRAINING_STAGE.name} Practice`,
+  roundTimeSeconds: 99,
+  clockRuns: false,
+  player1StartEnergyRatio: 1,
+  player2StartEnergyRatio: 1,
+  player1StartSpecialCooldownRatio: 0,
+  player2StartSpecialCooldownRatio: 0,
+  player1HealthMultiplier: 1,
+  player2HealthMultiplier: 1,
+};
+
 const DEFAULT_SELECTION: FightCharacterSelection = {
   player1: 'camus',
   player2: 'machiavelli',
 };
+
+const DETERMINISTIC_TRACE_ENABLED = import.meta.env.VITE_E2E === 'true';
+const DETERMINISTIC_TRACE_CAPACITY = 512;
 
 const EMPTY_FIGHT_INPUT: PlayerInput = {
   moveLeft: false,
@@ -139,6 +179,7 @@ export function createFightRuntime() {
   let player1AI = createAIController(AI_DIFFICULTY_CONFIG[player1AIDifficulty]);
   let player2AI = createAIController(AI_DIFFICULTY_CONFIG[player2AIDifficulty]);
   let presentationPolicy = DEFAULT_FIGHT_PRESENTATION_POLICY;
+  let deterministicTrace: FightDeterministicTraceSample[] = [];
 
   const initialize = (
     selection: FightCharacterSelection = DEFAULT_SELECTION,
@@ -158,6 +199,7 @@ export function createFightRuntime() {
     clearFighterAnimationCache();
     player1AI.reset();
     player2AI.reset();
+    deterministicTrace = [];
     controller.init(player1, player2, options.fightRules);
     const state = controller.getState();
     if (!state) {
@@ -188,6 +230,27 @@ export function createFightRuntime() {
     const state = controller.getState();
     if (!state) {
       return;
+    }
+
+    if (DETERMINISTIC_TRACE_ENABLED && computerControlledPlayer1 && computerControlledPlayer2) {
+      deterministicTrace.push({
+        frame: state.frameCount,
+        player1Action: player1AI.getCurrentAction(),
+        player2Action: player2AI.getCurrentAction(),
+        player1State: state.player1.state,
+        player2State: state.player2.state,
+        player1Health: state.player1.health,
+        player2Health: state.player2.health,
+        player1X: state.player1.x,
+        player2X: state.player2.x,
+        player1Lane: state.player1.lane,
+        player2Lane: state.player2.lane,
+        player1Energy: state.player1.specialState.currentEnergy,
+        player2Energy: state.player2.specialState.currentEnergy,
+        player1AttackId: state.player1.currentAttack?.id ?? null,
+        player2AttackId: state.player2.currentAttack?.id ?? null,
+      });
+      if (deterministicTrace.length > DETERMINISTIC_TRACE_CAPACITY) deterministicTrace.shift();
     }
 
     cameraFollowTargets(camera, [
@@ -224,6 +287,10 @@ export function createFightRuntime() {
 
   function getPresentationOptions() {
     return presentationPolicyToRenderOptions(presentationPolicy);
+  }
+
+  function getDeterministicTrace(): FightDeterministicTraceSample[] {
+    return DETERMINISTIC_TRACE_ENABLED ? deterministicTrace.map((sample) => ({ ...sample })) : [];
   }
 
   function render(
@@ -294,6 +361,7 @@ export function createFightRuntime() {
     getPlayer2AIAction,
     setPresentationPolicy,
     getPresentationOptions,
+    ...(DETERMINISTIC_TRACE_ENABLED ? { getDeterministicTrace } : {}),
     resolveMatchForTesting,
   };
 }

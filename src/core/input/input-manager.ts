@@ -73,6 +73,10 @@ function toPlayerInput(snapshot: CoreSnapshot): PlayerInput {
   input.moveRight = snapshot.moveRight.held;
   input.moveUp = snapshot.moveUp.held;
   input.moveDown = snapshot.moveDown.held;
+  input.moveLeftPressed = snapshot.moveLeft.pressed;
+  input.moveRightPressed = snapshot.moveRight.pressed;
+  input.moveUpPressed = snapshot.moveUp.pressed;
+  input.moveDownPressed = snapshot.moveDown.pressed;
   input.jump = snapshot.jump.held;
   input.jumpPressed = snapshot.jump.pressed;
   input.attack = snapshot.attack.held;

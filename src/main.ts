@@ -288,6 +288,7 @@ async function main() {
       const currentScene = sceneManager.getCurrentScene();
       const profileOptions = {
         theme: appState.gameMode === 'stage' ? ('babylon' as const) : ('neon_arena' as const),
+        stageId: appState.campaignView?.routeId,
         encounterIndex: appState.stageEncounterIndex,
         ...fightRuntime.getPresentationOptions(),
       };
@@ -324,6 +325,7 @@ async function main() {
     const graphicsBackend = getGraphicsBackendStatus(Boolean(pixiBridge));
     const graphicsProfile = resolveFightGraphicsProfile({
       theme: appState.gameMode === 'stage' ? 'babylon' : 'neon_arena',
+      stageId: appState.campaignView?.routeId,
       encounterIndex: appState.stageEncounterIndex,
     });
     const stageEvent = resolveFightStageEvent(fightState?.frameCount ?? 0, graphicsProfile);
@@ -334,6 +336,7 @@ async function main() {
     return {
       ready: sceneManager.getCurrentScene() !== 'loading',
       currentScene: sceneManager.getCurrentScene(),
+      sceneTransitioning: sceneManager.isTransitioning(),
       helpOpen,
       notice: currentNotice
         ? { id: currentNotice.id, message: currentNotice.message, kind: currentNotice.kind }
@@ -358,7 +361,10 @@ async function main() {
         storyMenuOpen: appState.storyMenuOpen,
         storyMenuIndex: appState.storyMenuIndex,
         pauseMenuIndex: appState.pauseMenuIndex,
+        resultsMenuIndex: appState.resultsMenuIndex,
         settingsReturnScene: appState.settingsReturnScene,
+        trainingProgress: appState.trainingProgress,
+        trainingResetCount: appState.trainingResetCount,
         skipStageIntro: appState.settings.skipStageIntro,
         impactMotion: appState.settings.impactMotion,
         combatFlashes: appState.settings.combatFlashes,
@@ -407,6 +413,15 @@ async function main() {
         player2Lane: fightState?.player2.lane ?? null,
         player1State: fightState?.player1.state ?? null,
         player2State: fightState?.player2.state ?? null,
+        player1Blocking: fightState?.player1.isBlocking ?? false,
+        player2Blocking: fightState?.player2.isBlocking ?? false,
+        player1RollFrames: fightState?.player1.rollFrames ?? 0,
+        player2RollFrames: fightState?.player2.rollFrames ?? 0,
+        player1RiposteFrames: fightState?.player1.riposteFrames ?? 0,
+        player2RiposteFrames: fightState?.player2.riposteFrames ?? 0,
+        player1RiposteAttackActive: fightState?.player1.riposteAttackActive ?? false,
+        player2RiposteAttackActive: fightState?.player2.riposteAttackActive ?? false,
+        player1ConfirmedRecoveryCancels: fightState?.player1.confirmedRecoveryCancels ?? 0,
         particleCapacity: particleStats?.capacity ?? 0,
         activeParticles: particleStats?.activeParticles ?? 0,
         emittedParticleBursts: particleStats?.emittedBursts ?? 0,
@@ -439,6 +454,9 @@ async function main() {
   installE2EProbe({
     getSnapshot: getE2ESnapshot,
     transitionTo: transitionToScene,
+    ...(import.meta.env.VITE_E2E === 'true' && fightRuntime.getDeterministicTrace
+      ? { getFightTrace: fightRuntime.getDeterministicTrace }
+      : {}),
     getSpriteValidation: () => spriteValidationReport,
     loadAllSprites: loadAllSpritesForReview,
     getBridgeLifecycle: () => pixiBridge?.snapshot() ?? null,

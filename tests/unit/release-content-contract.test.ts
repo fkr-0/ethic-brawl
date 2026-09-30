@@ -1,10 +1,12 @@
 import { getCharacter, getCharacterNormalChain } from '@/content/characters/character-data';
 import { RELEASE_ROSTER_IDS } from '@/content/characters/release-roster';
+import { getSkillNodesForCharacter } from '@/content/skill-tree';
 import { ENEMY_VISUALS, getEnemyAtlasFrameIndex } from '@/content/enemies/enemy-visual-data';
 import { ITEM_CATALOG } from '@/content/items/item-data';
 import { ITEM_ICON_DEFINITIONS } from '@/content/items/item-icon-data';
 import { getSpecialsForCharacter } from '@/content/specials/special-data';
 import { getStoryStageList } from '@/content/stages/story-stage-data';
+import { createDefaultSpecialState } from '@/game/specials/runtime-state';
 import {
   CHARACTER_SPRITE_PATHS,
   createCharacterSpriteManifest,
@@ -29,6 +31,23 @@ describe('v1.1 release content contract', () => {
         `${characterId} command slots`
       ).toBe(4);
       expect(specials.every(({ animation }) => animation.casterClipId.length > 0)).toBe(true);
+      expect(character.gimmick.name.length, `${characterId} authored gimmick name`).toBeGreaterThan(
+        0
+      );
+      expect(
+        character.gimmick.description.length,
+        `${characterId} authored gimmick detail`
+      ).toBeGreaterThan(0);
+
+      const skillNodeIds = getSkillNodesForCharacter(characterId).map(({ id }) => id);
+      const defaultSpecialState = createDefaultSpecialState(
+        characterId,
+        character.baseStats.energy
+      );
+      expect(defaultSpecialState.unlockedNodeIds, `${characterId} release move locks`).toEqual(
+        skillNodeIds
+      );
+
       const sprite = CHARACTER_SPRITE_PATHS[characterId];
       const hasLegacyExtendedBank =
         sprite.extendedPath !== undefined &&

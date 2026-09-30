@@ -79,7 +79,7 @@
       "status": "source_curated",
       "strategy": "named-source review, silhouette/row-role comparison for ambiguous candidates, conservative fitting, and explicit rejection notes"
     },
-    "sha256": "b9777b87dcad499ab08f2b66cb6806de545e412889b82b29d22a3582eee6f290"
+    "sha256": "d82c8a3dcb8ea9b0405697ee8a63b8458b82bb971811063455beabaeae916d2c"
   },
   "layout": "13 normalized 4x4 RGBA sheets, row-major",
   "runtime_note": "The legacy core sheet and optional extended sheet are appended by the runtime for missing authored states and combat fallback frames.",
@@ -88,6 +88,12 @@
       "background_mode": "light-edge",
       "background_overrides": [],
       "background_threshold": 60.0,
+      "cleanup_detached_edge_frames": [
+        4,
+        5,
+        6,
+        7
+      ],
       "clips": {
         "idle_v2": {
           "duration": 7,
@@ -144,19 +150,19 @@
         ],
         [
           -7,
-          -7
+          12
         ],
         [
           6,
-          -7
+          12
         ],
         [
           7,
-          -7
+          12
         ],
         [
           12,
-          -7
+          12
         ],
         [
           -12,
@@ -285,74 +291,202 @@
         {
           "background_mode": "light-edge",
           "background_threshold": 60.0,
+          "detached_edge_cleanup": [
+            {
+              "area": 6,
+              "bbox": [
+                119,
+                254,
+                4,
+                2
+              ],
+              "touches": [
+                "bottom"
+              ]
+            },
+            {
+              "area": 17,
+              "bbox": [
+                126,
+                255,
+                17,
+                1
+              ],
+              "touches": [
+                "bottom"
+              ]
+            }
+          ],
           "frame": 4,
           "offset": [
             -7,
-            -7
+            12
           ],
           "opaque_bounds": [
             77,
-            18,
+            37,
             102,
-            231
+            205
           ],
           "scale": 0.92,
           "source_frame": 4,
-          "visible_coverage": 0.182
+          "visible_coverage": 0.1817
         },
         {
           "background_mode": "light-edge",
           "background_threshold": 60.0,
+          "detached_edge_cleanup": [
+            {
+              "area": 5,
+              "bbox": [
+                110,
+                254,
+                3,
+                2
+              ],
+              "touches": [
+                "bottom"
+              ]
+            },
+            {
+              "area": 34,
+              "bbox": [
+                117,
+                254,
+                19,
+                2
+              ],
+              "touches": [
+                "bottom"
+              ]
+            },
+            {
+              "area": 1,
+              "bbox": [
+                104,
+                255,
+                1,
+                1
+              ],
+              "touches": [
+                "bottom"
+              ]
+            },
+            {
+              "area": 2,
+              "bbox": [
+                164,
+                255,
+                2,
+                1
+              ],
+              "touches": [
+                "bottom"
+              ]
+            }
+          ],
           "frame": 5,
           "offset": [
             6,
-            -7
+            12
           ],
           "opaque_bounds": [
             76,
-            19,
+            38,
             104,
-            230
+            204
           ],
           "scale": 0.92,
           "source_frame": 5,
-          "visible_coverage": 0.1798
+          "visible_coverage": 0.1791
         },
         {
           "background_mode": "light-edge",
           "background_threshold": 60.0,
+          "detached_edge_cleanup": [
+            {
+              "area": 4,
+              "bbox": [
+                73,
+                254,
+                3,
+                2
+              ],
+              "touches": [
+                "bottom"
+              ]
+            },
+            {
+              "area": 3,
+              "bbox": [
+                103,
+                255,
+                3,
+                1
+              ],
+              "touches": [
+                "bottom"
+              ]
+            }
+          ],
           "frame": 6,
           "offset": [
             7,
-            -7
+            12
           ],
           "opaque_bounds": [
             76,
-            19,
+            38,
             104,
-            230
+            204
           ],
           "scale": 0.92,
           "source_frame": 6,
-          "visible_coverage": 0.1853
+          "visible_coverage": 0.1852
         },
         {
           "background_mode": "light-edge",
           "background_threshold": 60.0,
+          "detached_edge_cleanup": [
+            {
+              "area": 6,
+              "bbox": [
+                148,
+                253,
+                3,
+                3
+              ],
+              "touches": [
+                "bottom"
+              ]
+            },
+            {
+              "area": 5,
+              "bbox": [
+                108,
+                254,
+                3,
+                2
+              ],
+              "touches": [
+                "bottom"
+              ]
+            }
+          ],
           "frame": 7,
           "offset": [
             12,
-            -7
+            12
           ],
           "opaque_bounds": [
             77,
-            19,
+            38,
             103,
-            230
+            204
           ],
           "scale": 0.92,
           "source_frame": 7,
-          "visible_coverage": 0.1779
+          "visible_coverage": 0.1777
         },
         {
           "background_mode": "light-edge",
@@ -500,7 +634,7 @@
         }
       ],
       "output": "assets/sprites/roster/camus/source/animation-v2/camus_idle_turn_4x4.png",
-      "output_sha256": "7a551e3d411883c0297b39f3aa56947d248c518fa224f95fc1adf05e3fc73b82",
+      "output_sha256": "de562716fe62aa95cef4d8a21570928c52b4af6a924bb959244261041de4fcbf",
       "sheet_index": 0,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/camus/selected/idle_turn_4x4.png",
       "source_frames": [
@@ -568,7 +702,7 @@
           -4
         ],
         [
-          -16,
+          -7,
           -4
         ],
         [
@@ -670,11 +804,11 @@
           "background_threshold": 60.0,
           "frame": 1,
           "offset": [
-            -16,
+            -7,
             -4
           ],
           "opaque_bounds": [
-            56,
+            65,
             24,
             143,
             224
@@ -937,7 +1071,7 @@
         }
       ],
       "output": "assets/sprites/roster/camus/source/animation-v2/camus_walk_forward_backward_4x4.png",
-      "output_sha256": "59728e6e9ea5acf11c8df22b6ab4f26ba974a273ae4f383af12b1302b15b387f",
+      "output_sha256": "e3d242c04e0b3ce3fda39ad6e434d73a198f02a9bbb486321fe34722049730d9",
       "sheet_index": 1,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/camus/selected/walk_forward_backward_4x4.png",
       "source_frames": [

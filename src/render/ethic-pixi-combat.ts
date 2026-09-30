@@ -5,6 +5,7 @@ import type { ProjectileState } from '@/game/specials/projectile-system';
 import { type Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { createPixiFramePool } from '@arcade/runtime/pixi';
 import { createFighterAnimationView } from './fighter-animation-view';
+import { resolveSpritePoseFacingRight } from './sprite-facing';
 import {
   createAnimationPlayerState,
   getAttackPhaseClip,
@@ -213,6 +214,7 @@ export function createEthicPixiCombat(options: { actors: Container; projectiles:
     );
     sprite.texture = textureFor(fighter.characterId, atlasFrame.index, source);
     sprite.anchor.set(atlasFrame.pivot.x, atlasFrame.pivot.y);
+    const spriteFacingRight = resolveSpritePoseFacingRight(fighter, clip.id);
     sprite.position.set(
       fighter.x +
         animation.recoilOffsetX +
@@ -221,7 +223,7 @@ export function createEthicPixiCombat(options: { actors: Container; projectiles:
     );
     sprite.scale.set(
       scale *
-        (fighter.facing === 'right' ? 1 : -1) *
+        (spriteFacingRight ? 1 : -1) *
         Math.max(0.86, Math.min(1.16, animation.bodyWidthScale)),
       scale * Math.max(0.86, Math.min(1.16, animation.bodyHeightScale))
     );

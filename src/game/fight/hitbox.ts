@@ -35,6 +35,7 @@ export interface ActiveHitbox {
   knockbackY: number;
   hitstun: number;
   type: 'light' | 'medium' | 'heavy' | 'special';
+  isGrab?: boolean;
   owner: string;
   moveClass: ReturnType<typeof resolveAttackMoveClass>;
 }
@@ -154,6 +155,7 @@ export function createActiveHitbox(
     | 'hitstun'
     | 'range'
     | 'type'
+    | 'isGrab'
     | 'hitbox'
     | 'moveClass'
     | 'moveClassPreset'
@@ -189,6 +191,7 @@ export function createActiveHitbox(
     knockbackY: attack.knockbackY,
     hitstun: attack.hitstun,
     type: attack.type,
+    isGrab: attack.isGrab === true,
     owner,
     moveClass: resolveAttackMoveClass(attack),
   };

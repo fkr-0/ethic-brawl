@@ -22,6 +22,7 @@ function bytesFor(file) {
 
 function collectImportClosure(manifest, keys, options = {}) {
   const includeDynamicImports = options.includeDynamicImports ?? false;
+  const skipDynamicImportsForKeys = options.skipDynamicImportsForKeys ?? new Set();
   const visitedKeys = new Set();
   const files = new Set();
   const visit = (key) => {
@@ -31,7 +32,7 @@ function collectImportClosure(manifest, keys, options = {}) {
     if (!chunk) fail(`manifest import ${key} is missing`);
     files.add(chunk.file);
     for (const importedKey of chunk.imports ?? []) visit(importedKey);
-    if (includeDynamicImports) {
+    if (includeDynamicImports && !skipDynamicImportsForKeys.has(key)) {
       for (const importedKey of chunk.dynamicImports ?? []) visit(importedKey);
     }
   };
@@ -58,8 +59,17 @@ if (!bridgePair) fail('the Pixi bridge is not represented as a dynamic entry');
 const [bridgeKey] = bridgePair;
 
 const initialFiles = collectImportClosure(manifest, [entryKey]);
+const initialKeys = new Set(
+  Object.entries(manifest)
+    .filter(([, chunk]) => initialFiles.has(chunk.file))
+    .map(([key]) => key)
+);
 const optionalClosure = collectImportClosure(manifest, [bridgeKey], {
   includeDynamicImports: true,
+  // The Pixi bridge imports application symbols from the initial entry. Do not
+  // attribute unrelated lazy app routes hanging off that already-initial chunk
+  // to Pixi; continue traversing Pixi's own dynamic imports normally.
+  skipDynamicImportsForKeys: initialKeys,
 });
 const optionalExclusiveFiles = new Set(
   [...optionalClosure].filter((file) => !initialFiles.has(file))

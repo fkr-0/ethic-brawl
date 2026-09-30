@@ -41,6 +41,7 @@ class SheetSpec:
     )
     frame_scales: tuple[float, ...] = tuple(1.0 for _ in range(GRID_SIZE * GRID_SIZE))
     cleanup_transparent_edges: bool = False
+    cleanup_detached_edge_frames: tuple[int, ...] = ()
     background_mode: str = "light-edge"
     background_threshold: float = 60.0
     background_overrides: tuple[tuple[int, str, float], ...] = ()
@@ -220,6 +221,9 @@ def base_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
             cleanup_transparent_edges = raw_sheet.get(
                 "cleanup_transparent_edges", False
             )
+            cleanup_detached_edge_frames = raw_sheet.get(
+                "cleanup_detached_edge_frames", []
+            )
             background_mode = raw_sheet.get("background_mode", "light-edge")
             background_threshold = raw_sheet.get("background_threshold", 60.0)
             if (
@@ -257,6 +261,18 @@ def base_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
                 raise RuntimeError(
                     f"{character.curation_file}: cleanup_transparent_edges must be boolean"
                 )
+            if (
+                not isinstance(cleanup_detached_edge_frames, list)
+                or not all(
+                    isinstance(value, int) and 0 <= value < GRID_SIZE * GRID_SIZE
+                    for value in cleanup_detached_edge_frames
+                )
+                or len(set(cleanup_detached_edge_frames))
+                != len(cleanup_detached_edge_frames)
+            ):
+                raise RuntimeError(
+                    f"{character.curation_file}: cleanup_detached_edge_frames must contain unique frame indices from 0 to 15"
+                )
             if background_mode not in {
                 "light-edge",
                 "dark-edge",
@@ -286,6 +302,9 @@ def base_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
                     ),
                     frame_scales=tuple(float(value) for value in frame_scales),
                     cleanup_transparent_edges=cleanup_transparent_edges,
+                    cleanup_detached_edge_frames=tuple(
+                        sorted(cleanup_detached_edge_frames)
+                    ),
                     background_mode=str(background_mode),
                     background_threshold=float(background_threshold),
                 )
@@ -645,6 +664,9 @@ def action_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
         frame_scales = raw_sheet.get(
             "frame_scales", [1.0 for _ in range(GRID_SIZE * GRID_SIZE)]
         )
+        cleanup_detached_edge_frames = raw_sheet.get(
+            "cleanup_detached_edge_frames", []
+        )
         if (
             not isinstance(source_grid, list)
             or len(source_grid) != 2
@@ -674,6 +696,18 @@ def action_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
         ):
             raise RuntimeError(
                 f"{character.action_curation_file}: frame_scales must contain values from 0.5 to 1.5"
+            )
+        if (
+            not isinstance(cleanup_detached_edge_frames, list)
+            or not all(
+                isinstance(value, int) and 0 <= value < GRID_SIZE * GRID_SIZE
+                for value in cleanup_detached_edge_frames
+            )
+            or len(set(cleanup_detached_edge_frames))
+            != len(cleanup_detached_edge_frames)
+        ):
+            raise RuntimeError(
+                f"{character.action_curation_file}: cleanup_detached_edge_frames must contain unique frame indices from 0 to 15"
             )
         background_mode = str(raw_sheet.get("background_mode", "light-edge"))
         background_threshold = float(raw_sheet.get("background_threshold", 60.0))
@@ -745,6 +779,7 @@ def action_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
                 frame_offsets=tuple((value[0], value[1]) for value in frame_offsets),
                 frame_scales=tuple(float(value) for value in frame_scales),
                 cleanup_transparent_edges=cleanup_transparent_edges,
+                cleanup_detached_edge_frames=tuple(sorted(cleanup_detached_edge_frames)),
                 background_mode=background_mode,
                 background_threshold=background_threshold,
                 background_overrides=tuple(sorted(background_overrides)),
@@ -1101,6 +1136,116 @@ def normalize_cell(cell: Image.Image) -> Image.Image:
     return normalized
 
 
+def remove_detached_edge_components(
+    cell: Image.Image,
+    *,
+    alpha_threshold: int = 16,
+    max_area: int = 128,
+    minimum_gap: int = 8,
+) -> tuple[Image.Image, list[dict[str, object]]]:
+    """Remove explicitly opted-in detached residue touching a normalized cell edge.
+
+    This is intentionally narrower than background removal. It only removes
+    small 4-connected alpha components that touch the normalized 256px cell
+    boundary and are spatially separated from the largest foreground body.
+    Callers must opt in by frame through curation metadata, so detached VFX or
+    props in attack/special frames are never removed implicitly.
+    """
+
+    rgba = cell.convert("RGBA")
+    width, height = rgba.size
+    alpha = rgba.getchannel("A")
+    alpha_values = alpha.tobytes()
+    foreground = bytearray(
+        1 if value > alpha_threshold else 0 for value in alpha_values
+    )
+    visited = bytearray(width * height)
+    components: list[dict[str, object]] = []
+
+    for start in range(width * height):
+        if not foreground[start] or visited[start]:
+            continue
+        queue: deque[int] = deque([start])
+        visited[start] = 1
+        pixels: list[int] = []
+        left = width
+        right = 0
+        top = height
+        bottom = 0
+        touches: set[str] = set()
+        while queue:
+            pixel_index = queue.popleft()
+            pixels.append(pixel_index)
+            y, x = divmod(pixel_index, width)
+            left = min(left, x)
+            right = max(right, x + 1)
+            top = min(top, y)
+            bottom = max(bottom, y + 1)
+            if x == 0:
+                touches.add("left")
+            if x == width - 1:
+                touches.add("right")
+            if y == 0:
+                touches.add("top")
+            if y == height - 1:
+                touches.add("bottom")
+            for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if not (0 <= ny < height and 0 <= nx < width):
+                    continue
+                neighbor = ny * width + nx
+                if foreground[neighbor] and not visited[neighbor]:
+                    visited[neighbor] = 1
+                    queue.append(neighbor)
+        components.append(
+            {
+                "pixels": pixels,
+                "area": len(pixels),
+                "bbox": [left, top, right - left, bottom - top],
+                "touches": sorted(touches),
+            }
+        )
+
+    if len(components) <= 1:
+        return rgba, []
+    main = max(components, key=lambda component: int(component["area"]))
+    main_left, main_top, main_width, main_height = main["bbox"]  # type: ignore[misc]
+    main_right = main_left + main_width
+    main_bottom = main_top + main_height
+    removable: list[dict[str, object]] = []
+    for component in components:
+        if component is main or not component["touches"]:
+            continue
+        if int(component["area"]) > max_area:
+            continue
+        left, top, component_width, component_height = component["bbox"]  # type: ignore[misc]
+        right = left + component_width
+        bottom = top + component_height
+        gap_x = max(main_left - right, left - main_right, 0)
+        gap_y = max(main_top - bottom, top - main_bottom, 0)
+        if max(gap_x, gap_y) < minimum_gap:
+            continue
+        removable.append(component)
+
+    if not removable:
+        return rgba, []
+    output = rgba.copy()
+    output_alpha = bytearray(alpha_values)
+    evidence: list[dict[str, object]] = []
+    for component in removable:
+        for pixel_index in component["pixels"]:  # type: ignore[union-attr]
+            output_alpha[int(pixel_index)] = 0
+        evidence.append(
+            {
+                "area": component["area"],
+                "bbox": component["bbox"],
+                "touches": component["touches"],
+            }
+        )
+    output.putalpha(Image.frombytes("L", (width, height), bytes(output_alpha)))
+    evidence.sort(key=lambda item: (item["bbox"][1], item["bbox"][0]))  # type: ignore[index]
+    return output, evidence
+
+
 def scale_cell(cell: Image.Image, scale: float) -> Image.Image:
     """Scale a normalized sprite around the cell's bottom-center root."""
 
@@ -1113,6 +1258,81 @@ def scale_cell(cell: Image.Image, scale: float) -> Image.Image:
     offset_y = CELL_SIZE - target_size
     scaled.alpha_composite(resized, (offset_x, offset_y))
     return scaled
+
+
+def prepare_normalized_source_cell(
+    source: Image.Image,
+    spec: SheetSpec,
+    frame_index: int,
+    source_frame_index: int,
+    x_edges: list[int],
+    y_edges: list[int],
+) -> tuple[Image.Image, str, float, list[dict[str, object]]]:
+    """Prepare one source cell through the shared pre-transform raster pipeline.
+
+    Review/calibration consumers need the exact same background removal,
+    normalization, and explicitly opted-in detached-edge cleanup as the runtime
+    builder, but *before* curation scale/translation. Keeping that stage here
+    prevents review tools from reimplementing or drifting from builder raster
+    semantics.
+    """
+
+    source_row, source_column = divmod(source_frame_index, spec.source_columns)
+    cell = source.crop(
+        (
+            x_edges[source_column],
+            y_edges[source_row],
+            x_edges[source_column + 1],
+            y_edges[source_row + 1],
+        )
+    )
+    background_overrides = {
+        configured_frame: (mode, threshold)
+        for configured_frame, mode, threshold in spec.background_overrides
+    }
+    background_mode, background_threshold = background_overrides.get(
+        frame_index, (spec.background_mode, spec.background_threshold)
+    )
+    if background_mode == "polynomial":
+        cell = remove_polynomial_background(cell, background_threshold)
+    elif background_mode in {"dark-edge", "background-aware"}:
+        cell = remove_edge_connected_sampled_background(
+            cell,
+            background_threshold,
+            cleanup_transparent_edges=spec.cleanup_transparent_edges,
+        )
+    else:
+        cell = remove_edge_connected_light_background(
+            cell, cleanup_transparent_edges=spec.cleanup_transparent_edges
+        )
+    cell = normalize_cell(cell)
+    detached_edge_cleanup: list[dict[str, object]] = []
+    if frame_index in spec.cleanup_detached_edge_frames:
+        cell, detached_edge_cleanup = remove_detached_edge_components(cell)
+    return cell, background_mode, background_threshold, detached_edge_cleanup
+
+
+def prepare_review_source_sheet(source_path: Path, spec: SheetSpec) -> Image.Image:
+    """Build a 4x4 pre-transform review sheet from runtime-authoritative inputs."""
+
+    source = Image.open(source_path)
+    x_edges = grid_edges(source.width, spec.source_columns)
+    y_edges = grid_edges(source.height, spec.source_rows)
+    output = Image.new("RGBA", (SHEET_SIZE, SHEET_SIZE), (0, 0, 0, 0))
+    for frame_index, source_frame_index in enumerate(spec.source_frames):
+        cell, _, _, _ = prepare_normalized_source_cell(
+            source,
+            spec,
+            frame_index,
+            source_frame_index,
+            x_edges,
+            y_edges,
+        )
+        output_row, output_column = divmod(frame_index, GRID_SIZE)
+        output.alpha_composite(
+            cell, (output_column * CELL_SIZE, output_row * CELL_SIZE)
+        )
+    return output
 
 
 def prepare_sheet(
@@ -1141,38 +1361,18 @@ def prepare_sheet(
     y_edges = grid_edges(source.height, spec.source_rows)
     output = Image.new("RGBA", (SHEET_SIZE, SHEET_SIZE), (0, 0, 0, 0))
     frame_report: list[dict[str, object]] = []
-    background_overrides = {
-        frame_index: (mode, threshold)
-        for frame_index, mode, threshold in spec.background_overrides
-    }
-
     for frame_index, source_frame_index in enumerate(spec.source_frames):
         output_row, output_column = divmod(frame_index, GRID_SIZE)
-        source_row, source_column = divmod(source_frame_index, spec.source_columns)
-        cell = source.crop(
-            (
-                x_edges[source_column],
-                y_edges[source_row],
-                x_edges[source_column + 1],
-                y_edges[source_row + 1],
+        cell, background_mode, background_threshold, detached_edge_cleanup = (
+            prepare_normalized_source_cell(
+                source,
+                spec,
+                frame_index,
+                source_frame_index,
+                x_edges,
+                y_edges,
             )
         )
-        background_mode, background_threshold = background_overrides.get(
-            frame_index, (spec.background_mode, spec.background_threshold)
-        )
-        if background_mode == "polynomial":
-            cell = remove_polynomial_background(cell, background_threshold)
-        elif background_mode in {"dark-edge", "background-aware"}:
-            cell = remove_edge_connected_sampled_background(
-                cell,
-                background_threshold,
-                cleanup_transparent_edges=spec.cleanup_transparent_edges,
-            )
-        else:
-            cell = remove_edge_connected_light_background(
-                cell, cleanup_transparent_edges=spec.cleanup_transparent_edges
-            )
-        cell = normalize_cell(cell)
         scale = spec.frame_scales[frame_index]
         cell = scale_cell(cell, scale)
         offset_x, offset_y = spec.frame_offsets[frame_index]
@@ -1193,18 +1393,19 @@ def prepare_sheet(
             )
         left, top, right, bottom = bounds
         visible_pixels = sum(visible_mask.histogram()[1:])
-        frame_report.append(
-            {
-                "frame": frame_index,
-                "source_frame": source_frame_index,
-                "background_mode": background_mode,
-                "background_threshold": background_threshold,
-                "offset": [offset_x, offset_y],
-                "scale": scale,
-                "opaque_bounds": [left, top, right - left, bottom - top],
-                "visible_coverage": round(visible_pixels / (CELL_SIZE * CELL_SIZE), 4),
-            }
-        )
+        frame_record: dict[str, object] = {
+            "frame": frame_index,
+            "source_frame": source_frame_index,
+            "background_mode": background_mode,
+            "background_threshold": background_threshold,
+            "offset": [offset_x, offset_y],
+            "scale": scale,
+            "opaque_bounds": [left, top, right - left, bottom - top],
+            "visible_coverage": round(visible_pixels / (CELL_SIZE * CELL_SIZE), 4),
+        }
+        if frame_index in spec.cleanup_detached_edge_frames:
+            frame_record["detached_edge_cleanup"] = detached_edge_cleanup
+        frame_report.append(frame_record)
 
     return output, frame_report
 
@@ -1263,6 +1464,10 @@ def build_character(character: CharacterSpec) -> dict[str, object]:
             sheet_manifest["frame_scales"] = list(spec.frame_scales)
         if spec.cleanup_transparent_edges:
             sheet_manifest["cleanup_transparent_edges"] = True
+        if spec.cleanup_detached_edge_frames:
+            sheet_manifest["cleanup_detached_edge_frames"] = list(
+                spec.cleanup_detached_edge_frames
+            )
         manifest_sheets.append(sheet_manifest)
 
     manifest: dict[str, object] = {
@@ -1412,6 +1617,17 @@ def check_character(character: CharacterSpec) -> None:
                 raise RuntimeError(
                     f"Stale transparent-edge cleanup metadata for {filename}; rebuild Animation v2 assets"
                 )
+        if spec.cleanup_detached_edge_frames:
+            if sheet_record.get("cleanup_detached_edge_frames") != list(
+                spec.cleanup_detached_edge_frames
+            ):
+                raise RuntimeError(
+                    f"Stale detached-edge cleanup metadata for {filename}; rebuild Animation v2 assets"
+                )
+        elif sheet_record.get("cleanup_detached_edge_frames"):
+            raise RuntimeError(
+                f"Unexpected detached-edge cleanup metadata for {filename}; rebuild Animation v2 assets"
+            )
         if sheet_record.get("clips") != spec.clips:
             raise RuntimeError(
                 f"Stale clip metadata for {filename}; rebuild Animation v2 assets"
