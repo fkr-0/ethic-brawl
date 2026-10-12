@@ -771,21 +771,66 @@ def apply_patch_documents(
                 "after": after,
             }
         )
+    sheet_changes = patch.get("sheetChanges", [])
+    if not isinstance(sheet_changes, list):
+        raise RuntimeError("Patch sheetChanges must be a list")
+    seen_sheets: set[tuple[str, str]] = set()
+    for raw in sheet_changes:
+        if not isinstance(raw, dict):
+            raise RuntimeError("Patch sheet change must be an object")
+        path = str(raw.get("path", ""))
+        if path not in {BASE_CURATION.as_posix(), ACTION_CURATION.as_posix()} or path not in updated:
+            raise RuntimeError(f"Patch sheet change targets unguarded curation path {path!r}")
+        sheet_key = str(raw.get("sheetKey", ""))
+        kind = raw.get("kind")
+        if kind != "cleanup-detached":
+            raise RuntimeError(f"Unsupported patch sheet change kind {kind!r}")
+        frames = raw.get("frames")
+        if (
+            not isinstance(frames, list)
+            or not all(isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 16 for value in frames)
+            or len(set(frames)) != len(frames)
+        ):
+            raise RuntimeError("cleanup-detached frames must be unique integers from 0 to 15")
+        if (path, sheet_key) in seen_sheets:
+            raise RuntimeError(f"Patch contains duplicate sheet change for {(path, sheet_key)}")
+        seen_sheets.add((path, sheet_key))
+        sheet = _sheet_for_key(updated[path], sheet_key)
+        before = sorted(sheet.get("cleanup_detached_edge_frames", []))
+        after = sorted(frames)
+        if after:
+            sheet["cleanup_detached_edge_frames"] = after
+        else:
+            sheet.pop("cleanup_detached_edge_frames", None)
+        applied.append(
+            {
+                "path": path,
+                "sheetKey": sheet_key,
+                "kind": kind,
+                "before": before,
+                "after": after,
+            }
+        )
     return updated, applied
 
 
 def apply_patch(
     root: Path,
     patch_path: Path,
-    authority_path: Path,
+    authority_path: Path | None,
     *,
     dry_run: bool,
 ) -> dict[str, Any]:
-    patch = load_json(patch_path)
-    authority = load_json(authority_path)
-    validate_authority_snapshot(root, authority)
+    """Apply an editor patch.
 
-    curation_files = authority["curationFiles"]
+    With an authority snapshot the full export-time authority (curation, generated
+    manifest/output and sources) is re-validated. Without one ("bare" mode, for
+    patches exported from an atlas-review bundle) the patch's own curation guards
+    are checked against the live curation files and must cover exactly both of
+    them; any hash mismatch fails closed.
+    """
+
+    patch = load_json(patch_path)
     guards = patch.get("guards")
     if not isinstance(guards, list):
         raise RuntimeError("Patch is missing canonical curation guards")
@@ -794,8 +839,24 @@ def apply_patch(
         for item in guards
         if isinstance(item, dict)
     }
-    if patch_guards != curation_files:
-        raise RuntimeError("Patch curation guards do not exactly match the exported review authority")
+    if authority_path is not None:
+        authority = load_json(authority_path)
+        validate_authority_snapshot(root, authority)
+        curation_files = authority["curationFiles"]
+        if patch_guards != curation_files:
+            raise RuntimeError("Patch curation guards do not exactly match the exported review authority")
+    else:
+        expected_paths = {BASE_CURATION.as_posix(), ACTION_CURATION.as_posix()}
+        if set(patch_guards) != expected_paths:
+            raise RuntimeError(
+                f"Bare patch must guard exactly {sorted(expected_paths)}, got {sorted(patch_guards)}"
+            )
+        for rel, expected in patch_guards.items():
+            actual = sha256(root / rel)
+            if actual != expected:
+                raise RuntimeError(
+                    f"Stale patch guard for {rel}: expected {expected}, observed {actual}; re-export from a fresh review bundle"
+                )
 
     documents = {
         path: load_json(root / path)
@@ -841,7 +902,11 @@ def parse_args() -> argparse.Namespace:
 
     apply_parser = subparsers.add_parser("apply-patch", help="hash-guardedly apply a shared-editor transform patch")
     apply_parser.add_argument("--patch", type=Path, required=True)
-    apply_parser.add_argument("--authority", type=Path, required=True)
+    apply_parser.add_argument(
+        "--authority",
+        type=Path,
+        help="review authority snapshot; omit to verify the patch guards against live curation hashes",
+    )
     apply_parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args()
 
@@ -881,7 +946,7 @@ def main() -> None:
         result = apply_patch(
             root,
             _resolve(root, args.patch),
-            _resolve(root, args.authority),
+            _resolve(root, args.authority) if args.authority else None,
             dry_run=bool(args.dry_run),
         )
         print(json.dumps(result, indent=2, sort_keys=True))

@@ -183,3 +183,21 @@ mostly full-width attacks and effects, plus sheets whose raw source has no
 transparent gap at all and so cannot be separated by edges. Those need
 re-rendering or the editor's per-frame crop tools. Camus and Machiavelli were
 already tuned and moved least. The Camus run sheet is still provisional.
+
+## Implemented cross-repo pieces (2026-10-13)
+
+| Piece | Where |
+| --- | --- |
+| Renderer-neutral audit heuristics | `@arcade/runtime/sprites`: `auditArcadeSpriteSheet` and helpers (fragment `08-sprite-audit`) |
+| CLI | `@arcade/atlas-tools`: `atlas-audit <fighter> [-o dir] [--json] [--fail-on-review]` |
+| Bundle anomalies | `atlas-review` embeds audit findings, residue-cleanup baselines and ground-line data per frame |
+| Editor | Review workspace: ground target/measured lines, "Drop edge residue" toggle, `cleanup-detached` patch change, clear error when a bundle has no manifest |
+| Applier | `camus-sprite-review-calibration.py apply-patch` accepts `sheetChanges` and, without `--authority`, verifies the patch's own guards against live curation |
+
+The Python audit remains the reference implementation. Both implementations use the
+same rule for large fragments wholly below the body (the "next row's shoe" case) and
+were verified frame-for-frame identical on Camus, Diogenes and Bakunin.
+
+Not built: source-edge editing in the editor (edges are still proposed with
+`pnpm sprites:grid`), and an in-game showcase overlay. A GIF preview path in
+`atlas-audit` is the planned replacement for the overlay.

@@ -302,11 +302,16 @@ def analyze_mask(
     body_bottom = body_top + body_height_px
     suspicious_edge = set(suspicious)
     for component in components:
-        if component.index == probable_body_index or component.area > 128:
+        if component.index == probable_body_index:
             continue
         left, top, width, height = component.bbox
         right = left + width
         bottom = top + height
+        # Large pieces are only suspicious when they sit wholly below the body:
+        # the shoe of the next source row, not a prop or effect beside the figure.
+        wholly_below_body = top >= body_bottom + 8
+        if component.area > 128 and not wholly_below_body:
+            continue
         edge_distance = min(left, top, CELL_SIZE - right, CELL_SIZE - bottom)
         gap_x = max(body_left - right, left - body_right, 0)
         gap_y = max(body_top - bottom, top - body_bottom, 0)

@@ -367,3 +367,83 @@ class CamusSpriteReviewCalibrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SheetChangeAndBarePatchTests(unittest.TestCase):
+    """cleanup-detached sheet changes and authority-free (bare) patch application."""
+
+    def documents(self) -> dict:
+        return {
+            review.BASE_CURATION.as_posix(): json.loads((ROOT / review.BASE_CURATION).read_text(encoding="utf-8")),
+            review.ACTION_CURATION.as_posix(): json.loads((ROOT / review.ACTION_CURATION).read_text(encoding="utf-8")),
+        }
+
+    def patch(self, changes: list) -> dict:
+        return {
+            "schema": review.PATCH_SCHEMA,
+            "adapter": "ethic-brawl/v1",
+            "guards": [],
+            "changes": [],
+            "sheetChanges": changes,
+        }
+
+    def test_cleanup_detached_replaces_the_whole_list_and_is_idempotent(self) -> None:
+        documents = self.documents()
+        base = review.BASE_CURATION.as_posix()
+        change = {"path": base, "sheetKey": "idle_turn_4x4", "kind": "cleanup-detached", "frames": [9, 8]}
+        updated, applied = review.apply_patch_documents(documents, self.patch([change]))
+        sheet = next(s for s in updated[base]["sheets"] if s["output_suffix"] == "idle_turn_4x4.png")
+        self.assertEqual(sheet["cleanup_detached_edge_frames"], [8, 9])
+        self.assertEqual(applied[0]["after"], [8, 9])
+        again, _ = review.apply_patch_documents(updated, self.patch([change]))
+        self.assertEqual(again, updated)
+
+    def test_empty_list_removes_the_key(self) -> None:
+        documents = self.documents()
+        base = review.BASE_CURATION.as_posix()
+        sheet = next(s for s in documents[base]["sheets"] if s["output_suffix"] == "idle_turn_4x4.png")
+        sheet["cleanup_detached_edge_frames"] = [2]
+        change = {"path": base, "sheetKey": "idle_turn_4x4", "kind": "cleanup-detached", "frames": []}
+        updated, _ = review.apply_patch_documents(documents, self.patch([change]))
+        cleared = next(s for s in updated[base]["sheets"] if s["output_suffix"] == "idle_turn_4x4.png")
+        self.assertNotIn("cleanup_detached_edge_frames", cleared)
+
+    def test_invalid_sheet_changes_fail_closed(self) -> None:
+        documents = self.documents()
+        base = review.BASE_CURATION.as_posix()
+        good = {"path": base, "sheetKey": "idle_turn_4x4", "kind": "cleanup-detached", "frames": [1]}
+        for bad in (
+            {**good, "kind": "rewrite-everything"},
+            {**good, "frames": [1, 1]},
+            {**good, "frames": [16]},
+            {**good, "path": "characters/other/animation-v2.atlas.json"},
+            {**good, "sheetKey": "no_such_sheet"},
+        ):
+            with self.assertRaises(RuntimeError):
+                review.apply_patch_documents(documents, self.patch([bad]))
+        with self.assertRaises(RuntimeError):
+            review.apply_patch_documents(documents, self.patch([good, good]))
+
+    def test_bare_patch_checks_its_own_guards_against_live_curation(self) -> None:
+        guards = [
+            {"path": path.as_posix(), "sha256": digest(ROOT / path)}
+            for path in (review.BASE_CURATION, review.ACTION_CURATION)
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            patch_file = Path(directory) / "patch.json"
+            body = self.patch([])
+            body["guards"] = guards
+            patch_file.write_text(json.dumps(body), encoding="utf-8")
+            result = review.apply_patch(ROOT, patch_file, None, dry_run=True)
+            self.assertTrue(result["dryRun"])
+            self.assertEqual(result["changes"], [])
+
+            body["guards"][0]["sha256"] = "0" * 64
+            patch_file.write_text(json.dumps(body), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "Stale patch guard"):
+                review.apply_patch(ROOT, patch_file, None, dry_run=True)
+
+            body["guards"] = guards[:1]
+            patch_file.write_text(json.dumps(body), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "must guard exactly"):
+                review.apply_patch(ROOT, patch_file, None, dry_run=True)
