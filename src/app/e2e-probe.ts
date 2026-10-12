@@ -4,10 +4,12 @@ import type { EthicPixiBridgeRuntimeStatus } from '@/render';
 import type { SpriteValidationReport } from '@/render/sprites';
 import type { ArcadePerformanceSummary } from '@arcade/runtime/tooling';
 import type { AppShellState } from './app-shell/scene-factory';
+import type { FightDeterministicTraceSample } from './fight-runtime';
 
 export interface E2EProbeSnapshot {
   ready: boolean;
   currentScene: SceneName | null;
+  sceneTransitioning: boolean;
   helpOpen: boolean;
   notice: {
     id: string;
@@ -35,7 +37,10 @@ export interface E2EProbeSnapshot {
     | 'storyMenuOpen'
     | 'storyMenuIndex'
     | 'pauseMenuIndex'
+    | 'resultsMenuIndex'
     | 'settingsReturnScene'
+    | 'trainingProgress'
+    | 'trainingResetCount'
   > & {
     skipStageIntro: boolean;
     impactMotion: AppShellState['settings']['impactMotion'];
@@ -88,6 +93,15 @@ export interface E2EProbeSnapshot {
     player2Lane: number | null;
     player1State: string | null;
     player2State: string | null;
+    player1Blocking: boolean;
+    player2Blocking: boolean;
+    player1RollFrames: number;
+    player2RollFrames: number;
+    player1RiposteFrames: number;
+    player2RiposteFrames: number;
+    player1RiposteAttackActive: boolean;
+    player2RiposteAttackActive: boolean;
+    player1ConfirmedRecoveryCancels: number;
     particleCapacity: number;
     activeParticles: number;
     emittedParticleBursts: number;
@@ -120,6 +134,7 @@ export interface E2EProbeApi {
   getSnapshot: () => E2EProbeSnapshot;
   transitionTo: (scene: SceneName) => Promise<boolean>;
   resolveCurrentMatch: (winner: 1 | 2) => void;
+  getFightTrace?: () => FightDeterministicTraceSample[];
   getSpriteValidation: () => SpriteValidationReport;
   loadAllSprites: () => Promise<void>;
   getBridgeLifecycle: () => Readonly<Record<string, unknown>> | null;
@@ -167,6 +182,7 @@ export function updateE2EStatus(snapshot: E2EProbeSnapshot): void {
 
   element.dataset.ready = String(snapshot.ready);
   element.dataset.scene = snapshot.currentScene ?? 'none';
+  element.dataset.sceneTransitioning = String(snapshot.sceneTransitioning);
   element.dataset.helpOpen = String(snapshot.helpOpen);
   element.dataset.noticeMessage = snapshot.notice?.message ?? '';
   element.dataset.noticeKind = snapshot.notice?.kind ?? 'none';
@@ -176,7 +192,12 @@ export function updateE2EStatus(snapshot: E2EProbeSnapshot): void {
   element.dataset.storyMenuOpen = String(snapshot.app.storyMenuOpen);
   element.dataset.storyMenuIndex = String(snapshot.app.storyMenuIndex);
   element.dataset.pauseMenuIndex = String(snapshot.app.pauseMenuIndex);
+  element.dataset.resultsMenuIndex = String(snapshot.app.resultsMenuIndex);
   element.dataset.settingsReturnScene = snapshot.app.settingsReturnScene;
+  element.dataset.trainingDrillsComplete = String(
+    Object.values(snapshot.app.trainingProgress).filter(Boolean).length
+  );
+  element.dataset.trainingResetCount = String(snapshot.app.trainingResetCount);
   element.dataset.skipStageIntro = String(snapshot.app.skipStageIntro);
   element.dataset.impactMotion = snapshot.app.impactMotion;
   element.dataset.combatFlashes = snapshot.app.combatFlashes;
@@ -213,6 +234,7 @@ export function updateE2EStatus(snapshot: E2EProbeSnapshot): void {
   element.dataset.roundTimeSeconds = String(snapshot.fight.roundTimeSeconds);
   element.dataset.player1Health = String(snapshot.fight.player1Health ?? 'none');
   element.dataset.player2Health = String(snapshot.fight.player2Health ?? 'none');
+  element.dataset.player1RecoveryCancels = String(snapshot.fight.player1ConfirmedRecoveryCancels);
   element.dataset.player1Clip = snapshot.fight.player1Animation?.clipId ?? 'none';
   element.dataset.player1AtlasFrame = String(
     snapshot.fight.player1Animation?.atlasFrameIndex ?? 'none'

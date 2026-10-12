@@ -21,7 +21,7 @@ export interface FightOutcomeSummary {
   perfect: boolean;
 }
 
-export type GameMode = 'vs' | 'ai-vs-ai' | 'stage';
+export type GameMode = 'vs' | 'ai-vs-ai' | 'stage' | 'training';
 export type SettingsMenuTab = 'gameplay' | 'accessibility' | 'keybindings';
 export type ImpactMotionLevel = 'full' | 'reduced' | 'none';
 export type CombatFlashLevel = 'full' | 'reduced' | 'none';

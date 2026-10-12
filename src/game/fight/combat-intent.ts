@@ -3,10 +3,15 @@ import type {
   CharacterSpecial,
   SpecialType,
 } from '@/content/characters/character-data';
-import { resolveCommandSpecial, specialMoveToAttackData } from '@/game/specials/special-resolver';
+import {
+  resolveCommandSpecial,
+  resolveSpecialById,
+  specialMoveToAttackData,
+} from '@/game/specials/special-resolver';
 import type { CombatCommand } from './command-input';
 import type { Fighter } from './fighter';
 import type { AttackData } from './fighter-state';
+import { createCharacterGrab, getCharacterSuperMove } from '@/game/specials/roster-moves';
 
 export interface CombatIntentInput {
   attackPressed: boolean;
@@ -138,6 +143,37 @@ function applyCommandSpecial(
   return true;
 }
 
+function applySuperSpecial(fighter: Fighter, currentFrame: number): boolean {
+  if (!canStartSpecial(fighter)) return false;
+  const superMove = getCharacterSuperMove(
+    fighter.characterId as CharacterId,
+    fighter.specialState.maxEnergy
+  );
+  if (!superMove) return false;
+  const resolved = resolveSpecialById(
+    {
+      characterId: fighter.characterId as CharacterId,
+      energy: fighter.specialState.currentEnergy,
+      unlockedNodeIds: fighter.specialState.unlockedNodeIds,
+      cooldowns: fighter.specialState.cooldowns,
+    },
+    superMove.id
+  );
+  if (!resolved.ok) return false;
+
+  const attack = specialMoveToAttackData(resolved.special, fighter.stats);
+  fighter.specialMaxCooldown = resolved.special.cooldownFrames;
+  if (!fighter.startSpecialAttack(attack, currentFrame)) return false;
+  fighter.queueSpecialSpawn(resolved.special);
+  fighter.specialState = {
+    currentEnergy: resolved.next.energy,
+    maxEnergy: fighter.specialState.maxEnergy,
+    unlockedNodeIds: [...fighter.specialState.unlockedNodeIds],
+    cooldowns: { ...resolved.next.cooldowns },
+  };
+  return true;
+}
+
 export function createSpecialAttack(characterId: string, special: CharacterSpecial): AttackData {
   const timings = SPECIAL_TIMINGS[special.type];
   const width = Math.max(70, Math.round(special.range));
@@ -169,6 +205,25 @@ export function createSpecialAttack(characterId: string, special: CharacterSpeci
 export function applyCombatIntent(fighter: Fighter, input: CombatIntentInput): void {
   if (fighter.blockstunFrames > 0 || fighter.rollFrames > 0) {
     return;
+  }
+
+  // Block+Special exposes the highest-cost move that this fighter's
+  // meter can actually fund. This is a two-button chord on desktop and touch.
+  if (input.block && input.specialPressed) {
+    fighter.stopBlocking();
+    if (applySuperSpecial(fighter, input.currentFrame)) {
+      return;
+    }
+  }
+
+  // Neutral Block+Attack is the throw chord. Directional variants stay
+  // reserved for the existing command-special grammar.
+  if (input.block && input.attackPressed && !input.command) {
+    fighter.stopBlocking();
+    const grab = createCharacterGrab(fighter.character);
+    if (grab && canStartAttack(fighter) && fighter.startGrab(grab, input.currentFrame)) {
+      return;
+    }
   }
 
   if (input.command) {

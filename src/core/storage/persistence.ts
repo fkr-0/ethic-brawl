@@ -28,6 +28,23 @@ export interface CampaignProgress {
   flow?: CampaignFlowProgress;
 }
 
+function isLocalVersusRecord(value: unknown): value is LocalVersusRecord {
+  if (!value || typeof value !== 'object') return false;
+  const record = value as Partial<LocalVersusRecord>;
+  return (
+    typeof record.player1Character === 'string' &&
+    typeof record.player2Character === 'string' &&
+    typeof record.matches === 'number' &&
+    typeof record.player1Wins === 'number' &&
+    typeof record.player2Wins === 'number' &&
+    typeof record.bestScore === 'number' &&
+    (record.bestScoreWinner === 1 || record.bestScoreWinner === 2) &&
+    typeof record.maxCombo === 'number' &&
+    typeof record.perfectWins === 'number' &&
+    typeof record.lastPlayed === 'string'
+  );
+}
+
 function hydrateSaveData(parsed: Partial<SaveData>): SaveData {
   if (typeof parsed.version === 'number' && parsed.version > SAVE_VERSION) {
     throw new Error(`Unsupported save data version: ${parsed.version}`);
@@ -45,6 +62,9 @@ function hydrateSaveData(parsed: Partial<SaveData>): SaveData {
     bestScores: Array.isArray(parsed.bestScores)
       ? parsed.bestScores.filter(isBestScore)
       : defaults.bestScores,
+    localVersusRecords: Array.isArray(parsed.localVersusRecords)
+      ? parsed.localVersusRecords.filter(isLocalVersusRecord)
+      : defaults.localVersusRecords,
     unlockedCharacters: stringArrayOrDefault(
       parsed.unlockedCharacters,
       defaults.unlockedCharacters
@@ -141,6 +161,36 @@ export interface BestScore {
 }
 
 /**
+ * Durable local Versus history. This deliberately stays separate from
+ * BestScore because BestScore is the Story completion archive.
+ */
+export interface LocalVersusRecord {
+  player1Character: string;
+  player2Character: string;
+  matches: number;
+  player1Wins: number;
+  player2Wins: number;
+  bestScore: number;
+  bestScoreWinner: 1 | 2;
+  maxCombo: number;
+  perfectWins: number;
+  lastPlayed: string;
+}
+
+export interface LocalVersusResultInput {
+  winner: 1 | 2;
+  score: number;
+  maxCombo: number;
+  perfect: boolean;
+}
+
+export interface LocalVersusRecordUpdate {
+  record: LocalVersusRecord;
+  previousBestScore: number | null;
+  isNewBest: boolean;
+}
+
+/**
  * Full save data structure
  */
 export interface SaveData {
@@ -154,6 +204,7 @@ export interface SaveData {
   };
   campaignProgress: CampaignProgress | null;
   bestScores: BestScore[];
+  localVersusRecords: LocalVersusRecord[];
   unlockedCharacters: string[];
   unlockedItems: string[];
   totalPlayTime: number;
@@ -180,6 +231,7 @@ export function createDefaultSaveData(): SaveData {
     },
     campaignProgress: null,
     bestScores: [],
+    localVersusRecords: [],
     unlockedCharacters: ['camus', 'leibniz', 'machiavelli', 'diogenes'],
     unlockedItems: [],
     totalPlayTime: 0,
@@ -273,6 +325,71 @@ export function saveBestScore(score: BestScore): boolean {
 export function getBestScore(character: string): BestScore | null {
   const data = loadSaveData();
   return data.bestScores.find((s) => s.character === character) ?? null;
+}
+
+/** Return the exact ordered local matchup record without fabricating history. */
+export function getLocalVersusRecord(
+  player1Character: string,
+  player2Character: string
+): LocalVersusRecord | null {
+  const data = loadSaveData();
+  return (
+    data.localVersusRecords.find(
+      (record) =>
+        record.player1Character === player1Character && record.player2Character === player2Character
+    ) ?? null
+  );
+}
+
+/**
+ * Archive one completed local Versus match. The match result score belongs to
+ * its winner, so the record stores the winning slot for best-score context.
+ */
+export function recordLocalVersusResult(
+  player1Character: string,
+  player2Character: string,
+  result: LocalVersusResultInput
+): LocalVersusRecordUpdate | null {
+  const data = loadSaveData();
+  const existingIndex = data.localVersusRecords.findIndex(
+    (record) =>
+      record.player1Character === player1Character && record.player2Character === player2Character
+  );
+  const existing = existingIndex >= 0 ? data.localVersusRecords[existingIndex] : undefined;
+  const previousBestScore = existing?.bestScore ?? null;
+  const isNewBest = previousBestScore === null || result.score > previousBestScore;
+  const timestamp = new Date().toISOString();
+  const record: LocalVersusRecord = existing
+    ? {
+        ...existing,
+        matches: existing.matches + 1,
+        player1Wins: existing.player1Wins + (result.winner === 1 ? 1 : 0),
+        player2Wins: existing.player2Wins + (result.winner === 2 ? 1 : 0),
+        bestScore: isNewBest ? result.score : existing.bestScore,
+        bestScoreWinner: isNewBest ? result.winner : existing.bestScoreWinner,
+        maxCombo: Math.max(existing.maxCombo, result.maxCombo),
+        perfectWins: existing.perfectWins + (result.perfect ? 1 : 0),
+        lastPlayed: timestamp,
+      }
+    : {
+        player1Character,
+        player2Character,
+        matches: 1,
+        player1Wins: result.winner === 1 ? 1 : 0,
+        player2Wins: result.winner === 2 ? 1 : 0,
+        bestScore: result.score,
+        bestScoreWinner: result.winner,
+        maxCombo: result.maxCombo,
+        perfectWins: result.perfect ? 1 : 0,
+        lastPlayed: timestamp,
+      };
+
+  if (existingIndex >= 0) data.localVersusRecords[existingIndex] = record;
+  else data.localVersusRecords.push(record);
+  data.localVersusRecords = data.localVersusRecords.slice(-64);
+
+  if (!saveSaveData(data)) return null;
+  return { record, previousBestScore, isNewBest };
 }
 
 /**

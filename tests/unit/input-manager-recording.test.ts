@@ -38,4 +38,31 @@ describe('shared semantic input recording', () => {
     manager.clearInputRecording();
     expect(manager.getInputRecording()?.entries).toEqual([]);
   });
+
+  it('retains direction re-press edges when release and re-press happen between updates', () => {
+    manager = createInputManager();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
+    manager.update();
+    expect(manager.getPlayer1Input()).toMatchObject({
+      moveDown: true,
+      moveDownPressed: true,
+      moveRight: true,
+      moveRightPressed: true,
+    });
+
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyS' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
+    manager.update();
+
+    expect(manager.getPlayer1Input()).toMatchObject({
+      moveDown: true,
+      moveDownPressed: true,
+      moveRight: true,
+      moveRightPressed: true,
+    });
+  });
 });

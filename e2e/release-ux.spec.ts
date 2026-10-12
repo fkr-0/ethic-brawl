@@ -7,8 +7,18 @@ async function getSnapshot(page: Page): Promise<E2EProbeSnapshot> {
   return snapshot;
 }
 
-async function waitForScene(page: Page, scene: E2EProbeSnapshot['currentScene']): Promise<void> {
+async function waitForReportedScene(
+  page: Page,
+  scene: E2EProbeSnapshot['currentScene']
+): Promise<void> {
   await expect(page.locator('#e2e-status')).toHaveAttribute('data-scene', scene ?? 'none', {
+    timeout: 20_000,
+  });
+}
+
+async function waitForScene(page: Page, scene: E2EProbeSnapshot['currentScene']): Promise<void> {
+  await waitForReportedScene(page, scene);
+  await expect(page.locator('#e2e-status')).toHaveAttribute('data-scene-transitioning', 'false', {
     timeout: 20_000,
   });
 }
@@ -73,6 +83,58 @@ async function leaveFightViaPauseMenu(page: Page): Promise<void> {
   await waitForScene(page, 'start');
 }
 
+test('pause navigation owns input while its lazy renderer is still loading', async ({ page }) => {
+  let releaseRendererRequest: (() => void) | null = null;
+  let observeRendererRequest: (() => void) | null = null;
+  let finishRendererRequest: (() => void) | null = null;
+  const rendererGate = new Promise<void>((resolve) => {
+    releaseRendererRequest = resolve;
+  });
+  const rendererRequested = new Promise<void>((resolve) => {
+    observeRendererRequest = resolve;
+  });
+  const rendererRequestFinished = new Promise<void>((resolve) => {
+    finishRendererRequest = resolve;
+  });
+  const transientRendererChunk = /\/assets\/transient-menu-renderers-[^/]+\.js(?:\?.*)?$/;
+
+  await page.route(transientRendererChunk, async (route) => {
+    observeRendererRequest?.();
+    try {
+      const response = await route.fetch();
+      await rendererGate;
+      await route.fulfill({ response });
+    } finally {
+      finishRendererRequest?.();
+    }
+  });
+
+  try {
+    await page.goto('index.html');
+    await waitForScene(page, 'start');
+    await tapKey(page, 'Enter');
+    await waitForScene(page, 'character-select');
+    await tapKey(page, 'Enter');
+    await tapKey(page, 'Enter');
+    await waitForScene(page, 'fight');
+
+    await page.keyboard.press('Escape');
+    await waitForReportedScene(page, 'pause');
+    await rendererRequested;
+
+    // The pause scene must own updates before the lazy Canvas renderer resolves.
+    // The old awaited-import path reports `pause` here while still suppressing
+    // scene updates, deterministically losing this single navigation edge.
+    expect((await getSnapshot(page)).sceneTransitioning).toBe(false);
+    await page.keyboard.press('s');
+    await expect(page.locator('#e2e-status')).toHaveAttribute('data-pause-menu-index', '1');
+  } finally {
+    releaseRendererRequest?.();
+    await rendererRequestFinished;
+    await page.unroute(transientRendererChunk);
+  }
+});
+
 test('release roster boundaries and pause/settings navigation stay isolated across all modes', async ({
   page,
 }) => {
@@ -81,14 +143,20 @@ test('release roster boundaries and pause/settings navigation stay isolated acro
 
   // Main-menu settings owns a direct back edge to the menu, independently of
   // the pause-owned settings round-trip exercised for every fight mode below.
-  await tapKey(page, 'w');
+  // Training is appended after Settings, so navigate to Settings explicitly
+  // instead of relying on the old four-item wrap from Versus.
+  await tapKey(page, 's');
+  await tapKey(page, 's');
+  await tapKey(page, 's');
   expect((await getSnapshot(page)).app.startMenuIndex).toBe(3);
   await tapKey(page, 'Enter');
   await waitForScene(page, 'settings');
   expect((await getSnapshot(page)).app.settingsReturnScene).toBe('start');
   await tapKey(page, 'Backspace');
   await waitForScene(page, 'start');
-  await tapKey(page, 's');
+  await tapKey(page, 'w');
+  await tapKey(page, 'w');
+  await tapKey(page, 'w');
   expect((await getSnapshot(page)).app.startMenuIndex).toBe(0);
 
   // Versus uses the polished release roster and owns no campaign state.

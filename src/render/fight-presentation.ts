@@ -1,5 +1,7 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '@/app/config';
 import type { FightState } from '@/game/fight/fight-controller';
+import type { StoryStageId } from '@/content/stages/story-stage-data';
+import { getStoryStageEncounterTileUrl } from '@/content/stages/story-stage-assets';
 import type { Fighter } from '@/game/fight/fighter';
 import type { Camera } from './camera';
 
@@ -286,6 +288,7 @@ function renderStageEventForeground(
 
 export interface FightPresentationOptions {
   theme?: FightArenaThemeId;
+  stageId?: StoryStageId | undefined;
   encounterIndex?: number;
   renderBackground?: boolean;
   renderArena?: boolean;
@@ -474,6 +477,7 @@ export interface FightGraphicsProfile {
   backend: GraphicsBackendId;
   theme: FightArenaThemeId;
   encounterIndex: number;
+  floorTileUrl?: string;
   skyTop: string;
   skyMiddle: string;
   skyBottom: string;
@@ -669,12 +673,17 @@ export function getGraphicsBackendStatus(bridgeEnabled = false): {
 export function resolveFightGraphicsProfile(
   options: FightPresentationOptions = {}
 ): FightGraphicsProfile {
-  if (options.theme !== 'babylon') return NEON_ARENA_PROFILE;
-  const encounterIndex = Math.max(
-    0,
-    Math.min(BABYLON_PROFILES.length - 1, options.encounterIndex ?? 0)
-  );
-  return BABYLON_PROFILES[encounterIndex] ?? BABYLON_PROFILES[0] ?? NEON_ARENA_PROFILE;
+  const encounterIndex = Math.max(0, Math.floor(options.encounterIndex ?? 0));
+  const baseProfile =
+    options.theme === 'babylon'
+      ? (BABYLON_PROFILES[Math.min(BABYLON_PROFILES.length - 1, encounterIndex)] ??
+        BABYLON_PROFILES[0] ??
+        NEON_ARENA_PROFILE)
+      : NEON_ARENA_PROFILE;
+  const floorTileUrl = options.stageId
+    ? getStoryStageEncounterTileUrl(options.stageId, encounterIndex)
+    : null;
+  return floorTileUrl ? { ...baseProfile, floorTileUrl } : baseProfile;
 }
 
 export function calculateWrappedParallaxX(

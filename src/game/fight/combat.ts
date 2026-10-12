@@ -135,11 +135,17 @@ export function resolveHit(
     return createMissResult(hitbox.type);
   }
 
+  // Throws are short-range grounded commitments. They beat held guard, but
+  // never scoop an airborne opponent.
+  if (hitbox.isGrab && (!attacker.isGrounded || !defender.isGrounded)) {
+    return createMissResult(hitbox.type);
+  }
+
   const blockProfile = CHIP_BLOCK_PROFILE_BEHAVIOR[hitbox.moveClass.chipBlockProfile];
   const counterProfile = COUNTER_HIT_PROFILE_BEHAVIOR[hitbox.moveClass.counterHitProfile];
   const launchProfile = LAUNCH_CLASS_BEHAVIOR[hitbox.moveClass.launchClass];
 
-  if (defender.isBlocking) {
+  if (defender.isBlocking && !hitbox.isGrab) {
     const isPerfect = isPerfectBlock(defender.blockStartedFrame, currentFrame);
 
     if (isPerfect) {

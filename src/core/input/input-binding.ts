@@ -28,6 +28,14 @@ export interface PlayerInput {
   moveRight: boolean;
   moveUp: boolean;
   moveDown: boolean;
+  /** Semantic direction edge retained even when release + re-press happen between game frames. */
+  moveLeftPressed?: boolean;
+  /** Semantic direction edge retained even when release + re-press happen between game frames. */
+  moveRightPressed?: boolean;
+  /** Semantic direction edge retained even when release + re-press happen between game frames. */
+  moveUpPressed?: boolean;
+  /** Semantic direction edge retained even when release + re-press happen between game frames. */
+  moveDownPressed?: boolean;
   jump: boolean;
   jumpPressed: boolean;
   attack: boolean;
@@ -250,6 +258,10 @@ export function readPlayerInput(keyboard: Keyboard, binding: InputBinding): Play
   input.moveRight = isActionPressed('moveRight');
   input.moveUp = isActionPressed('moveUp');
   input.moveDown = isActionPressed('moveDown');
+  input.moveLeftPressed = wasActionJustPressed('moveLeft');
+  input.moveRightPressed = wasActionJustPressed('moveRight');
+  input.moveUpPressed = wasActionJustPressed('moveUp');
+  input.moveDownPressed = wasActionJustPressed('moveDown');
 
   // Actions
   input.jump = isActionPressed('jump');

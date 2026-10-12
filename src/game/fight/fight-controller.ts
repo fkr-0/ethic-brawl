@@ -26,6 +26,7 @@ import {
   hasStatusEffect,
   tickStatusEffects,
 } from '@/game/specials/status-effects';
+import { restoreSpecialEnergy } from '@/game/specials/runtime-state';
 import { CombatVfxPool, type HitSparkConfig } from '@/render/effects/combat-vfx-pool';
 import type { ScreenEffect } from '@/render/effects/screen-effects';
 import { createFlashEffect, createGlitchEffect } from '@/render/effects/screen-effects';
@@ -88,6 +89,8 @@ export interface FightRuleSet {
   id: string;
   label: string;
   roundTimeSeconds: number;
+  /** False for practice-style rules where the round clock is intentionally held. */
+  clockRuns?: boolean;
   player1StartEnergyRatio: number;
   player2StartEnergyRatio: number;
   player1StartSpecialCooldownRatio: number;
@@ -100,6 +103,7 @@ export const DEFAULT_FIGHT_RULE_SET: FightRuleSet = {
   id: 'standard_duel',
   label: 'Standard Duel',
   roundTimeSeconds: ROUND_TIME,
+  clockRuns: true,
   player1StartEnergyRatio: 1,
   player2StartEnergyRatio: 1,
   player1StartSpecialCooldownRatio: 0,
@@ -213,7 +217,9 @@ export function createFightController() {
   updatePipeline.add(
     'round-clock',
     ({ deltaTime }) => {
-      if (state) state.round.time = Math.max(0, state.round.time - deltaTime / 1000);
+      if (state && state.rules.clockRuns !== false) {
+        state.round.time = Math.max(0, state.round.time - deltaTime / 1000);
+      }
     },
     { phase: 'input' }
   );
@@ -616,6 +622,22 @@ export function createFightController() {
 
     applyHitResultToDefender(defender, result);
     applyBlockRecoilToAttacker(attacker, result);
+    const attackerMeterGain = result.type === 'hit' ? 3 : result.type === 'blocked' ? 1 : 0;
+    const defenderMeterGain =
+      result.type === 'perfect_block'
+        ? 4
+        : result.type === 'hit' || result.type === 'blocked'
+          ? 2
+          : 0;
+    if (attackerMeterGain > 0) {
+      attacker.specialState = restoreSpecialEnergy(attacker.specialState, attackerMeterGain);
+    }
+    if (defenderMeterGain > 0) {
+      defender.specialState = restoreSpecialEnergy(defender.specialState, defenderMeterGain);
+    }
+    if (result.type === 'perfect_block' && result.riposteWindow) {
+      defender.grantRiposte(result.riposteWindow);
+    }
     state.visualEffects.push(...createImpactEffects(attacker, defender, result, state.frameCount));
     state.hitFreezeFrames = Math.max(state.hitFreezeFrames, getHitFreezeFrames(result));
 
@@ -1013,9 +1035,13 @@ export function createFightController() {
     // Reset fighters
     state.player1.health = state.player1.stats.maxHealth;
     state.player1.x = 200;
+    state.player1.riposteFrames = 0;
+    state.player1.riposteAttackActive = false;
     state.player1.setState('idle');
     state.player2.health = state.player2.stats.maxHealth;
     state.player2.x = 760;
+    state.player2.riposteFrames = 0;
+    state.player2.riposteAttackActive = false;
     state.player2.setState('idle');
 
     // Reset combos

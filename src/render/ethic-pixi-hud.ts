@@ -13,6 +13,8 @@ export interface EthicPixiHudFighterModel {
   energyColor: string;
   cooldown: number;
   maxCooldown: number;
+  riposteFrames: number;
+  riposteAttackActive: boolean;
   combo: number;
   reverse: boolean;
 }
@@ -44,6 +46,8 @@ function fighterModel(
     energyColor: character?.colors.accent ?? (reverse ? '#FF9F1C' : '#39FF14'),
     cooldown: fighter.specialCooldown,
     maxCooldown: fighter.specialMaxCooldown,
+    riposteFrames: fighter.riposteFrames,
+    riposteAttackActive: fighter.riposteAttackActive,
     combo,
     reverse,
   };
@@ -227,16 +231,37 @@ export function createEthicPixiHud(options: {
       p2Name.style.fill = model.player2.healthColor;
       p1HealthText.text = `${Math.ceil(model.player1.health)}`;
       p2HealthText.text = `${Math.ceil(model.player2.health)}`;
-      p1Special.text =
-        model.player1.cooldown <= 0
-          ? `SPECIAL READY · ${Math.round(model.player1.energy)} CONVICTION`
-          : `SPECIAL ${Math.ceil(model.player1.cooldown / 60)}s · ${Math.round(model.player1.energy)} CONVICTION`;
-      p2Special.text =
-        model.player2.cooldown <= 0
-          ? `SPECIAL READY · ${Math.round(model.player2.energy)} CONVICTION`
-          : `SPECIAL ${Math.ceil(model.player2.cooldown / 60)}s · ${Math.round(model.player2.energy)} CONVICTION`;
-      p1Special.style.fill = model.player1.cooldown <= 0 ? '#39FF14' : '#B8A9C9';
-      p2Special.style.fill = model.player2.cooldown <= 0 ? '#39FF14' : '#B8A9C9';
+      const specialStatus = (
+        fighter: EthicPixiHudFighterModel
+      ): { text: string; color: string } => {
+        if (fighter.riposteAttackActive) {
+          return {
+            text: `RIPOSTE STRIKE · ${Math.round(fighter.energy)} CONVICTION`,
+            color: '#FFD700',
+          };
+        }
+        if (fighter.riposteFrames > 0) {
+          return {
+            text: `RIPOSTE ${fighter.riposteFrames}f · ${Math.round(fighter.energy)} CONVICTION`,
+            color: '#FFD700',
+          };
+        }
+        return fighter.cooldown <= 0
+          ? {
+              text: `SPECIAL READY · ${Math.round(fighter.energy)} CONVICTION`,
+              color: '#39FF14',
+            }
+          : {
+              text: `SPECIAL ${Math.ceil(fighter.cooldown / 60)}s · ${Math.round(fighter.energy)} CONVICTION`,
+              color: '#B8A9C9',
+            };
+      };
+      const p1SpecialStatus = specialStatus(model.player1);
+      const p2SpecialStatus = specialStatus(model.player2);
+      p1Special.text = p1SpecialStatus.text;
+      p2Special.text = p2SpecialStatus.text;
+      p1Special.style.fill = p1SpecialStatus.color;
+      p2Special.style.fill = p2SpecialStatus.color;
       timer.text = model.timerText;
       timer.style.fill = model.timerWarning ? '#FF073A' : '#FFFFFF';
       roundLabel.text = model.roundLabel;

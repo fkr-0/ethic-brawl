@@ -2,12 +2,14 @@ import type { FightOutcomeSummary } from '@/app/app-shell/types';
 import {
   getFurthestUnlockedStoryRoute,
   getStoryRouteEncounter,
+  getStoryRouteEncounters,
   getStoryRouteRewardIds,
 } from '@/content/stages/story-route-runtime';
 import { getStoryStage, type StoryStageId } from '@/content/stages/story-stage-data';
 import { getConvictionFlavor } from '@/content/stages/story-stage-depth';
-import type { CharacterId } from '@/content/characters/character-data';
+import { getCharacter, type CharacterId } from '@/content/characters/character-data';
 import type { ItemId } from '@/content/items/item-data';
+import type { StageIntroViewModel } from '@/ui/screens/app-shell-renderers';
 import { loadSaveData } from '@/core/storage/persistence';
 import {
   abandonLiveCampaign,
@@ -39,8 +41,10 @@ export type LiveCampaignScene = 'stage-intro' | 'fight' | 'trial' | 'upgrade' | 
 export interface LiveCampaignView {
   scene: LiveCampaignScene;
   routeId: StoryStageId;
-  stageName: string;
-  stageTagline: string;
+  stageIntro: StageIntroViewModel;
+  fightRules: StoryRouteFightRules;
+  rewardItemIds: readonly ItemId[];
+  arenaTheme: 'babylon' | 'neon_arena';
   philosophicalTheme: string;
   coreQuestion: string;
   playerConvictionFlavor: string;
@@ -74,6 +78,8 @@ function requirePersistedLiveBoundary() {
   if (!session) throw new Error('No resumable Babylon campaign boundary');
   return session;
 }
+
+type StoryRouteFightRules = ReturnType<typeof getStoryRouteEncounter>['mode']['fightRules'];
 
 export interface CampaignUpgradeChoice {
   id: string;
@@ -284,11 +290,38 @@ function requireLiveView(
   const stageDefinition = getStoryStage(state.routeId);
   const encounter = getStoryRouteEncounter(state.routeId, state.currentStageIndex);
   const narrative = encounter.narrative;
+  const preFightExchange = narrative?.preFight
+    .map((line) => `${line.speaker}: ${line.text}`)
+    .join(' // ');
+  const stageIntro: StageIntroViewModel = {
+    stageId: state.routeId,
+    stageNumber: stageDefinition.order,
+    stageName: stageDefinition.name,
+    tagline: stageDefinition.tagline,
+    wave: encounter.wave,
+    waveCount: getStoryRouteEncounters(state.routeId).length,
+    encounterTitle: encounter.title,
+    playerCharacterId: state.playerCharacter,
+    playerName: getCharacter(state.playerCharacter).name,
+    enemyCharacterId: encounter.enemyCharacterId,
+    enemyName: getCharacter(encounter.enemyCharacterId).name,
+    enemyArchetypes: encounter.enemyArchetypes,
+    note: state.routeId === 'babylon' || !preFightExchange ? encounter.note : preFightExchange,
+    aiDifficulty: encounter.aiDifficulty,
+    modeLabel: encounter.mode.label,
+    modeDescription: encounter.mode.description,
+    ruleSummary: encounter.mode.ruleSummary,
+  };
   return {
     scene,
     routeId: state.routeId,
-    stageName: stageDefinition.name,
-    stageTagline: stageDefinition.tagline,
+    stageIntro,
+    fightRules: encounter.mode.fightRules,
+    rewardItemIds: getStoryRouteRewardIds(state.routeId),
+    arenaTheme:
+      state.routeId === 'babylon' || state.routeId === 'babylon_postapocalypse'
+        ? 'babylon'
+        : 'neon_arena',
     philosophicalTheme: stageDefinition.depth.philosophicalTheme,
     coreQuestion: stageDefinition.depth.coreQuestion,
     playerConvictionFlavor: getConvictionFlavor(state.playerCharacter),

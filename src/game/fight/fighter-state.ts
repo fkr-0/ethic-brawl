@@ -54,6 +54,8 @@ export interface AttackData {
   active: number;
   recovery: number;
   type: AttackType;
+  /** Close-range throw semantics: grounded-only and ignores normal blocking. */
+  isGrab?: boolean;
   hitPolicy?: AttackHitPolicy;
   hitPolicyPreset?: AttackHitPolicyPresetId;
   moveClass?: AttackMoveClass;
@@ -190,6 +192,7 @@ export const FRAME_DATA = {
   BLOCK_DAMAGE_REDUCTION: 0.6,
   PERFECT_BLOCK_WINDOW: 3,
   RIPOSTE_ADVANTAGE: 30,
+  RIPOSTE_STARTUP_REDUCTION: 3,
   CHIP_DAMAGE_RATIO: 0.1,
 
   // Roll
