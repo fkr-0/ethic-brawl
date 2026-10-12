@@ -77,7 +77,7 @@
       "status": "source_curated",
       "strategy": "hand-curated frame selection, sequence reconstruction, per-frame scaling, silhouette centering, ground alignment, and source rejection"
     },
-    "sha256": "5dfd378e9f92fedf83de5b0b1fc317831fef30a1bf22aa6779b75229fe8100de"
+    "sha256": "1fcab3a0f3ba09cd4b9802722ab8a7ac18f97054b9044a9332004dfd9b8adf37"
   },
   "layout": "13 normalized 4x4 RGBA sheets, row-major",
   "runtime_note": "The legacy core sheet and optional extended sheet are appended by the runtime for missing authored states and combat fallback frames.",
@@ -1881,8 +1881,8 @@
           -10
         ],
         [
-          13,
-          -10
+          19,
+          13
         ],
         [
           36,
@@ -2081,14 +2081,14 @@
           "background_threshold": 60.0,
           "frame": 8,
           "offset": [
-            13,
-            -10
+            19,
+            13
           ],
           "opaque_bounds": [
-            63,
-            37,
+            69,
+            60,
             130,
-            209
+            186
           ],
           "scale": 0.92,
           "source_frame": 8,
@@ -2222,7 +2222,7 @@
         }
       ],
       "output": "assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_lane_guard_crouch_4x4.png",
-      "output_sha256": "26c7da0f2ff1203a612333097c3290dea60523e33dd1c821679e63d9d6495fe2",
+      "output_sha256": "06faa500023a3d8290bedcaa46c468e4fcb681a52be142facb40608d48285ee0",
       "sheet_index": 4,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/machiavelli/selected/lane_guard_crouch_4x4.png",
       "source_frames": [

@@ -7,7 +7,8 @@
       "Canonical sources are selected from prompt/image pairs in docs/prompts/fullset.",
       "Existing frame selection, scale, and root offsets were retained only when the chosen image hash matched the previously curated source.",
       "Existing reviewed sheets without a correctly paired fullset prompt are retained rather than silently dropped.",
-      "Sheets whose source changed use neutral frame order and offsets and require a gameplay-scale motion review."
+      "Sheets whose source changed use neutral frame order and offsets and require a gameplay-scale motion review.",
+      "run_start_loop_stop_4x4 is a provisional walk-stride placeholder (see provisional_sources); its frames are tagged for replacement, not hand-tuned authority."
     ],
     "source_hashes": {
       "camus_idle.png": "a632bb280e644d2b7c468f03e605570c07317e57bf68e66cf5cfef1dc87c8392",
@@ -33,7 +34,14 @@
     "missing_base_actions": [],
     "retained_without_fullset_pair": [
       "run_start_loop_stop_4x4"
-    ]
+    ],
+    "provisional_sources": {
+      "run_start_loop_stop_4x4": {
+        "source": "033_upload_file_00000000fab481f4a39291feab491c91.png",
+        "reason": "No camus render for prompt run_start_loop_stop_4x4 exists in any fullset ingest source; the previous source (037) is a 5+4+4 idle/turn layout and produced shredded frames under 4x4 slicing. The 5x4 stride sheet 033 is used as a provisional run cycle until the render job docs/prompts/fighter-animation-v2/render-jobs/camus/run_start_loop_stop_4x4.md is rendered and curated.",
+        "replace_with": "docs/prompts/fullset/selected/camus/run_start_loop_stop_4x4.png once rendered"
+      }
+    }
   },
   "sheets": [
     {
@@ -80,19 +88,19 @@
         ],
         [
           -7,
-          -7
+          12
         ],
         [
           6,
-          -7
+          12
         ],
         [
           7,
-          -7
+          12
         ],
         [
           12,
-          -7
+          12
         ],
         [
           -12,
@@ -144,6 +152,12 @@
         0.92,
         0.92,
         0.92
+      ],
+      "cleanup_detached_edge_frames": [
+        4,
+        5,
+        6,
+        7
       ],
       "clips": {
         "idle_v2": {
@@ -213,7 +227,7 @@
           -4
         ],
         [
-          -16,
+          -7,
           -4
         ],
         [
@@ -323,13 +337,17 @@
       }
     },
     {
-      "source": "037_upload_file_00000000b10882469aec5f59154557a8.png",
+      "source": "033_upload_file_00000000fab481f4a39291feab491c91.png",
       "output_suffix": "run_start_loop_stop_4x4.png",
       "source_grid": [
-        4,
+        5,
         4
       ],
       "source_frames": [
+        10,
+        11,
+        12,
+        13,
         0,
         1,
         2,
@@ -338,124 +356,109 @@
         5,
         6,
         7,
-        8,
-        9,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15
+        16,
+        17,
+        18,
+        19
       ],
       "frame_offsets": [
         [
-          -18,
-          -10
-        ],
-        [
-          0,
-          -10
-        ],
-        [
-          0,
-          -10
-        ],
-        [
-          12,
-          -10
-        ],
-        [
-          -13,
-          -10
-        ],
-        [
-          0,
-          -10
-        ],
-        [
-          0,
-          -10
-        ],
-        [
-          14,
-          -10
-        ],
-        [
-          14,
-          -10
-        ],
-        [
-          32,
-          -10
-        ],
-        [
-          41,
-          -10
-        ],
-        [
-          20,
-          -10
-        ],
-        [
-          22,
-          34
+          -8,
+          0
         ],
         [
           -8,
-          34
+          0
+        ],
+        [
+          -8,
+          0
+        ],
+        [
+          -8,
+          0
         ],
         [
           0,
-          34
+          0
         ],
         [
-          42,
-          34
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          30
+        ],
+        [
+          0,
+          30
+        ],
+        [
+          0,
+          30
+        ],
+        [
+          0,
+          30
         ]
       ],
       "frame_scales": [
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78,
-        0.78
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95
       ],
       "background_mode": "light-edge",
       "background_threshold": 60.0,
       "clips": {
         "run_start_v2": {
-          "duration": 3,
           "frames": [
             0,
             1,
             2,
             3
           ],
-          "mode": "once"
-        },
-        "run_stop_v2": {
-          "duration": 4,
-          "frames": [
-            12,
-            13,
-            14,
-            15
-          ],
-          "mode": "once"
+          "mode": "once",
+          "duration": 3
         },
         "run_v2": {
-          "duration": 3,
           "frames": [
             4,
             5,
@@ -466,9 +469,35 @@
             10,
             11
           ],
-          "mode": "loop"
+          "mode": "loop",
+          "duration": 3
+        },
+        "run_stop_v2": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "mode": "once",
+          "duration": 4
         }
-      }
+      },
+      "source_row_edges": [
+        0,
+        318,
+        626,
+        913,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        252,
+        506,
+        742,
+        984,
+        1254
+      ]
     },
     {
       "source": "selected/jump_land_recovery_4x4.png",
