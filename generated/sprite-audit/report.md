@@ -103,7 +103,7 @@ Warnings are not automatically rejected because effects, knockdowns, and intenti
 | `assets/sprites/roster/bakunin/source/bakunin_core_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/bakunin/source/bakunin_extended_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/camus/source/animation-v2/camus_advanced_guard_4x4.png` | edge_contact |
-| `assets/sprites/roster/camus/source/animation-v2/camus_damage_recovery_4x4.png` | partial_alpha, edge_contact |
+| `assets/sprites/roster/camus/source/animation-v2/camus_damage_recovery_4x4.png` | partial_alpha |
 | `assets/sprites/roster/camus/source/animation-v2/camus_intro_taunt_victory_defeat_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/camus/source/animation-v2/camus_item_interactions_4x4.png` | edge_contact |
 | `assets/sprites/roster/camus/source/animation-v2/camus_mobility_throw_4x4.png` | edge_contact |
