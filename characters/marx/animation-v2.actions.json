@@ -148,7 +148,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        328,
+        617,
+        895,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        265,
+        627,
+        940,
+        1254
+      ]
     },
     {
       "kind": "mobility_throw",
@@ -372,7 +386,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        326,
+        612,
+        908,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        308,
+        627,
+        931,
+        1254
+      ]
     },
     {
       "kind": "advanced_guard",
@@ -820,7 +848,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        338,
+        600,
+        907,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        286,
+        616,
+        936,
+        1254
+      ]
     },
     {
       "kind": "intro_taunt_victory_defeat",
@@ -932,7 +974,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        341,
+        623,
+        951,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        313,
+        627,
+        916,
+        1254
+      ]
     }
   ]
 }

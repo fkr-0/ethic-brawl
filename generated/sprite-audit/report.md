@@ -6,7 +6,7 @@ This report is generated from runtime declarations. File existence alone is not 
 
 - Declared assets: **299**
 - Assets with hard errors: **0**
-- Assets requiring visual review: **266**
+- Assets requiring visual review: **269**
 - Missing source art: **0**
 - Pending optional art: **30**
 - Wrong dimensions: **0**
@@ -70,8 +70,10 @@ Warnings are not automatically rejected because effects, knockdowns, and intenti
 | `assets/sprites/roster/aquinas/source/animation-v2/aquinas_item_interactions_4x4.png` | edge_contact |
 | `assets/sprites/roster/aquinas/source/animation-v2/aquinas_mobility_throw_4x4.png` | edge_contact |
 | `assets/sprites/roster/aquinas/source/animation-v2/aquinas_normal_attacks_4x4.png` | edge_contact |
+| `assets/sprites/roster/aquinas/source/animation-v2/aquinas_run_start_loop_stop_4x4.png` | edge_contact |
 | `assets/sprites/roster/aquinas/source/animation-v2/aquinas_special_effects_4x4.png` | edge_contact |
 | `assets/sprites/roster/aquinas/source/animation-v2/aquinas_specials_4x4.png` | edge_contact |
+| `assets/sprites/roster/aquinas/source/animation-v2/aquinas_walk_forward_backward_4x4.png` | edge_contact |
 | `assets/sprites/roster/aquinas/source/aquinas_core_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/aquinas/source/aquinas_extended_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/aristotle/source/animation-v2/aristotle_advanced_guard_4x4.png` | partial_alpha, edge_contact |
@@ -87,7 +89,6 @@ Warnings are not automatically rejected because effects, knockdowns, and intenti
 | `assets/sprites/roster/aristotle/source/animation-v2/aristotle_specials_4x4.png` | edge_contact |
 | `assets/sprites/roster/aristotle/source/aristotle_core_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/aristotle/source/aristotle_extended_4x4.png` | partial_alpha, edge_contact |
-| `assets/sprites/roster/bakunin/source/animation-v2/bakunin_advanced_guard_4x4.png` | edge_contact |
 | `assets/sprites/roster/bakunin/source/animation-v2/bakunin_damage_recovery_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/bakunin/source/animation-v2/bakunin_idle_turn_4x4.png` | edge_contact |
 | `assets/sprites/roster/bakunin/source/animation-v2/bakunin_intro_taunt_victory_defeat_4x4.png` | edge_contact |
@@ -172,6 +173,7 @@ Warnings are not automatically rejected because effects, knockdowns, and intenti
 | `assets/sprites/roster/kant/source/animation-v2/kant_idle_turn_4x4.png` | duplicate_cells |
 | `assets/sprites/roster/kant/source/animation-v2/kant_intro_taunt_victory_defeat_4x4.png` | edge_contact |
 | `assets/sprites/roster/kant/source/animation-v2/kant_item_interactions_4x4.png` | edge_contact |
+| `assets/sprites/roster/kant/source/animation-v2/kant_lane_guard_crouch_4x4.png` | edge_contact |
 | `assets/sprites/roster/kant/source/animation-v2/kant_mobility_throw_4x4.png` | edge_contact |
 | `assets/sprites/roster/kant/source/animation-v2/kant_normal_attacks_4x4.png` | edge_contact |
 | `assets/sprites/roster/kant/source/animation-v2/kant_special_effects_4x4.png` | partial_alpha, edge_contact |
@@ -194,7 +196,7 @@ Warnings are not automatically rejected because effects, knockdowns, and intenti
 | `assets/sprites/roster/kierkegaard/source/kierkegaard_core_4x4.png` | partial_alpha, duplicate_cells |
 | `assets/sprites/roster/kierkegaard/source/kierkegaard_extended_4x4.png` | partial_alpha, duplicate_cells, edge_contact |
 | `assets/sprites/roster/leibniz/source/animation-v2/leibniz_advanced_guard_4x4.png` | partial_alpha, edge_contact |
-| `assets/sprites/roster/leibniz/source/animation-v2/leibniz_damage_recovery_4x4.png` | partial_alpha, edge_contact |
+| `assets/sprites/roster/leibniz/source/animation-v2/leibniz_damage_recovery_4x4.png` | partial_alpha |
 | `assets/sprites/roster/leibniz/source/animation-v2/leibniz_idle_turn_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/leibniz/source/animation-v2/leibniz_intro_taunt_victory_defeat_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/leibniz/source/animation-v2/leibniz_item_interactions_4x4.png` | partial_alpha, edge_contact |
@@ -211,13 +213,12 @@ Warnings are not automatically rejected because effects, knockdowns, and intenti
 | `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_idle_turn_4x4.png` | duplicate_cells |
 | `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_intro_taunt_victory_defeat_4x4.png` | edge_contact |
 | `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_item_interactions_4x4.png` | partial_alpha, edge_contact |
-| `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_jump_land_recovery_4x4.png` | partial_alpha, duplicate_cells, edge_contact |
+| `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_jump_land_recovery_4x4.png` | partial_alpha, duplicate_cells |
 | `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_mobility_throw_4x4.png` | edge_contact |
 | `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_normal_attacks_4x4.png` | edge_contact |
 | `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_run_start_loop_stop_4x4.png` | edge_contact |
 | `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_special_effects_4x4.png` | edge_contact |
 | `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_specials_4x4.png` | edge_contact |
-| `assets/sprites/roster/machiavelli/source/animation-v2/machiavelli_walk_forward_backward_4x4.png` | edge_contact |
 | `assets/sprites/roster/machiavelli/source/machiavelli_core_4x4.png` | partial_alpha |
 | `assets/sprites/roster/machiavelli/source/machiavelli_extended_4x4.png` | partial_alpha, duplicate_cells, edge_contact |
 | `assets/sprites/roster/marx/source/animation-v2/marx_advanced_guard_4x4.png` | edge_contact |
@@ -235,12 +236,13 @@ Warnings are not automatically rejected because effects, knockdowns, and intenti
 | `assets/sprites/roster/marx/source/marx_extended_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_advanced_guard_4x4.png` | edge_contact |
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_damage_recovery_4x4.png` | edge_contact |
-| `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_idle_turn_4x4.png` | duplicate_cells |
+| `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_idle_turn_4x4.png` | duplicate_cells, edge_contact |
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_intro_taunt_victory_defeat_4x4.png` | edge_contact |
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_item_interactions_4x4.png` | edge_contact |
-| `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_jump_land_recovery_4x4.png` | duplicate_cells |
+| `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_jump_land_recovery_4x4.png` | duplicate_cells, edge_contact |
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_mobility_throw_4x4.png` | edge_contact |
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_normal_attacks_4x4.png` | edge_contact |
+| `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_run_start_loop_stop_4x4.png` | edge_contact |
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_special_effects_4x4.png` | partial_alpha, duplicate_cells, edge_contact |
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_specials_4x4.png` | edge_contact |
 | `assets/sprites/roster/nietzsche/source/animation-v2/nietzsche_walk_forward_backward_4x4.png` | duplicate_cells |
@@ -256,6 +258,7 @@ Warnings are not automatically rejected because effects, knockdowns, and intenti
 | `assets/sprites/roster/schmitt/source/animation-v2/schmitt_mobility_throw_4x4.png` | edge_contact |
 | `assets/sprites/roster/schmitt/source/animation-v2/schmitt_normal_attacks_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/schmitt/source/animation-v2/schmitt_run_start_loop_stop_4x4.png` | partial_alpha, edge_contact |
+| `assets/sprites/roster/schmitt/source/animation-v2/schmitt_special_effects_4x4.png` | edge_contact |
 | `assets/sprites/roster/schmitt/source/animation-v2/schmitt_specials_4x4.png` | partial_alpha, edge_contact |
 | `assets/sprites/roster/schmitt/source/animation-v2/schmitt_walk_forward_backward_4x4.png` | partial_alpha, duplicate_cells, edge_contact |
 | `assets/sprites/roster/schmitt/source/schmitt_core_4x4.png` | partial_alpha, edge_contact |
@@ -280,7 +283,7 @@ Warnings are not automatically rejected because effects, knockdowns, and intenti
 | `assets/sprites/roster/stirner/source/animation-v2/stirner_intro_taunt_victory_defeat_4x4.png` | edge_contact |
 | `assets/sprites/roster/stirner/source/animation-v2/stirner_item_interactions_4x4.png` | edge_contact |
 | `assets/sprites/roster/stirner/source/animation-v2/stirner_jump_land_recovery_4x4.png` | edge_contact |
-| `assets/sprites/roster/stirner/source/animation-v2/stirner_lane_guard_crouch_4x4.png` | partial_alpha, edge_contact |
+| `assets/sprites/roster/stirner/source/animation-v2/stirner_lane_guard_crouch_4x4.png` | partial_alpha |
 | `assets/sprites/roster/stirner/source/animation-v2/stirner_mobility_throw_4x4.png` | edge_contact |
 | `assets/sprites/roster/stirner/source/animation-v2/stirner_normal_attacks_4x4.png` | edge_contact |
 | `assets/sprites/roster/stirner/source/animation-v2/stirner_run_start_loop_stop_4x4.png` | edge_contact |

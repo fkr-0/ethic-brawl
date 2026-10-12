@@ -3,11 +3,11 @@
   "summary": {
     "assets": 299,
     "assets_with_errors": 0,
-    "assets_with_warnings": 266,
+    "assets_with_warnings": 269,
     "errors": {},
     "warnings": {
       "duplicate_cells": 39,
-      "edge_contact": 209,
+      "edge_contact": 211,
       "missing_optional": 30,
       "partial_alpha": 103
     },
@@ -811,7 +811,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          15
+          14
         ],
         "partial_alpha_pixels": 0
       }
@@ -905,7 +905,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          11,
           15
         ],
         "partial_alpha_pixels": 0
@@ -945,13 +944,9 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          5,
-          6,
-          8,
+          9,
           10,
-          12,
-          13,
-          14
+          12
         ],
         "partial_alpha_pixels": 0
       }
@@ -991,19 +986,12 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
           12,
           13,
           14,
           15
         ],
-        "partial_alpha_pixels": 99179
+        "partial_alpha_pixels": 99155
       }
     },
     {
@@ -1075,8 +1063,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
-          11,
           12,
           15
         ],
@@ -1342,14 +1328,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
           11,
           13,
           14,
@@ -1392,8 +1370,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          10,
-          11,
           14,
           15
         ],
@@ -1501,9 +1477,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          13,
-          14,
-          15
+          1,
+          9
         ],
         "partial_alpha_pixels": 0
       }
@@ -1542,15 +1517,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          5,
-          6,
-          8,
-          9,
-          10,
-          11,
           12,
           13,
-          14,
           15
         ],
         "partial_alpha_pixels": 0
@@ -1742,7 +1710,9 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/aquinas/run_start_loop_stop_4x4.md",
       "errors": [],
-      "warnings": [],
+      "warnings": [
+        "edge_contact"
+      ],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -1757,7 +1727,9 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [],
+        "edge_contact_cells": [
+          15
+        ],
         "partial_alpha_pixels": 0
       }
     },
@@ -1874,7 +1846,9 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/aquinas/walk_forward_backward_4x4.md",
       "errors": [],
-      "warnings": [],
+      "warnings": [
+        "edge_contact"
+      ],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -1889,7 +1863,9 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [],
+        "edge_contact_cells": [
+          15
+        ],
         "partial_alpha_pixels": 0
       }
     },
@@ -2126,12 +2102,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          10,
-          11,
           14,
           15
         ],
@@ -2239,15 +2209,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
           2,
-          3,
-          4,
-          5,
-          7,
-          13,
-          14,
+          6,
           15
         ],
         "partial_alpha_pixels": 0
@@ -2288,9 +2251,7 @@
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
           5,
-          6,
-          13,
-          14
+          13
         ],
         "partial_alpha_pixels": 0
       }
@@ -2418,12 +2379,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          8,
           9,
-          10,
-          11,
           12,
           13,
           14,
@@ -2628,11 +2584,9 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
+          2,
           6,
-          7,
-          10,
           13,
           14
         ],
@@ -2834,9 +2788,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/bakunin/guard_parry_break_4x4.md",
       "errors": [],
-      "warnings": [
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -2851,18 +2803,7 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          13,
-          14
-        ],
+        "edge_contact_cells": [],
         "partial_alpha_pixels": 0
       }
     },
@@ -3061,14 +3002,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          5,
-          6,
-          8,
-          9,
-          10,
-          11,
           12,
           13,
           14,
@@ -4282,8 +4215,6 @@
         "edge_contact_cells": [
           5,
           6,
-          8,
-          11,
           12,
           15
         ],
@@ -4549,7 +4480,7 @@
           14,
           15
         ],
-        "partial_alpha_pixels": 225201
+        "partial_alpha_pixels": 225183
       }
     },
     {
@@ -4742,13 +4673,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          2,
-          3,
-          5,
-          6,
-          7,
-          9,
-          10,
           11,
           15
         ],
@@ -4789,8 +4713,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
-          10,
+          1,
           11,
           12,
           13,
@@ -4889,10 +4812,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
-          9,
-          10,
-          11,
           12,
           13,
           14,
@@ -5109,17 +5028,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
           11
         ],
         "partial_alpha_pixels": 0
@@ -5214,12 +5122,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          2,
-          3,
-          5,
           7,
-          13,
-          14,
+          9,
           15
         ],
         "partial_alpha_pixels": 0
@@ -5314,17 +5218,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          9,
-          10,
-          11,
           13,
           14,
           15
@@ -5366,10 +5259,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
-          9,
-          10,
-          11,
           12,
           13,
           14,
@@ -5412,18 +5301,11 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
           2,
-          3,
-          4,
           5,
-          6,
-          7,
-          8,
           9,
           10,
-          11,
           12,
           13,
           14,
@@ -5517,7 +5399,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          13
+          12
         ],
         "partial_alpha_pixels": 0
       }
@@ -5614,17 +5496,12 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
           2,
           3,
-          4,
           5,
-          6,
           7,
-          8,
           9,
-          10,
           11,
           13,
           15
@@ -5826,10 +5703,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
-          13,
-          14
+          13
         ],
         "partial_alpha_pixels": 0
       }
@@ -6052,17 +5927,14 @@
           4,
           5,
           6,
-          7,
           8,
           9,
           10,
-          11,
           12,
           13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 119107
+        "partial_alpha_pixels": 114810
       }
     },
     {
@@ -6170,17 +6042,12 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          2,
-          8,
-          9,
-          10,
-          11,
           12,
           13,
           14,
           15
         ],
-        "partial_alpha_pixels": 177800
+        "partial_alpha_pixels": 177782
       }
     },
     {
@@ -6217,9 +6084,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
+          5,
           9,
-          10,
           12,
           13,
           14
@@ -6349,7 +6215,7 @@
           14,
           15
         ],
-        "partial_alpha_pixels": 182609
+        "partial_alpha_pixels": 182593
       }
     },
     {
@@ -6745,16 +6611,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          13,
-          14,
           15
         ],
         "partial_alpha_pixels": 0
@@ -6942,11 +6799,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          2,
-          3,
           9,
           10,
-          11,
           14,
           15
         ],
@@ -7612,8 +7466,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          13,
-          14
+          13
         ],
         "partial_alpha_pixels": 0
       }
@@ -7669,7 +7522,9 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/kant/lane_guard_crouch_4x4.md",
       "errors": [],
-      "warnings": [],
+      "warnings": [
+        "edge_contact"
+      ],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -7684,7 +7539,10 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [],
+        "edge_contact_cells": [
+          12,
+          15
+        ],
         "partial_alpha_pixels": 0
       }
     },
@@ -7908,14 +7766,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
           2,
           3,
-          4,
-          5,
-          6,
-          7,
           8,
           9,
           10,
@@ -8210,10 +8062,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
-          9,
-          10,
-          11,
           14,
           15
         ],
@@ -8289,12 +8137,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          5,
-          8,
-          10,
           12,
-          13,
-          14,
           15
         ],
         "partial_alpha_pixels": 0
@@ -8474,13 +8317,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          1,
           2,
           3,
-          8,
-          9,
-          10,
-          11,
           12,
           13,
           14,
@@ -8570,8 +8408,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
-          10,
           12,
           14
         ],
@@ -8654,14 +8490,9 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
           2,
-          3,
-          4,
           5,
-          6,
-          7,
           8,
           9,
           10,
@@ -8890,14 +8721,9 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          9,
-          10,
-          11,
-          13,
-          14,
-          15
+          11
         ],
-        "partial_alpha_pixels": 134234
+        "partial_alpha_pixels": 134228
       }
     },
     {
@@ -8917,8 +8743,7 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/leibniz/reactions_knockdown_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
-        "edge_contact"
+        "partial_alpha"
       ],
       "actual": {
         "width": 1024,
@@ -8934,13 +8759,7 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          6,
-          7,
-          9,
-          10,
-          11
-        ],
+        "edge_contact_cells": [],
         "partial_alpha_pixels": 122692
       }
     },
@@ -9084,19 +8903,14 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          3,
           5,
-          6,
-          7,
-          8,
           9,
           10,
           11,
           13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 137681
+        "partial_alpha_pixels": 137671
       }
     },
     {
@@ -9133,10 +8947,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
-          9,
-          10,
-          11,
           12,
           13,
           14,
@@ -9180,23 +8990,14 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
           7,
-          8,
-          9,
-          10,
           11,
           12,
           13,
           14,
           15
         ],
-        "partial_alpha_pixels": 122095
+        "partial_alpha_pixels": 122009
       }
     },
     {
@@ -9237,7 +9038,6 @@
           1,
           2,
           3,
-          4,
           5,
           6,
           7,
@@ -9250,7 +9050,7 @@
           14,
           15
         ],
-        "partial_alpha_pixels": 136115
+        "partial_alpha_pixels": 136107
       }
     },
     {
@@ -9344,22 +9144,19 @@
         "edge_contact_cells": [
           0,
           1,
-          2,
           3,
           4,
           5,
-          6,
           7,
           8,
           9,
-          10,
           11,
           12,
           13,
           14,
           15
         ],
-        "partial_alpha_pixels": 130267
+        "partial_alpha_pixels": 130236
       }
     },
     {
@@ -9481,24 +9278,12 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
           3,
-          4,
-          5,
-          6,
           7,
-          8,
-          9,
-          10,
           11,
-          12,
-          13,
-          14,
-          15
+          12
         ],
-        "partial_alpha_pixels": 146221
+        "partial_alpha_pixels": 146198
       }
     },
     {
@@ -9621,7 +9406,7 @@
           14,
           15
         ],
-        "partial_alpha_pixels": 109531
+        "partial_alpha_pixels": 109645
       }
     },
     {
@@ -9716,19 +9501,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
           13,
-          14,
           15
         ],
         "partial_alpha_pixels": 0
@@ -9779,7 +9552,6 @@
           8,
           9,
           10,
-          11,
           12,
           13,
           14,
@@ -9806,8 +9578,7 @@
       "errors": [],
       "warnings": [
         "partial_alpha",
-        "duplicate_cells",
-        "edge_contact"
+        "duplicate_cells"
       ],
       "actual": {
         "width": 1024,
@@ -9840,23 +9611,8 @@
             12
           ]
         ],
-        "edge_contact_cells": [
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 100280
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 95664
       }
     },
     {
@@ -9928,10 +9684,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
           9,
-          10,
-          11,
           12,
           13,
           14,
@@ -9977,9 +9730,7 @@
           1,
           2,
           3,
-          5,
           7,
-          8,
           12,
           13,
           14
@@ -10021,14 +9772,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
           13
         ],
         "partial_alpha_pixels": 0
@@ -10068,8 +9811,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          6,
-          10,
           13
         ],
         "partial_alpha_pixels": 0
@@ -10112,10 +9853,7 @@
           1,
           2,
           3,
-          7,
-          8,
-          9,
-          13
+          7
         ],
         "partial_alpha_pixels": 0
       }
@@ -10136,9 +9874,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/machiavelli/walk_forward_backward_4x4.md",
       "errors": [],
-      "warnings": [
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -10153,18 +9889,7 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          10
-        ],
+        "edge_contact_cells": [],
         "partial_alpha_pixels": 0
       }
     },
@@ -10465,18 +10190,9 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
           5,
-          6,
-          7,
           9,
-          13,
-          14,
-          15
+          13
         ],
         "partial_alpha_pixels": 0
       }
@@ -10516,8 +10232,6 @@
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
           5,
-          6,
-          8,
           12,
           13
         ],
@@ -10684,9 +10398,7 @@
           2,
           5,
           6,
-          8,
           9,
-          10,
           12,
           13,
           14,
@@ -10774,9 +10486,6 @@
         "edge_contact_cells": [
           1,
           5,
-          6,
-          10,
-          13,
           14
         ],
         "partial_alpha_pixels": 0
@@ -11045,10 +10754,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          7,
-          8,
-          9,
-          10,
           11,
           12,
           13,
@@ -11092,9 +10797,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          6,
-          9,
-          10,
           11,
           15
         ],
@@ -11118,7 +10820,8 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/nietzsche/idle_turn_4x4.md",
       "errors": [],
       "warnings": [
-        "duplicate_cells"
+        "duplicate_cells",
+        "edge_contact"
       ],
       "actual": {
         "width": 1024,
@@ -11162,7 +10865,22 @@
             12
           ]
         ],
-        "edge_contact_cells": [],
+        "edge_contact_cells": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          11,
+          12,
+          14,
+          15
+        ],
         "partial_alpha_pixels": 0
       }
     },
@@ -11200,9 +10918,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          5,
-          13,
-          14,
+          1,
+          9,
           15
         ],
         "partial_alpha_pixels": 0
@@ -11243,9 +10960,7 @@
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
           5,
-          8,
-          10,
-          11,
+          6,
           12,
           13,
           14,
@@ -11271,7 +10986,8 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/nietzsche/jump_land_recovery_4x4.md",
       "errors": [],
       "warnings": [
-        "duplicate_cells"
+        "duplicate_cells",
+        "edge_contact"
       ],
       "actual": {
         "width": 1024,
@@ -11292,7 +11008,11 @@
             12
           ]
         ],
-        "edge_contact_cells": [],
+        "edge_contact_cells": [
+          0,
+          1,
+          2
+        ],
         "partial_alpha_pixels": 0
       }
     },
@@ -11444,7 +11164,9 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/nietzsche/run_start_loop_stop_4x4.md",
       "errors": [],
-      "warnings": [],
+      "warnings": [
+        "edge_contact"
+      ],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -11459,7 +11181,10 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [],
+        "edge_contact_cells": [
+          0,
+          15
+        ],
         "partial_alpha_pixels": 0
       }
     },
@@ -11556,16 +11281,10 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
           2,
-          3,
-          4,
           5,
           6,
-          7,
-          8,
-          9,
           10,
           11,
           12,
@@ -11786,9 +11505,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
-          9,
-          10,
           12,
           13,
           14,
@@ -11831,8 +11547,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          9,
-          10,
           11,
           15
         ],
@@ -11998,18 +11712,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
           6,
-          7,
-          8,
-          11,
           12,
-          13,
           14,
           15
         ],
@@ -12244,21 +11948,15 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          2,
           3,
           5,
-          6,
-          7,
-          8,
           9,
-          10,
-          11,
           12,
           13,
           14,
           15
         ],
-        "partial_alpha_pixels": 141431
+        "partial_alpha_pixels": 141392
       }
     },
     {
@@ -12332,7 +12030,9 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/special_effects_4x4.md",
       "errors": [],
-      "warnings": [],
+      "warnings": [
+        "edge_contact"
+      ],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -12347,7 +12047,10 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [],
+        "edge_contact_cells": [
+          9,
+          13
+        ],
         "partial_alpha_pixels": 0
       }
     },
@@ -12657,10 +12360,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          10,
-          13,
-          14,
-          15
+          14
         ],
         "partial_alpha_pixels": 0
       }
@@ -12822,14 +12522,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          5,
-          6,
-          8,
-          10,
-          11,
           12,
-          13,
-          14,
           15
         ],
         "partial_alpha_pixels": 0
@@ -12978,18 +12671,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
           12,
           13,
           14,
@@ -13226,10 +12907,6 @@
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
           1,
-          2,
-          10,
-          11,
-          13,
           14,
           15
         ],
@@ -13539,8 +13216,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          10,
-          11,
           14,
           15
         ],
@@ -13669,14 +13344,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
-          4,
           5,
-          6,
-          8,
-          10,
-          11,
           12,
           13,
           14,
@@ -13719,10 +13388,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          7,
-          9,
-          10,
-          11,
           13,
           14,
           15
@@ -13747,8 +13412,7 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/stirner/lane_guard_crouch_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
-        "edge_contact"
+        "partial_alpha"
       ],
       "actual": {
         "width": 1024,
@@ -13764,25 +13428,8 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 111880
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 114265
       }
     },
     {
@@ -13916,19 +13563,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          10,
-          11,
           12,
-          13,
           14,
           15
         ],
@@ -14084,10 +13719,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
-          9,
-          10,
-          11,
           12,
           13,
           14,

@@ -149,7 +149,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        323,
+        607,
+        903,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        283,
+        627,
+        940,
+        1254
+      ]
     },
     {
       "kind": "mobility_throw",
@@ -261,7 +275,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        315,
+        627,
+        875,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        313,
+        627,
+        939,
+        1254
+      ]
     },
     {
       "kind": "item_interactions",
@@ -373,7 +401,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        268,
+        472,
+        721,
+        1024
+      ],
+      "source_column_edges": [
+        0,
+        256,
+        512,
+        768,
+        1024
+      ]
     },
     {
       "kind": "advanced_guard",
@@ -597,7 +639,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        264,
+        476,
+        708,
+        1024
+      ],
+      "source_column_edges": [
+        0,
+        256,
+        512,
+        768,
+        1024
+      ]
     },
     {
       "kind": "specials",
@@ -709,7 +765,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        327,
+        640,
+        935,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        283,
+        627,
+        940,
+        1254
+      ]
     },
     {
       "kind": "special_effects",
@@ -821,7 +891,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        321,
+        611,
+        921,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        313,
+        632,
+        940,
+        1254
+      ]
     },
     {
       "kind": "intro_taunt_victory_defeat",
@@ -933,7 +1017,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        334,
+        635,
+        952,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        298,
+        627,
+        891,
+        1254
+      ]
     }
   ]
 }

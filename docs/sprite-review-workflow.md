@@ -103,3 +103,83 @@ Geometry audit (`scripts/audit-sprite-frame-geometry.py --character camus`) befo
 | detached edge residue | 33 | 6 |
 
 The remaining edge contacts are large effects (dash smoke, bat swing, throw arc) touching cell borders, which is acceptable, and the provisional run sheet.
+
+## Roster-wide application (2026-10-12, second pass)
+
+Every fighter showed the same two defect classes as Camus (body cut at a cell
+edge, detached residue in the neighbouring cell). The roster pass is fully
+scripted and repeatable:
+
+```sh
+for c in $(python3 -c "import json;print(' '.join(json.load(open('release-train.json')).get('roster', [])))" 2>/dev/null || echo bakunin hegel deleuze_guattari kierkegaard schmitt anselm diogenes leibniz aquinas aristotle camus foucault stirner kant marx machiavelli socrates nietzsche); do
+  pnpm sprites:audit -- --character $c --output-dir <evidence>/audit/$c
+  pnpm sprites:grid  -- --character $c --include-tuned --json > <evidence>/grid/$c.json
+done
+# apply edges only to sheets the audit flags; compensate hand-tuned offsets;
+# refuse sheets whose transparent-band layout contradicts the declared grid
+python3 scripts/build-character-animation-v2.py --character all
+python3 scripts/build-character-animation-v2.py --character all --check
+```
+
+`sprites:grid --include-tuned --compensate --write` keeps already-tuned frames
+pixel-stable (tested in `tests/test_build_source_edges.py`), so edge fixes never
+undo earlier manual calibration. `LAYOUT MISMATCH` in the grid report means the
+source is not the layout the curation declares (the Camus 037 case); those
+sheets need a different source, not edges.
+
+Fighters without `animation-v2.atlas.json` (Bakunin, Hegel) build their
+locomotion sheets from `CharacterSpec` defaults inside the builder. The audit
+now treats the builder script as their base authority, but explicit edges for
+those sheets require promoting them into a curation file first.
+
+## Where the validation heuristics should live
+
+Today the heuristics (ground band, body centre band, edge contact, detached
+components, near-duplicate frames, temporal registration shift, safe-delta
+proposals) are Python in `scripts/audit-sprite-frame-geometry.py`, operating on
+PNG pixels and the generated manifest. They are pure functions over
+`(pixels, frame rect, clip order)` and belong in `@arcade/runtime/sprites`,
+next to `inspectArcadeSpriteFrame` (which already computes opaque bounds,
+coverage, edge coverage and background-leak diagnostics) and
+`createArcadeSpriteFrameGeometry`.
+
+Recommended split:
+
+1. **`@arcade/runtime/sprites` (renderer-neutral):** add `auditArcadeSpriteClip(pixels, frames, options)` returning per-frame ground/body/feet metrics, edge contacts, detached edge components and per-clip discontinuity + registration proposals. Same thresholds as the Python tool (`ALPHA 16`, ground fraction 0.18, body band 0.15..0.78, 4-connectivity, <=128 px detached components within 8 px of an edge). Port the Python tests as fixtures so both implementations agree byte-for-byte on the same PNGs.
+2. **`@arcade/atlas-tools`:** `atlas-audit <subject>` CLI wrapping that function for CI and agents, emitting the same receipt schema the Python tool writes today, and `atlas-review` embedding the receipt into the bundle instead of requiring a sidecar `--receipt`.
+3. **Arcade Atlas Editor review workspace:** consume the runtime function live, so the anomaly queue, ground line and "current vs proposed" onion preview come from the same code path as CI, and add the `source-edges` and `cleanup-detached` patch change kinds described above.
+4. **In-game showcase (Ethic Brawl):** the existing AI showcase/spectator overlay can expose a "sprite review" detail level that draws the runtime's ground line, opaque bounds and the active clip's discontinuity flags over the live fighter. That gives gameplay-scale review (the thing the editor cannot show: real zoom, real floor, real opponent) without a second renderer.
+
+The Python tool then becomes the reference implementation and the builder's
+own regression guard; nothing in the game depends on it at runtime.
+
+### Roster pass result and what is left
+
+Edges were applied to every flagged sheet whose source layout matched its grid, with
+hand-tuned offsets compensated. Sheets whose widened cells held figures wider than
+the runtime cell failed the overflow guard and were reverted to their previous
+curation (they still need either a smaller nominal scale or manual review):
+
+- anselm: specials_4x4.png
+- aquinas: normal_attacks_4x4.png, mobility_throw_4x4.png, specials_4x4.png, special_effects_4x4.png
+- aristotle: normal_attacks_4x4.png
+- bakunin: intro_taunt_victory_defeat_4x4.png
+- deleuze_guattari: normal_attacks_4x4.png, damage_recovery_4x4.png, intro_taunt_victory_defeat_4x4.png
+- diogenes: normal_attacks_4x4.png, special_effects_4x4.png
+- foucault: damage_recovery_4x4.png
+- kant: normal_attacks_4x4.png, intro_taunt_victory_defeat_4x4.png
+- kierkegaard: normal_attacks_4x4.png, item_interactions_4x4.png
+- leibniz: idle_turn_4x4.png, normal_attacks_4x4.png
+- machiavelli: advanced_guard_4x4.png
+- marx: mobility_throw_4x4.png, advanced_guard_4x4.png, damage_recovery_4x4.png, specials_4x4.png
+- nietzsche: normal_attacks_4x4.png, mobility_throw_4x4.png
+- schmitt: idle_turn_4x4.png, walk_forward_backward_4x4.png, jump_land_recovery_4x4.png, lane_guard_crouch_4x4.png, mobility_throw_4x4.png, intro_taunt_victory_defeat_4x4.png
+- socrates: normal_attacks_4x4.png, mobility_throw_4x4.png
+- stirner: normal_attacks_4x4.png, mobility_throw_4x4.png, advanced_guard_4x4.png, specials_4x4.png, intro_taunt_victory_defeat_4x4.png
+
+Roster audit totals (frames): review 2555 -> 2378, body touching a cell edge
+1784 -> 1414, detached edge residue 810 -> 551. Edge contacts that remain are
+mostly full-width attacks and effects, plus sheets whose raw source has no
+transparent gap at all and so cannot be separated by edges. Those need
+re-rendering or the editor's per-frame crop tools. Camus and Machiavelli were
+already tuned and moved least. The Camus run sheet is still provisional.

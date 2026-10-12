@@ -370,7 +370,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        316,
+        597,
+        885,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        321,
+        647,
+        940,
+        1254
+      ]
     },
     {
       "kind": "advanced_guard",
@@ -482,7 +496,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        336,
+        629,
+        922,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ]
     },
     {
       "kind": "damage_recovery",
@@ -594,7 +622,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        332,
+        642,
+        910,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        328,
+        621,
+        937,
+        1254
+      ]
     },
     {
       "kind": "specials",
@@ -930,7 +972,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        338,
+        632,
+        957,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        305,
+        608,
+        921,
+        1254
+      ]
     }
   ]
 }

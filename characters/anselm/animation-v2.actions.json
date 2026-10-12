@@ -141,7 +141,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        342,
+        645,
+        922,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        305,
+        616,
+        962,
+        1254
+      ]
     },
     {
       "kind": "damage_recovery",
@@ -477,7 +491,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        301,
+        595,
+        919,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        283,
+        592,
+        921,
+        1254
+      ]
     }
   ]
 }

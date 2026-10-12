@@ -129,3 +129,56 @@ class ExplicitSourceEdgeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+PROPOSE_SCRIPT = ROOT / "scripts" / "propose-source-grid.py"
+PROPOSE_SPEC = importlib.util.spec_from_file_location("propose_source_grid_edges", PROPOSE_SCRIPT)
+if PROPOSE_SPEC is None or PROPOSE_SPEC.loader is None:
+    raise RuntimeError(f"Cannot import {PROPOSE_SCRIPT}")
+propose = importlib.util.module_from_spec(PROPOSE_SPEC)
+sys.modules[PROPOSE_SPEC.name] = propose
+PROPOSE_SPEC.loader.exec_module(propose)
+
+
+class CompensatedOffsetTests(unittest.TestCase):
+    """Moving slicing edges must not move an already hand-tuned runtime frame."""
+
+    def test_compensated_offsets_preserve_runtime_registration(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            source_path = Path(directory) / "tuned.png"
+            image = Image.new("RGBA", (SOURCE_SIZE, SOURCE_SIZE), (0, 0, 0, 0))
+            draw = ImageDraw.Draw(image)
+            # Small figures well inside every cell so both slicings contain them whole.
+            for row in range(4):
+                for column in range(4):
+                    left = column * NOMINAL_CELL + 40
+                    top = row * NOMINAL_CELL + 30
+                    draw.rectangle((left, top, left + 39, top + 59), fill=(40, 40, 40, 255))
+            image.save(source_path)
+            tuned_offsets = [[(index % 5) - 2, (index % 3) - 1] for index in range(16)]
+            raw_sheet = {
+                "source_grid": [4, 4],
+                "source_frames": list(range(16)),
+                "frame_offsets": [list(offset) for offset in tuned_offsets],
+            }
+            row_edges = [0, 140, 270, 395, SOURCE_SIZE]
+            column_edges = [0, 120, 262, 380, SOURCE_SIZE]
+            compensated = propose.compensated_offsets(raw_sheet, (SOURCE_SIZE, SOURCE_SIZE), row_edges, column_edges)
+
+            before, _ = builder.prepare_sheet(
+                source_path, spec_with(frame_offsets=tuple(tuple(o) for o in tuned_offsets))
+            )
+            after, _ = builder.prepare_sheet(
+                source_path,
+                spec_with(
+                    frame_offsets=tuple(tuple(o) for o in compensated),
+                    source_row_edges=tuple(row_edges),
+                    source_column_edges=tuple(column_edges),
+                ),
+            )
+            for frame in range(16):
+                row, column = divmod(frame, 4)
+                box = (column * 256, row * 256, column * 256 + 256, row * 256 + 256)
+                bounds_before = before.crop(box).getchannel("A").getbbox()
+                bounds_after = after.crop(box).getchannel("A").getbbox()
+                self.assertEqual(bounds_after, bounds_before, f"frame {frame} moved")

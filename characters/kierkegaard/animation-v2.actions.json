@@ -261,7 +261,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        342,
+        636,
+        899,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        319,
+        603,
+        936,
+        1254
+      ]
     },
     {
       "kind": "item_interactions",
@@ -597,7 +611,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        322,
+        623,
+        913,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        313,
+        609,
+        907,
+        1254
+      ]
     },
     {
       "kind": "specials",
@@ -709,7 +737,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        325,
+        629,
+        940,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        313,
+        627,
+        946,
+        1254
+      ]
     },
     {
       "kind": "special_effects",
@@ -821,7 +863,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        327,
+        627,
+        940,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        311,
+        629,
+        931,
+        1254
+      ]
     },
     {
       "kind": "intro_taunt_victory_defeat",
@@ -933,7 +989,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        315,
+        612,
+        915,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        304,
+        599,
+        903,
+        1254
+      ]
     }
   ]
 }

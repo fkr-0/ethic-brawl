@@ -22,6 +22,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
+BUILDER_SCRIPT = ROOT / "scripts" / "build-character-animation-v2.py"
 CELL_SIZE = 256
 ALPHA_THRESHOLD = 16
 GROUND_FRACTION = 0.18
@@ -710,6 +711,56 @@ def _duplicate_signals(masks: Sequence[np.ndarray]) -> list[dict[str, object]]:
     return output
 
 
+def _load_builder() -> object:
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location("sprite_animation_v2_builder_for_audit", BUILDER_SCRIPT)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"Cannot import {BUILDER_SCRIPT}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def builtin_base_authority(character: str) -> dict[str, object]:
+    """Project the builder's hard-coded base sheets as a read-only authority.
+
+    Fighters such as Bakunin and Hegel have no ``animation-v2.atlas.json``; their
+    locomotion sheets come from ``CharacterSpec`` defaults inside the builder.
+    The audit treats that script as the curation file so receipts stay
+    hash-guarded and proposals remain advisory.
+    """
+
+    builder = _load_builder()
+    character_spec = builder.CHARACTERS[character]  # type: ignore[attr-defined]
+    sheets: list[dict[str, object]] = []
+    for spec in builder.base_sheet_specs(character_spec):  # type: ignore[attr-defined]
+        sheet: dict[str, object] = {
+            "source": spec.source,
+            "output_suffix": spec.output_suffix,
+            "source_grid": [spec.source_columns, spec.source_rows],
+            "source_frames": list(spec.source_frames),
+            "frame_offsets": [list(offset) for offset in spec.frame_offsets],
+            "frame_scales": list(spec.frame_scales),
+            "clips": dict(spec.clips),
+            "builtin": True,
+        }
+        if spec.source_row_edges is not None:
+            sheet["source_row_edges"] = list(spec.source_row_edges)
+        if spec.source_column_edges is not None:
+            sheet["source_column_edges"] = list(spec.source_column_edges)
+        sheets.append(sheet)
+    return {
+        "authority": "base",
+        "path": BUILDER_SCRIPT,
+        "sha256": sha256(BUILDER_SCRIPT),
+        "document": {"builtin": True, "sheets": sheets},
+        "sheets": sheets,
+    }
+
+
 def load_curation_authorities(character: str) -> list[dict[str, object]]:
     """Load every canonical Animation-v2 transform authority for one fighter.
 
@@ -727,7 +778,7 @@ def load_curation_authorities(character: str) -> list[dict[str, object]]:
         path = ROOT / "characters" / character / filename
         if not path.is_file():
             if authority == "base":
-                raise SystemExit(f"Missing base curation: {path}")
+                authorities.append(builtin_base_authority(character))
             continue
         document = json.loads(path.read_text(encoding="utf-8"))
         sheets = document.get("sheets", [])

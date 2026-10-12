@@ -38,7 +38,7 @@
       "selection_manifest": "docs/prompts/fullset/manifest.json",
       "status": "source_curated"
     },
-    "sha256": "8c8be8d4bd7f4dbf8c1fcc37387016ba2185b151851551dd89aab00222b28928"
+    "sha256": "40aac9adab3038cfe38416ad77cee456aab195fc63b923727d328cbe3fd0accc"
   },
   "authored_frame_count": 208,
   "cell_size": [
@@ -69,7 +69,7 @@
       "selection_manifest": "docs/prompts/fullset/manifest.json",
       "status": "source_curated"
     },
-    "sha256": "4e106c6fd585465168a04a71603353c817a1601ec327149fbd69eb246ffd010b"
+    "sha256": "b85f62ce9a68f0e41fdc3efb5936c3e7e6c9c19f584921422de94dd270046c70"
   },
   "layout": "13 normalized 4x4 RGBA sheets, row-major",
   "runtime_note": "The legacy core sheet and optional extended sheet are appended by the runtime for missing authored states and combat fallback frames.",
@@ -215,6 +215,12 @@
             186
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            256,
+            256
+          ],
           "source_frame": 0,
           "visible_coverage": 0.2576
         },
@@ -233,6 +239,12 @@
             185
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            0,
+            256,
+            256
+          ],
           "source_frame": 1,
           "visible_coverage": 0.3917
         },
@@ -251,6 +263,12 @@
             186
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            0,
+            256,
+            256
+          ],
           "source_frame": 2,
           "visible_coverage": 0.3084
         },
@@ -269,6 +287,12 @@
             185
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            0,
+            256,
+            256
+          ],
           "source_frame": 3,
           "visible_coverage": 0.2451
         },
@@ -287,6 +311,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            256,
+            256,
+            256
+          ],
           "source_frame": 4,
           "visible_coverage": 0.2316
         },
@@ -305,6 +335,12 @@
             251
           ],
           "scale": 0.98,
+          "source_cell": [
+            256,
+            256,
+            256,
+            256
+          ],
           "source_frame": 5,
           "visible_coverage": 0.3373
         },
@@ -323,6 +359,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            256,
+            256,
+            256
+          ],
           "source_frame": 6,
           "visible_coverage": 0.2593
         },
@@ -341,6 +383,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            256,
+            256,
+            256
+          ],
           "source_frame": 7,
           "visible_coverage": 0.2203
         },
@@ -359,6 +407,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            512,
+            256,
+            256
+          ],
           "source_frame": 8,
           "visible_coverage": 0.233
         },
@@ -377,6 +431,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            512,
+            256,
+            256
+          ],
           "source_frame": 9,
           "visible_coverage": 0.3516
         },
@@ -395,6 +455,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            512,
+            256,
+            256
+          ],
           "source_frame": 10,
           "visible_coverage": 0.2868
         },
@@ -413,6 +479,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            512,
+            256,
+            256
+          ],
           "source_frame": 11,
           "visible_coverage": 0.2263
         },
@@ -431,6 +503,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            512,
+            256,
+            256
+          ],
           "source_frame": 11,
           "visible_coverage": 0.2263
         },
@@ -449,6 +527,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            512,
+            256,
+            256
+          ],
           "source_frame": 10,
           "visible_coverage": 0.2868
         },
@@ -467,6 +551,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            512,
+            256,
+            256
+          ],
           "source_frame": 9,
           "visible_coverage": 0.3516
         },
@@ -485,6 +575,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            512,
+            256,
+            256
+          ],
           "source_frame": 8,
           "visible_coverage": 0.233
         }
@@ -634,6 +730,12 @@
             205
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            256,
+            256
+          ],
           "source_frame": 0,
           "visible_coverage": 0.2968
         },
@@ -652,6 +754,12 @@
             205
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            0,
+            256,
+            256
+          ],
           "source_frame": 1,
           "visible_coverage": 0.4589
         },
@@ -670,6 +778,12 @@
             204
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            0,
+            256,
+            256
+          ],
           "source_frame": 2,
           "visible_coverage": 0.3036
         },
@@ -688,6 +802,12 @@
             205
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            0,
+            256,
+            256
+          ],
           "source_frame": 3,
           "visible_coverage": 0.2733
         },
@@ -706,6 +826,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            256,
+            256,
+            256
+          ],
           "source_frame": 4,
           "visible_coverage": 0.2924
         },
@@ -724,6 +850,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            256,
+            256,
+            256
+          ],
           "source_frame": 5,
           "visible_coverage": 0.4359
         },
@@ -742,6 +874,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            256,
+            256,
+            256
+          ],
           "source_frame": 6,
           "visible_coverage": 0.2998
         },
@@ -760,6 +898,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            256,
+            256,
+            256
+          ],
           "source_frame": 7,
           "visible_coverage": 0.2616
         },
@@ -778,6 +922,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            512,
+            256,
+            256
+          ],
           "source_frame": 8,
           "visible_coverage": 0.3052
         },
@@ -796,6 +946,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            512,
+            256,
+            256
+          ],
           "source_frame": 9,
           "visible_coverage": 0.4211
         },
@@ -814,6 +970,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            512,
+            256,
+            256
+          ],
           "source_frame": 10,
           "visible_coverage": 0.2797
         },
@@ -832,6 +994,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            512,
+            256,
+            256
+          ],
           "source_frame": 11,
           "visible_coverage": 0.2505
         },
@@ -850,6 +1018,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            512,
+            256,
+            256
+          ],
           "source_frame": 11,
           "visible_coverage": 0.2505
         },
@@ -868,6 +1042,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            512,
+            256,
+            256
+          ],
           "source_frame": 10,
           "visible_coverage": 0.2797
         },
@@ -886,6 +1066,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            512,
+            256,
+            256
+          ],
           "source_frame": 9,
           "visible_coverage": 0.4211
         },
@@ -904,6 +1090,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            512,
+            256,
+            256
+          ],
           "source_frame": 8,
           "visible_coverage": 0.3052
         }
@@ -1054,11 +1246,17 @@
           ],
           "opaque_bounds": [
             28,
-            62,
+            37,
             228,
             185
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            256,
+            281
+          ],
           "source_frame": 0,
           "visible_coverage": 0.2853
         },
@@ -1072,11 +1270,17 @@
           ],
           "opaque_bounds": [
             0,
-            62,
+            37,
             256,
             183
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            0,
+            256,
+            281
+          ],
           "source_frame": 1,
           "visible_coverage": 0.3759
         },
@@ -1090,11 +1294,17 @@
           ],
           "opaque_bounds": [
             0,
-            62,
+            37,
             256,
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            0,
+            256,
+            281
+          ],
           "source_frame": 2,
           "visible_coverage": 0.3104
         },
@@ -1108,11 +1318,17 @@
           ],
           "opaque_bounds": [
             0,
-            62,
+            37,
             179,
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            0,
+            256,
+            281
+          ],
           "source_frame": 3,
           "visible_coverage": 0.2623
         },
@@ -1126,11 +1342,17 @@
           ],
           "opaque_bounds": [
             23,
-            61,
+            35,
             233,
             185
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            281,
+            256,
+            257
+          ],
           "source_frame": 4,
           "visible_coverage": 0.3068
         },
@@ -1144,11 +1366,17 @@
           ],
           "opaque_bounds": [
             0,
-            61,
+            35,
             256,
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            281,
+            256,
+            257
+          ],
           "source_frame": 5,
           "visible_coverage": 0.3974
         },
@@ -1162,11 +1390,17 @@
           ],
           "opaque_bounds": [
             0,
-            60,
+            34,
             256,
             185
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            281,
+            256,
+            257
+          ],
           "source_frame": 6,
           "visible_coverage": 0.3378
         },
@@ -1180,11 +1414,17 @@
           ],
           "opaque_bounds": [
             0,
-            61,
+            35,
             177,
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            281,
+            256,
+            257
+          ],
           "source_frame": 7,
           "visible_coverage": 0.2735
         },
@@ -1198,11 +1438,17 @@
           ],
           "opaque_bounds": [
             18,
-            63,
+            33,
             238,
             193
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            538,
+            256,
+            260
+          ],
           "source_frame": 8,
           "visible_coverage": 0.3379
         },
@@ -1216,11 +1462,17 @@
           ],
           "opaque_bounds": [
             0,
-            64,
+            34,
             256,
             192
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            538,
+            256,
+            260
+          ],
           "source_frame": 9,
           "visible_coverage": 0.4238
         },
@@ -1234,11 +1486,17 @@
           ],
           "opaque_bounds": [
             0,
-            64,
+            34,
             256,
             191
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            538,
+            256,
+            260
+          ],
           "source_frame": 10,
           "visible_coverage": 0.314
         },
@@ -1252,11 +1510,17 @@
           ],
           "opaque_bounds": [
             0,
-            64,
+            34,
             164,
             191
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            538,
+            256,
+            260
+          ],
           "source_frame": 11,
           "visible_coverage": 0.2664
         },
@@ -1275,6 +1539,12 @@
             183
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            798,
+            256,
+            226
+          ],
           "source_frame": 12,
           "visible_coverage": 0.3204
         },
@@ -1293,6 +1563,12 @@
             183
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            798,
+            256,
+            226
+          ],
           "source_frame": 13,
           "visible_coverage": 0.363
         },
@@ -1311,6 +1587,12 @@
             181
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            798,
+            256,
+            226
+          ],
           "source_frame": 14,
           "visible_coverage": 0.328
         },
@@ -1329,14 +1611,27 @@
             182
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            798,
+            256,
+            226
+          ],
           "source_frame": 15,
           "visible_coverage": 0.159
         }
       ],
       "output": "assets/sprites/roster/schmitt/source/animation-v2/schmitt_run_start_loop_stop_4x4.png",
-      "output_sha256": "d333e362ebb331d5936e818bc98d527a84cead43dc0ecb164c019a77fac9e169",
+      "output_sha256": "e8edbfd21da4db357d10885b7cbf88c829eabcc461c6bcaaa7d9688260152940",
       "sheet_index": 2,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/selected/run_start_loop_stop_4x4.png",
+      "source_column_edges": [
+        0,
+        256,
+        512,
+        768,
+        1024
+      ],
       "source_frames": [
         0,
         1,
@@ -1358,6 +1653,13 @@
       "source_grid": [
         4,
         4
+      ],
+      "source_row_edges": [
+        0,
+        281,
+        538,
+        798,
+        1024
       ],
       "source_sha256": "f4adafa5e1d116c42d202a46224a002df903f50e466208af8d4eb9b3a4b46306"
     },
@@ -1490,6 +1792,12 @@
             140
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            256,
+            256
+          ],
           "source_frame": 0,
           "visible_coverage": 0.2137
         },
@@ -1508,6 +1816,12 @@
             161
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            0,
+            256,
+            256
+          ],
           "source_frame": 1,
           "visible_coverage": 0.3324
         },
@@ -1526,6 +1840,12 @@
             203
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            0,
+            256,
+            256
+          ],
           "source_frame": 2,
           "visible_coverage": 0.288
         },
@@ -1544,6 +1864,12 @@
             154
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            0,
+            256,
+            256
+          ],
           "source_frame": 3,
           "visible_coverage": 0.2174
         },
@@ -1562,6 +1888,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            256,
+            256,
+            256
+          ],
           "source_frame": 4,
           "visible_coverage": 0.2817
         },
@@ -1580,6 +1912,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            256,
+            256,
+            256
+          ],
           "source_frame": 5,
           "visible_coverage": 0.3546
         },
@@ -1598,6 +1936,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            256,
+            256,
+            256
+          ],
           "source_frame": 6,
           "visible_coverage": 0.2511
         },
@@ -1616,6 +1960,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            256,
+            256,
+            256
+          ],
           "source_frame": 7,
           "visible_coverage": 0.2198
         },
@@ -1634,6 +1984,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            512,
+            256,
+            256
+          ],
           "source_frame": 8,
           "visible_coverage": 0.2581
         },
@@ -1652,6 +2008,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            512,
+            256,
+            256
+          ],
           "source_frame": 9,
           "visible_coverage": 0.3541
         },
@@ -1670,6 +2032,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            512,
+            256,
+            256
+          ],
           "source_frame": 10,
           "visible_coverage": 0.2861
         },
@@ -1688,6 +2056,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            512,
+            256,
+            256
+          ],
           "source_frame": 11,
           "visible_coverage": 0.2228
         },
@@ -1706,6 +2080,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            512,
+            256,
+            256
+          ],
           "source_frame": 11,
           "visible_coverage": 0.2228
         },
@@ -1724,6 +2104,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            512,
+            256,
+            256
+          ],
           "source_frame": 10,
           "visible_coverage": 0.2861
         },
@@ -1742,6 +2128,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            512,
+            256,
+            256
+          ],
           "source_frame": 9,
           "visible_coverage": 0.3541
         },
@@ -1760,6 +2152,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            512,
+            256,
+            256
+          ],
           "source_frame": 8,
           "visible_coverage": 0.2581
         }
@@ -1921,6 +2319,12 @@
             187
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            256,
+            256
+          ],
           "source_frame": 0,
           "visible_coverage": 0.2507
         },
@@ -1939,6 +2343,12 @@
             185
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            0,
+            256,
+            256
+          ],
           "source_frame": 1,
           "visible_coverage": 0.3812
         },
@@ -1957,6 +2367,12 @@
             185
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            0,
+            256,
+            256
+          ],
           "source_frame": 2,
           "visible_coverage": 0.3236
         },
@@ -1975,6 +2391,12 @@
             185
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            0,
+            256,
+            256
+          ],
           "source_frame": 3,
           "visible_coverage": 0.2508
         },
@@ -1993,6 +2415,12 @@
             255
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            256,
+            256,
+            256
+          ],
           "source_frame": 4,
           "visible_coverage": 0.3068
         },
@@ -2011,6 +2439,12 @@
             255
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            256,
+            256,
+            256
+          ],
           "source_frame": 5,
           "visible_coverage": 0.4029
         },
@@ -2029,6 +2463,12 @@
             255
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            256,
+            256,
+            256
+          ],
           "source_frame": 6,
           "visible_coverage": 0.3062
         },
@@ -2047,6 +2487,12 @@
             255
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            256,
+            256,
+            256
+          ],
           "source_frame": 7,
           "visible_coverage": 0.2624
         },
@@ -2065,6 +2511,12 @@
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            512,
+            256,
+            256
+          ],
           "source_frame": 8,
           "visible_coverage": 0.2572
         },
@@ -2083,6 +2535,12 @@
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            512,
+            256,
+            256
+          ],
           "source_frame": 9,
           "visible_coverage": 0.3881
         },
@@ -2101,6 +2559,12 @@
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            512,
+            256,
+            256
+          ],
           "source_frame": 10,
           "visible_coverage": 0.2935
         },
@@ -2119,6 +2583,12 @@
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            512,
+            256,
+            256
+          ],
           "source_frame": 11,
           "visible_coverage": 0.2348
         },
@@ -2137,6 +2607,12 @@
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            512,
+            256,
+            256
+          ],
           "source_frame": 8,
           "visible_coverage": 0.2572
         },
@@ -2155,6 +2631,12 @@
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            512,
+            256,
+            256
+          ],
           "source_frame": 9,
           "visible_coverage": 0.3881
         },
@@ -2173,6 +2655,12 @@
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            512,
+            256,
+            256
+          ],
           "source_frame": 10,
           "visible_coverage": 0.2935
         },
@@ -2191,6 +2679,12 @@
             184
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            512,
+            256,
+            256
+          ],
           "source_frame": 11,
           "visible_coverage": 0.2348
         }
@@ -2346,12 +2840,18 @@
             0
           ],
           "opaque_bounds": [
-            59,
-            39,
+            60,
+            45,
             159,
             193
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            253,
+            250
+          ],
           "source_frame": 0,
           "visible_coverage": 0.2256
         },
@@ -2364,12 +2864,18 @@
             0
           ],
           "opaque_bounds": [
-            22,
-            39,
+            23,
+            45,
             209,
             193
           ],
           "scale": 1.0,
+          "source_cell": [
+            253,
+            0,
+            259,
+            250
+          ],
           "source_frame": 1,
           "visible_coverage": 0.2354
         },
@@ -2382,14 +2888,20 @@
             0
           ],
           "opaque_bounds": [
-            6,
-            39,
-            250,
+            20,
+            45,
+            192,
             194
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            0,
+            228,
+            250
+          ],
           "source_frame": 2,
-          "visible_coverage": 0.2327
+          "visible_coverage": 0.229
         },
         {
           "background_mode": "background-aware",
@@ -2400,14 +2912,20 @@
             0
           ],
           "opaque_bounds": [
-            0,
-            41,
-            146,
+            1,
+            47,
+            159,
             192
           ],
           "scale": 1.0,
+          "source_cell": [
+            740,
+            0,
+            284,
+            250
+          ],
           "source_frame": 3,
-          "visible_coverage": 0.2245
+          "visible_coverage": 0.2282
         },
         {
           "background_mode": "background-aware",
@@ -2418,12 +2936,18 @@
             0
           ],
           "opaque_bounds": [
-            63,
-            23,
+            64,
+            34,
             166,
             200
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            250,
+            253,
+            251
+          ],
           "source_frame": 4,
           "visible_coverage": 0.2536
         },
@@ -2437,11 +2961,21 @@
           ],
           "opaque_bounds": [
             28,
-            11,
+            22,
             228,
             212
           ],
+          "overflow_shift": [
+            -1,
+            0
+          ],
           "scale": 1.0,
+          "source_cell": [
+            253,
+            250,
+            259,
+            251
+          ],
           "source_frame": 5,
           "visible_coverage": 0.2409
         },
@@ -2454,14 +2988,20 @@
             0
           ],
           "opaque_bounds": [
-            0,
-            27,
-            256,
+            14,
+            38,
+            210,
             196
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            250,
+            228,
+            251
+          ],
           "source_frame": 6,
-          "visible_coverage": 0.2969
+          "visible_coverage": 0.2945
         },
         {
           "background_mode": "background-aware",
@@ -2472,14 +3012,20 @@
             0
           ],
           "opaque_bounds": [
-            0,
-            23,
-            150,
+            4,
+            34,
+            160,
             200
           ],
           "scale": 1.0,
+          "source_cell": [
+            740,
+            250,
+            284,
+            251
+          ],
           "source_frame": 7,
-          "visible_coverage": 0.2509
+          "visible_coverage": 0.2533
         },
         {
           "background_mode": "background-aware",
@@ -2490,14 +3036,20 @@
             0
           ],
           "opaque_bounds": [
-            56,
-            12,
+            57,
+            40,
             153,
-            244
+            201
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            501,
+            253,
+            239
+          ],
           "source_frame": 8,
-          "visible_coverage": 0.2394
+          "visible_coverage": 0.2346
         },
         {
           "background_mode": "background-aware",
@@ -2509,13 +3061,23 @@
           ],
           "opaque_bounds": [
             41,
-            13,
+            41,
             215,
-            243
+            200
+          ],
+          "overflow_shift": [
+            -1,
+            0
           ],
           "scale": 1.0,
+          "source_cell": [
+            253,
+            501,
+            259,
+            239
+          ],
           "source_frame": 9,
-          "visible_coverage": 0.2937
+          "visible_coverage": 0.2894
         },
         {
           "background_mode": "background-aware",
@@ -2526,14 +3088,20 @@
             0
           ],
           "opaque_bounds": [
-            0,
-            12,
-            256,
-            244
+            14,
+            40,
+            213,
+            202
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            501,
+            228,
+            239
+          ],
           "source_frame": 10,
-          "visible_coverage": 0.2615
+          "visible_coverage": 0.2558
         },
         {
           "background_mode": "background-aware",
@@ -2544,14 +3112,20 @@
             0
           ],
           "opaque_bounds": [
-            0,
-            12,
-            162,
-            244
+            6,
+            40,
+            170,
+            201
           ],
           "scale": 1.0,
+          "source_cell": [
+            740,
+            501,
+            284,
+            239
+          ],
           "source_frame": 11,
-          "visible_coverage": 0.2715
+          "visible_coverage": 0.2687
         },
         {
           "background_mode": "background-aware",
@@ -2562,14 +3136,24 @@
             0
           ],
           "opaque_bounds": [
-            79,
+            80,
             0,
             144,
-            191
+            204
+          ],
+          "overflow_shift": [
+            0,
+            13
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            740,
+            253,
+            284
+          ],
           "source_frame": 12,
-          "visible_coverage": 0.212
+          "visible_coverage": 0.2167
         },
         {
           "background_mode": "background-aware",
@@ -2580,14 +3164,24 @@
             0
           ],
           "opaque_bounds": [
-            41,
+            42,
             0,
             198,
-            192
+            202
+          ],
+          "overflow_shift": [
+            0,
+            10
           ],
           "scale": 1.0,
+          "source_cell": [
+            253,
+            740,
+            259,
+            284
+          ],
           "source_frame": 13,
-          "visible_coverage": 0.2332
+          "visible_coverage": 0.2374
         },
         {
           "background_mode": "background-aware",
@@ -2598,14 +3192,24 @@
             0
           ],
           "opaque_bounds": [
-            3,
+            17,
             0,
-            253,
-            190
+            196,
+            174
+          ],
+          "overflow_shift": [
+            0,
+            9
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            740,
+            228,
+            284
+          ],
           "source_frame": 14,
-          "visible_coverage": 0.2578
+          "visible_coverage": 0.2611
         },
         {
           "background_mode": "background-aware",
@@ -2616,20 +3220,37 @@
             0
           ],
           "opaque_bounds": [
+            12,
             0,
+            174,
+            202
+          ],
+          "overflow_shift": [
             0,
-            172,
-            190
+            12
           ],
           "scale": 1.0,
+          "source_cell": [
+            740,
+            740,
+            284,
+            284
+          ],
           "source_frame": 15,
-          "visible_coverage": 0.2544
+          "visible_coverage": 0.2596
         }
       ],
       "output": "assets/sprites/roster/schmitt/source/animation-v2/schmitt_normal_attacks_4x4.png",
-      "output_sha256": "1ca3cd96addbffd2f73a1da801a62c3ff9add4d6164c9a879be2c377feb542f5",
+      "output_sha256": "775ef72d4eaa601df8b21aa50c3b5787415480567f8c291f628cbcfdbc36ed53",
       "sheet_index": 5,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/selected/normal_attacks_4x4.png",
+      "source_column_edges": [
+        0,
+        253,
+        512,
+        740,
+        1024
+      ],
       "source_frames": [
         0,
         1,
@@ -2651,6 +3272,13 @@
       "source_grid": [
         4,
         4
+      ],
+      "source_row_edges": [
+        0,
+        250,
+        501,
+        740,
+        1024
       ],
       "source_sha256": "ba03850f5d01a3e5d4de0400cffa17584892b6e0fca73b33ddaabbe341812685"
     },
@@ -2783,6 +3411,12 @@
             219
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            313,
+            313
+          ],
           "source_frame": 0,
           "visible_coverage": 0.3371
         },
@@ -2801,6 +3435,12 @@
             190
           ],
           "scale": 1.0,
+          "source_cell": [
+            313,
+            0,
+            314,
+            313
+          ],
           "source_frame": 1,
           "visible_coverage": 0.3063
         },
@@ -2819,6 +3459,12 @@
             175
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            0,
+            313,
+            313
+          ],
           "source_frame": 2,
           "visible_coverage": 0.3065
         },
@@ -2837,6 +3483,12 @@
             174
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            0,
+            314,
+            313
+          ],
           "source_frame": 3,
           "visible_coverage": 0.2898
         },
@@ -2855,6 +3507,12 @@
             201
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            313,
+            313,
+            314
+          ],
           "source_frame": 4,
           "visible_coverage": 0.2903
         },
@@ -2873,6 +3531,12 @@
             187
           ],
           "scale": 1.0,
+          "source_cell": [
+            313,
+            313,
+            314,
+            314
+          ],
           "source_frame": 5,
           "visible_coverage": 0.258
         },
@@ -2891,6 +3555,12 @@
             165
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            313,
+            313,
+            314
+          ],
           "source_frame": 6,
           "visible_coverage": 0.2465
         },
@@ -2909,6 +3579,12 @@
             195
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            313,
+            314,
+            314
+          ],
           "source_frame": 7,
           "visible_coverage": 0.286
         },
@@ -2927,6 +3603,12 @@
             161
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            627,
+            313,
+            313
+          ],
           "source_frame": 8,
           "visible_coverage": 0.2702
         },
@@ -2945,6 +3627,12 @@
             130
           ],
           "scale": 1.0,
+          "source_cell": [
+            313,
+            627,
+            314,
+            313
+          ],
           "source_frame": 9,
           "visible_coverage": 0.1811
         },
@@ -2963,6 +3651,12 @@
             125
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            627,
+            313,
+            313
+          ],
           "source_frame": 10,
           "visible_coverage": 0.2482
         },
@@ -2981,6 +3675,12 @@
             197
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            627,
+            314,
+            313
+          ],
           "source_frame": 11,
           "visible_coverage": 0.2611
         },
@@ -2999,6 +3699,12 @@
             201
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            940,
+            313,
+            314
+          ],
           "source_frame": 12,
           "visible_coverage": 0.306
         },
@@ -3017,6 +3723,12 @@
             194
           ],
           "scale": 1.0,
+          "source_cell": [
+            313,
+            940,
+            314,
+            314
+          ],
           "source_frame": 13,
           "visible_coverage": 0.159
         },
@@ -3035,6 +3747,12 @@
             189
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            940,
+            313,
+            314
+          ],
           "source_frame": 14,
           "visible_coverage": 0.1769
         },
@@ -3053,6 +3771,12 @@
             203
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            940,
+            314,
+            314
+          ],
           "source_frame": 15,
           "visible_coverage": 0.276
         }
@@ -3208,14 +3932,20 @@
             0
           ],
           "opaque_bounds": [
-            45,
-            110,
+            40,
+            91,
             210,
-            146
+            149
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            326,
+            337
+          ],
           "source_frame": 0,
-          "visible_coverage": 0.1414
+          "visible_coverage": 0.2642
         },
         {
           "background_mode": "background-aware",
@@ -3226,14 +3956,20 @@
             0
           ],
           "opaque_bounds": [
-            29,
-            100,
+            23,
+            80,
             208,
-            156
+            158
           ],
           "scale": 1.0,
+          "source_cell": [
+            326,
+            0,
+            301,
+            337
+          ],
           "source_frame": 1,
-          "visible_coverage": 0.1526
+          "visible_coverage": 0.2854
         },
         {
           "background_mode": "background-aware",
@@ -3244,14 +3980,20 @@
             0
           ],
           "opaque_bounds": [
-            44,
-            47,
-            133,
-            209
+            40,
+            28,
+            132,
+            210
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            0,
+            323,
+            337
+          ],
           "source_frame": 2,
-          "visible_coverage": 0.1774
+          "visible_coverage": 0.3023
         },
         {
           "background_mode": "background-aware",
@@ -3262,14 +4004,20 @@
             0
           ],
           "opaque_bounds": [
-            42,
-            44,
-            122,
-            212
+            37,
+            22,
+            124,
+            216
           ],
           "scale": 1.0,
+          "source_cell": [
+            950,
+            0,
+            304,
+            337
+          ],
           "source_frame": 3,
-          "visible_coverage": 0.1769
+          "visible_coverage": 0.3016
         },
         {
           "background_mode": "background-aware",
@@ -3280,14 +4028,20 @@
             0
           ],
           "opaque_bounds": [
-            29,
-            0,
-            223,
-            256
+            24,
+            46,
+            160,
+            203
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            337,
+            326,
+            277
+          ],
           "source_frame": 4,
-          "visible_coverage": 0.1882
+          "visible_coverage": 0.3101
         },
         {
           "background_mode": "background-aware",
@@ -3298,14 +4052,20 @@
             0
           ],
           "opaque_bounds": [
-            28,
-            0,
-            228,
-            238
+            21,
+            49,
+            229,
+            200
           ],
           "scale": 1.0,
+          "source_cell": [
+            326,
+            337,
+            301,
+            277
+          ],
           "source_frame": 5,
-          "visible_coverage": 0.1605
+          "visible_coverage": 0.3059
         },
         {
           "background_mode": "background-aware",
@@ -3317,13 +4077,23 @@
           ],
           "opaque_bounds": [
             0,
-            0,
+            53,
             207,
-            238
+            196
+          ],
+          "overflow_shift": [
+            4,
+            0
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            337,
+            323,
+            277
+          ],
           "source_frame": 6,
-          "visible_coverage": 0.1929
+          "visible_coverage": 0.2967
         },
         {
           "background_mode": "background-aware",
@@ -3334,14 +4104,20 @@
             0
           ],
           "opaque_bounds": [
-            42,
-            0,
+            38,
+            54,
             122,
-            238
+            195
           ],
           "scale": 1.0,
+          "source_cell": [
+            950,
+            337,
+            304,
+            277
+          ],
           "source_frame": 7,
-          "visible_coverage": 0.1686
+          "visible_coverage": 0.2656
         },
         {
           "background_mode": "background-aware",
@@ -3352,14 +4128,20 @@
             0
           ],
           "opaque_bounds": [
-            47,
-            0,
+            42,
+            22,
             136,
-            256
+            223
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            614,
+            326,
+            296
+          ],
           "source_frame": 8,
-          "visible_coverage": 0.2999
+          "visible_coverage": 0.2969
         },
         {
           "background_mode": "background-aware",
@@ -3370,12 +4152,18 @@
             0
           ],
           "opaque_bounds": [
-            51,
-            20,
-            119,
-            200
+            45,
+            44,
+            120,
+            201
           ],
           "scale": 1.0,
+          "source_cell": [
+            326,
+            614,
+            301,
+            296
+          ],
           "source_frame": 9,
           "visible_coverage": 0.2462
         },
@@ -3388,14 +4176,20 @@
             0
           ],
           "opaque_bounds": [
-            20,
-            15,
-            214,
+            16,
+            40,
+            213,
             205
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            614,
+            323,
+            296
+          ],
           "source_frame": 10,
-          "visible_coverage": 0.3234
+          "visible_coverage": 0.3212
         },
         {
           "background_mode": "background-aware",
@@ -3406,14 +4200,20 @@
             0
           ],
           "opaque_bounds": [
-            38,
-            19,
-            118,
-            237
+            33,
+            43,
+            119,
+            202
           ],
           "scale": 1.0,
+          "source_cell": [
+            950,
+            614,
+            304,
+            296
+          ],
           "source_frame": 11,
-          "visible_coverage": 0.2754
+          "visible_coverage": 0.276
         },
         {
           "background_mode": "background-aware",
@@ -3424,14 +4224,24 @@
             0
           ],
           "opaque_bounds": [
-            42,
+            37,
             0,
-            149,
-            202
+            150,
+            214
+          ],
+          "overflow_shift": [
+            0,
+            12
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            910,
+            326,
+            344
+          ],
           "source_frame": 12,
-          "visible_coverage": 0.3271
+          "visible_coverage": 0.331
         },
         {
           "background_mode": "background-aware",
@@ -3442,14 +4252,20 @@
             0
           ],
           "opaque_bounds": [
-            22,
+            16,
             1,
             234,
             201
           ],
           "scale": 1.0,
+          "source_cell": [
+            326,
+            910,
+            301,
+            344
+          ],
           "source_frame": 13,
-          "visible_coverage": 0.3395
+          "visible_coverage": 0.3387
         },
         {
           "background_mode": "background-aware",
@@ -3465,9 +4281,19 @@
             234,
             201
           ],
+          "overflow_shift": [
+            4,
+            0
+          ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            910,
+            323,
+            344
+          ],
           "source_frame": 14,
-          "visible_coverage": 0.3139
+          "visible_coverage": 0.3146
         },
         {
           "background_mode": "background-aware",
@@ -3478,20 +4304,37 @@
             0
           ],
           "opaque_bounds": [
-            40,
+            36,
             0,
-            117,
-            202
+            116,
+            205
+          ],
+          "overflow_shift": [
+            0,
+            3
           ],
           "scale": 1.0,
+          "source_cell": [
+            950,
+            910,
+            304,
+            344
+          ],
           "source_frame": 15,
-          "visible_coverage": 0.2761
+          "visible_coverage": 0.2768
         }
       ],
       "output": "assets/sprites/roster/schmitt/source/animation-v2/schmitt_item_interactions_4x4.png",
-      "output_sha256": "ce897d07874f2dc997ff69ccca784c18587138855562ad167497316b80f30310",
+      "output_sha256": "007c4541bcfb07afd6a8ccd0835d608aba1c5a61d3725917239724bc4fdde718",
       "sheet_index": 7,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/selected/item_interactions_4x4.png",
+      "source_column_edges": [
+        0,
+        326,
+        627,
+        950,
+        1254
+      ],
       "source_frames": [
         0,
         1,
@@ -3513,6 +4356,13 @@
       "source_grid": [
         4,
         4
+      ],
+      "source_row_edges": [
+        0,
+        337,
+        614,
+        910,
+        1254
       ],
       "source_sha256": "7db414fe2211b6dd5b5669033ef406960a53d7216ad00858d72444ecaf6c930c"
     },
@@ -3639,14 +4489,20 @@
             0
           ],
           "opaque_bounds": [
-            41,
-            39,
-            140,
+            42,
+            43,
+            139,
             198
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            310,
+            309
+          ],
           "source_frame": 0,
-          "visible_coverage": 0.2566
+          "visible_coverage": 0.2556
         },
         {
           "background_mode": "background-aware",
@@ -3657,14 +4513,20 @@
             0
           ],
           "opaque_bounds": [
-            24,
-            40,
-            177,
-            197
+            26,
+            43,
+            176,
+            198
           ],
           "scale": 1.0,
+          "source_cell": [
+            310,
+            0,
+            317,
+            309
+          ],
           "source_frame": 1,
-          "visible_coverage": 0.2686
+          "visible_coverage": 0.2677
         },
         {
           "background_mode": "background-aware",
@@ -3676,13 +4538,19 @@
           ],
           "opaque_bounds": [
             24,
-            33,
-            179,
+            37,
+            178,
             203
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            0,
+            313,
+            309
+          ],
           "source_frame": 2,
-          "visible_coverage": 0.2524
+          "visible_coverage": 0.2506
         },
         {
           "background_mode": "background-aware",
@@ -3694,13 +4562,19 @@
           ],
           "opaque_bounds": [
             20,
-            40,
+            43,
             140,
-            197
+            198
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            0,
+            314,
+            309
+          ],
           "source_frame": 3,
-          "visible_coverage": 0.2555
+          "visible_coverage": 0.2557
         },
         {
           "background_mode": "background-aware",
@@ -3711,14 +4585,20 @@
             0
           ],
           "opaque_bounds": [
-            34,
-            29,
-            166,
+            35,
+            39,
+            167,
             195
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            309,
+            310,
+            306
+          ],
           "source_frame": 4,
-          "visible_coverage": 0.2705
+          "visible_coverage": 0.2712
         },
         {
           "background_mode": "background-aware",
@@ -3729,14 +4609,20 @@
             0
           ],
           "opaque_bounds": [
-            6,
-            20,
+            7,
+            30,
             243,
             204
           ],
           "scale": 1.0,
+          "source_cell": [
+            310,
+            309,
+            317,
+            306
+          ],
           "source_frame": 5,
-          "visible_coverage": 0.2973
+          "visible_coverage": 0.2967
         },
         {
           "background_mode": "background-aware",
@@ -3748,13 +4634,19 @@
           ],
           "opaque_bounds": [
             5,
-            13,
+            23,
             215,
             211
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            309,
+            313,
+            306
+          ],
           "source_frame": 6,
-          "visible_coverage": 0.3058
+          "visible_coverage": 0.3052
         },
         {
           "background_mode": "background-aware",
@@ -3766,13 +4658,19 @@
           ],
           "opaque_bounds": [
             23,
-            28,
+            38,
             140,
             197
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            309,
+            314,
+            306
+          ],
           "source_frame": 7,
-          "visible_coverage": 0.2572
+          "visible_coverage": 0.2563
         },
         {
           "background_mode": "background-aware",
@@ -3783,14 +4681,20 @@
             0
           ],
           "opaque_bounds": [
-            31,
-            12,
-            217,
-            244
+            32,
+            56,
+            216,
+            190
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            615,
+            310,
+            272
+          ],
           "source_frame": 8,
-          "visible_coverage": 0.2795
+          "visible_coverage": 0.2783
         },
         {
           "background_mode": "background-aware",
@@ -3801,14 +4705,20 @@
             0
           ],
           "opaque_bounds": [
-            7,
-            13,
-            202,
-            243
+            10,
+            56,
+            177,
+            191
           ],
           "scale": 1.0,
+          "source_cell": [
+            310,
+            615,
+            317,
+            272
+          ],
           "source_frame": 9,
-          "visible_coverage": 0.2932
+          "visible_coverage": 0.2633
         },
         {
           "background_mode": "background-aware",
@@ -3820,13 +4730,19 @@
           ],
           "opaque_bounds": [
             27,
-            13,
-            192,
-            243
+            57,
+            155,
+            190
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            615,
+            313,
+            272
+          ],
           "source_frame": 10,
-          "visible_coverage": 0.2517
+          "visible_coverage": 0.2492
         },
         {
           "background_mode": "background-aware",
@@ -3838,13 +4754,19 @@
           ],
           "opaque_bounds": [
             11,
-            34,
+            77,
             141,
             169
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            615,
+            314,
+            272
+          ],
           "source_frame": 11,
-          "visible_coverage": 0.237
+          "visible_coverage": 0.2371
         },
         {
           "background_mode": "background-aware",
@@ -3855,14 +4777,24 @@
             0
           ],
           "opaque_bounds": [
-            29,
+            30,
             0,
             157,
-            203
+            212
+          ],
+          "overflow_shift": [
+            0,
+            9
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            887,
+            310,
+            367
+          ],
           "source_frame": 12,
-          "visible_coverage": 0.2862
+          "visible_coverage": 0.2875
         },
         {
           "background_mode": "background-aware",
@@ -3873,14 +4805,24 @@
             0
           ],
           "opaque_bounds": [
-            3,
+            4,
             0,
-            253,
-            203
+            252,
+            237
+          ],
+          "overflow_shift": [
+            -1,
+            34
           ],
           "scale": 1.0,
+          "source_cell": [
+            310,
+            887,
+            317,
+            367
+          ],
           "source_frame": 13,
-          "visible_coverage": 0.4202
+          "visible_coverage": 0.5937
         },
         {
           "background_mode": "background-aware",
@@ -3894,11 +4836,21 @@
             0,
             0,
             255,
-            202
+            224
+          ],
+          "overflow_shift": [
+            0,
+            22
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            887,
+            313,
+            367
+          ],
           "source_frame": 14,
-          "visible_coverage": 0.3699
+          "visible_coverage": 0.3717
         },
         {
           "background_mode": "background-aware",
@@ -3915,14 +4867,27 @@
             198
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            887,
+            314,
+            367
+          ],
           "source_frame": 15,
-          "visible_coverage": 0.2605
+          "visible_coverage": 0.2603
         }
       ],
       "output": "assets/sprites/roster/schmitt/source/animation-v2/schmitt_advanced_guard_4x4.png",
-      "output_sha256": "6b7c946a26d15e401355e47921f9bb12f31b6b54dd6bf5a9e3a0023353cddf17",
+      "output_sha256": "ee9d3c0888fbe71473f794b728ecb7cb0c04c22c9c0e47f0272efa18c4a0190b",
       "sheet_index": 8,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/selected/guard_parry_break_4x4.png",
+      "source_column_edges": [
+        0,
+        310,
+        627,
+        940,
+        1254
+      ],
       "source_frames": [
         0,
         1,
@@ -3944,6 +4909,13 @@
       "source_grid": [
         4,
         4
+      ],
+      "source_row_edges": [
+        0,
+        309,
+        615,
+        887,
+        1254
       ],
       "source_sha256": "0b6a53c1eb39aef1671b5c6f9d6265fab34d99491cf9b72f01e45112fa0b3d14"
     },
@@ -4070,14 +5042,20 @@
             0
           ],
           "opaque_bounds": [
-            62,
-            33,
-            178,
-            214
+            57,
+            30,
+            177,
+            213
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            325,
+            318
+          ],
           "source_frame": 0,
-          "visible_coverage": 0.3391
+          "visible_coverage": 0.3374
         },
         {
           "background_mode": "background-aware",
@@ -4088,14 +5066,20 @@
             0
           ],
           "opaque_bounds": [
-            60,
-            43,
+            66,
+            39,
             161,
             204
           ],
           "scale": 1.0,
+          "source_cell": [
+            325,
+            0,
+            274,
+            318
+          ],
           "source_frame": 1,
-          "visible_coverage": 0.3034
+          "visible_coverage": 0.3028
         },
         {
           "background_mode": "background-aware",
@@ -4106,14 +5090,20 @@
             0
           ],
           "opaque_bounds": [
-            35,
-            70,
-            148,
+            56,
+            66,
+            147,
             178
           ],
           "scale": 1.0,
+          "source_cell": [
+            599,
+            0,
+            318,
+            318
+          ],
           "source_frame": 2,
-          "visible_coverage": 0.2681
+          "visible_coverage": 0.266
         },
         {
           "background_mode": "background-aware",
@@ -4124,14 +5114,20 @@
             0
           ],
           "opaque_bounds": [
-            23,
-            50,
+            32,
+            46,
             142,
             199
           ],
           "scale": 1.0,
+          "source_cell": [
+            917,
+            0,
+            337,
+            318
+          ],
           "source_frame": 3,
-          "visible_coverage": 0.2841
+          "visible_coverage": 0.2848
         },
         {
           "background_mode": "background-aware",
@@ -4142,14 +5138,20 @@
             0
           ],
           "opaque_bounds": [
-            24,
-            15,
+            19,
+            18,
             230,
             220
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            318,
+            325,
+            305
+          ],
           "source_frame": 4,
-          "visible_coverage": 0.3579
+          "visible_coverage": 0.3585
         },
         {
           "background_mode": "background-aware",
@@ -4160,14 +5162,20 @@
             0
           ],
           "opaque_bounds": [
-            61,
-            74,
+            67,
+            77,
             156,
             161
           ],
           "scale": 1.0,
+          "source_cell": [
+            325,
+            318,
+            274,
+            305
+          ],
           "source_frame": 5,
-          "visible_coverage": 0.26
+          "visible_coverage": 0.2608
         },
         {
           "background_mode": "background-aware",
@@ -4178,14 +5186,20 @@
             0
           ],
           "opaque_bounds": [
-            14,
-            57,
-            216,
+            35,
+            60,
+            215,
             178
           ],
           "scale": 1.0,
+          "source_cell": [
+            599,
+            318,
+            318,
+            305
+          ],
           "source_frame": 6,
-          "visible_coverage": 0.3152
+          "visible_coverage": 0.3149
         },
         {
           "background_mode": "background-aware",
@@ -4196,14 +5210,20 @@
             0
           ],
           "opaque_bounds": [
-            21,
-            61,
+            30,
+            64,
             162,
             174
           ],
           "scale": 1.0,
+          "source_cell": [
+            917,
+            318,
+            337,
+            305
+          ],
           "source_frame": 7,
-          "visible_coverage": 0.2749
+          "visible_coverage": 0.2753
         },
         {
           "background_mode": "background-aware",
@@ -4214,14 +5234,20 @@
             0
           ],
           "opaque_bounds": [
-            30,
-            15,
-            206,
+            25,
+            39,
+            205,
             182
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            623,
+            325,
+            288
+          ],
           "source_frame": 8,
-          "visible_coverage": 0.339
+          "visible_coverage": 0.3369
         },
         {
           "background_mode": "background-aware",
@@ -4232,14 +5258,20 @@
             0
           ],
           "opaque_bounds": [
-            20,
-            44,
-            236,
-            173
+            27,
+            68,
+            192,
+            172
           ],
           "scale": 1.0,
+          "source_cell": [
+            325,
+            623,
+            274,
+            288
+          ],
           "source_frame": 9,
-          "visible_coverage": 0.2651
+          "visible_coverage": 0.2626
         },
         {
           "background_mode": "background-aware",
@@ -4250,14 +5282,20 @@
             0
           ],
           "opaque_bounds": [
-            0,
-            112,
-            256,
+            11,
+            136,
+            238,
             107
           ],
           "scale": 1.0,
+          "source_cell": [
+            599,
+            623,
+            318,
+            288
+          ],
           "source_frame": 10,
-          "visible_coverage": 0.2381
+          "visible_coverage": 0.2353
         },
         {
           "background_mode": "background-aware",
@@ -4269,13 +5307,23 @@
           ],
           "opaque_bounds": [
             0,
-            148,
-            214,
-            108
+            172,
+            226,
+            71
+          ],
+          "overflow_shift": [
+            3,
+            0
           ],
           "scale": 1.0,
+          "source_cell": [
+            917,
+            623,
+            337,
+            288
+          ],
           "source_frame": 11,
-          "visible_coverage": 0.1695
+          "visible_coverage": 0.1687
         },
         {
           "background_mode": "background-aware",
@@ -4286,14 +5334,20 @@
             0
           ],
           "opaque_bounds": [
-            26,
-            60,
+            21,
+            59,
             202,
-            133
+            134
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            911,
+            325,
+            343
+          ],
           "source_frame": 12,
-          "visible_coverage": 0.2481
+          "visible_coverage": 0.2489
         },
         {
           "background_mode": "background-aware",
@@ -4304,14 +5358,20 @@
             0
           ],
           "opaque_bounds": [
-            29,
+            36,
             16,
-            188,
+            187,
             175
           ],
           "scale": 1.0,
+          "source_cell": [
+            325,
+            911,
+            274,
+            343
+          ],
           "source_frame": 13,
-          "visible_coverage": 0.2952
+          "visible_coverage": 0.2954
         },
         {
           "background_mode": "background-aware",
@@ -4322,12 +5382,18 @@
             0
           ],
           "opaque_bounds": [
-            19,
+            40,
             4,
             164,
             187
           ],
           "scale": 1.0,
+          "source_cell": [
+            599,
+            911,
+            318,
+            343
+          ],
           "source_frame": 14,
           "visible_coverage": 0.2959
         },
@@ -4340,20 +5406,37 @@
             0
           ],
           "opaque_bounds": [
-            34,
+            43,
             0,
             140,
-            194
+            205
+          ],
+          "overflow_shift": [
+            0,
+            11
           ],
           "scale": 1.0,
+          "source_cell": [
+            917,
+            911,
+            337,
+            343
+          ],
           "source_frame": 15,
-          "visible_coverage": 0.2874
+          "visible_coverage": 0.2925
         }
       ],
       "output": "assets/sprites/roster/schmitt/source/animation-v2/schmitt_damage_recovery_4x4.png",
-      "output_sha256": "a9404c398ab7f0c48ba93b550a4b16f0386f761bbf5f124aad5c94f05fb0872f",
+      "output_sha256": "f8e2701e3d058153040edebc3ecdd4a031a3afc99186d23e2053bc19ca0e1886",
       "sheet_index": 9,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/selected/reactions_knockdown_4x4.png",
+      "source_column_edges": [
+        0,
+        325,
+        599,
+        917,
+        1254
+      ],
       "source_frames": [
         0,
         1,
@@ -4375,6 +5458,13 @@
       "source_grid": [
         4,
         4
+      ],
+      "source_row_edges": [
+        0,
+        318,
+        623,
+        911,
+        1254
       ],
       "source_sha256": "c5e8254c4a8ed59b5ea7126188f73cf0ca9d184f97f012b5e1e84444a5387c6b"
     },
@@ -4507,6 +5597,12 @@
             223
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            256,
+            256
+          ],
           "source_frame": 0,
           "visible_coverage": 0.1951
         },
@@ -4525,6 +5621,12 @@
             223
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            0,
+            256,
+            256
+          ],
           "source_frame": 1,
           "visible_coverage": 0.2236
         },
@@ -4543,6 +5645,12 @@
             223
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            0,
+            256,
+            256
+          ],
           "source_frame": 2,
           "visible_coverage": 0.2565
         },
@@ -4561,6 +5669,12 @@
             223
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            0,
+            256,
+            256
+          ],
           "source_frame": 3,
           "visible_coverage": 0.1616
         },
@@ -4579,6 +5693,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            256,
+            256,
+            256
+          ],
           "source_frame": 4,
           "visible_coverage": 0.1711
         },
@@ -4597,6 +5717,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            256,
+            256,
+            256
+          ],
           "source_frame": 5,
           "visible_coverage": 0.396
         },
@@ -4615,6 +5741,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            256,
+            256,
+            256
+          ],
           "source_frame": 6,
           "visible_coverage": 0.361
         },
@@ -4633,6 +5765,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            256,
+            256,
+            256
+          ],
           "source_frame": 7,
           "visible_coverage": 0.1574
         },
@@ -4651,6 +5789,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            512,
+            256,
+            256
+          ],
           "source_frame": 8,
           "visible_coverage": 0.295
         },
@@ -4669,6 +5813,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            512,
+            256,
+            256
+          ],
           "source_frame": 9,
           "visible_coverage": 0.5663
         },
@@ -4687,6 +5837,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            512,
+            256,
+            256
+          ],
           "source_frame": 10,
           "visible_coverage": 0.6089
         },
@@ -4705,6 +5861,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            512,
+            256,
+            256
+          ],
           "source_frame": 11,
           "visible_coverage": 0.1336
         },
@@ -4723,6 +5885,12 @@
             135
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            768,
+            256,
+            256
+          ],
           "source_frame": 12,
           "visible_coverage": 0.1693
         },
@@ -4741,6 +5909,12 @@
             135
           ],
           "scale": 1.0,
+          "source_cell": [
+            256,
+            768,
+            256,
+            256
+          ],
           "source_frame": 13,
           "visible_coverage": 0.3153
         },
@@ -4759,6 +5933,12 @@
             135
           ],
           "scale": 1.0,
+          "source_cell": [
+            512,
+            768,
+            256,
+            256
+          ],
           "source_frame": 14,
           "visible_coverage": 0.3328
         },
@@ -4777,6 +5957,12 @@
             135
           ],
           "scale": 1.0,
+          "source_cell": [
+            768,
+            768,
+            256,
+            256
+          ],
           "source_frame": 15,
           "visible_coverage": 0.1134
         }
@@ -4932,14 +6118,20 @@
             0
           ],
           "opaque_bounds": [
-            54,
-            20,
+            57,
+            19,
             146,
-            222
+            221
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            307,
+            315
+          ],
           "source_frame": 0,
-          "visible_coverage": 0.1194
+          "visible_coverage": 0.1241
         },
         {
           "background_mode": "background-aware",
@@ -4950,14 +6142,20 @@
             0
           ],
           "opaque_bounds": [
-            15,
-            60,
+            19,
+            58,
             230,
             174
           ],
           "scale": 1.0,
+          "source_cell": [
+            307,
+            0,
+            317,
+            315
+          ],
           "source_frame": 1,
-          "visible_coverage": 0.1942
+          "visible_coverage": 0.1924
         },
         {
           "background_mode": "background-aware",
@@ -4968,14 +6166,20 @@
             0
           ],
           "opaque_bounds": [
-            7,
-            42,
+            5,
+            41,
             242,
-            203
+            202
           ],
           "scale": 1.0,
+          "source_cell": [
+            624,
+            0,
+            324,
+            315
+          ],
           "source_frame": 2,
-          "visible_coverage": 0.2627
+          "visible_coverage": 0.2622
         },
         {
           "background_mode": "background-aware",
@@ -4986,14 +6190,20 @@
             0
           ],
           "opaque_bounds": [
-            20,
-            90,
-            214,
+            17,
+            88,
+            213,
             113
           ],
           "scale": 1.0,
+          "source_cell": [
+            948,
+            0,
+            306,
+            315
+          ],
           "source_frame": 3,
-          "visible_coverage": 0.077
+          "visible_coverage": 0.0775
         },
         {
           "background_mode": "background-aware",
@@ -5005,13 +6215,19 @@
           ],
           "opaque_bounds": [
             40,
-            21,
-            178,
-            206
+            20,
+            181,
+            205
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            315,
+            307,
+            315
+          ],
           "source_frame": 4,
-          "visible_coverage": 0.0571
+          "visible_coverage": 0.0575
         },
         {
           "background_mode": "background-aware",
@@ -5022,14 +6238,20 @@
             0
           ],
           "opaque_bounds": [
-            21,
-            21,
-            212,
+            4,
+            19,
+            233,
             212
           ],
           "scale": 1.0,
+          "source_cell": [
+            307,
+            315,
+            317,
+            315
+          ],
           "source_frame": 5,
-          "visible_coverage": 0.099
+          "visible_coverage": 0.1211
         },
         {
           "background_mode": "background-aware",
@@ -5040,14 +6262,20 @@
             0
           ],
           "opaque_bounds": [
-            16,
             15,
-            220,
-            222
+            12,
+            221,
+            223
           ],
           "scale": 1.0,
+          "source_cell": [
+            624,
+            315,
+            324,
+            315
+          ],
           "source_frame": 6,
-          "visible_coverage": 0.304
+          "visible_coverage": 0.3062
         },
         {
           "background_mode": "background-aware",
@@ -5058,14 +6286,20 @@
             0
           ],
           "opaque_bounds": [
-            41,
-            34,
-            171,
+            36,
+            32,
+            175,
             194
           ],
           "scale": 1.0,
+          "source_cell": [
+            948,
+            315,
+            306,
+            315
+          ],
           "source_frame": 7,
-          "visible_coverage": 0.0555
+          "visible_coverage": 0.0624
         },
         {
           "background_mode": "background-aware",
@@ -5076,14 +6310,20 @@
             0
           ],
           "opaque_bounds": [
-            20,
-            100,
-            216,
-            113
+            23,
+            92,
+            221,
+            138
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            630,
+            307,
+            290
+          ],
           "source_frame": 8,
-          "visible_coverage": 0.0576
+          "visible_coverage": 0.062
         },
         {
           "background_mode": "background-aware",
@@ -5094,14 +6334,20 @@
             0
           ],
           "opaque_bounds": [
-            11,
-            69,
-            229,
-            139
+            3,
+            20,
+            245,
+            236
           ],
           "scale": 1.0,
+          "source_cell": [
+            307,
+            630,
+            317,
+            290
+          ],
           "source_frame": 9,
-          "visible_coverage": 0.0654
+          "visible_coverage": 0.2425
         },
         {
           "background_mode": "background-aware",
@@ -5112,14 +6358,20 @@
             0
           ],
           "opaque_bounds": [
-            11,
-            24,
-            234,
+            8,
+            41,
+            235,
             189
           ],
           "scale": 1.0,
+          "source_cell": [
+            624,
+            630,
+            324,
+            290
+          ],
           "source_frame": 10,
-          "visible_coverage": 0.1258
+          "visible_coverage": 0.122
         },
         {
           "background_mode": "background-aware",
@@ -5130,14 +6382,20 @@
             0
           ],
           "opaque_bounds": [
-            33,
-            38,
+            30,
+            53,
             186,
-            178
+            179
           ],
           "scale": 1.0,
+          "source_cell": [
+            948,
+            630,
+            306,
+            290
+          ],
           "source_frame": 11,
-          "visible_coverage": 0.0509
+          "visible_coverage": 0.0685
         },
         {
           "background_mode": "background-aware",
@@ -5148,14 +6406,20 @@
             0
           ],
           "opaque_bounds": [
-            23,
+            25,
             41,
-            209,
+            210,
             186
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            920,
+            307,
+            334
+          ],
           "source_frame": 12,
-          "visible_coverage": 0.0572
+          "visible_coverage": 0.0637
         },
         {
           "background_mode": "background-aware",
@@ -5166,14 +6430,24 @@
             0
           ],
           "opaque_bounds": [
-            23,
-            11,
-            209,
-            223
+            4,
+            0,
+            232,
+            250
+          ],
+          "overflow_shift": [
+            0,
+            16
           ],
           "scale": 1.0,
+          "source_cell": [
+            307,
+            920,
+            317,
+            334
+          ],
           "source_frame": 13,
-          "visible_coverage": 0.1501
+          "visible_coverage": 0.1608
         },
         {
           "background_mode": "background-aware",
@@ -5184,14 +6458,20 @@
             0
           ],
           "opaque_bounds": [
+            7,
             8,
-            8,
-            234,
-            233
+            233,
+            234
           ],
           "scale": 1.0,
+          "source_cell": [
+            624,
+            920,
+            324,
+            334
+          ],
           "source_frame": 14,
-          "visible_coverage": 0.2662
+          "visible_coverage": 0.2786
         },
         {
           "background_mode": "background-aware",
@@ -5202,20 +6482,33 @@
             0
           ],
           "opaque_bounds": [
-            26,
-            16,
-            194,
-            207
+            23,
+            17,
+            193,
+            206
           ],
           "scale": 1.0,
+          "source_cell": [
+            948,
+            920,
+            306,
+            334
+          ],
           "source_frame": 15,
-          "visible_coverage": 0.0932
+          "visible_coverage": 0.099
         }
       ],
       "output": "assets/sprites/roster/schmitt/source/animation-v2/schmitt_special_effects_4x4.png",
-      "output_sha256": "6ee4466d5932394993401796adfdae277a4b075fbc7067a50a74c73de78fa1d4",
+      "output_sha256": "47e12ddd003f450082e1fa22803b4743c03524c0547228006e0ee1a16d8960b2",
       "sheet_index": 11,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/selected/special_effects_4x4.png",
+      "source_column_edges": [
+        0,
+        307,
+        624,
+        948,
+        1254
+      ],
       "source_frames": [
         0,
         1,
@@ -5237,6 +6530,13 @@
       "source_grid": [
         4,
         4
+      ],
+      "source_row_edges": [
+        0,
+        315,
+        630,
+        920,
+        1254
       ],
       "source_sha256": "a97ce3bf2db6c4d35eda00e85aca5b482b0f84fa57c693e0c07483b9eb47d486"
     },
@@ -5369,6 +6669,12 @@
             237
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            0,
+            313,
+            313
+          ],
           "source_frame": 0,
           "visible_coverage": 0.3733
         },
@@ -5387,6 +6693,12 @@
             234
           ],
           "scale": 1.0,
+          "source_cell": [
+            313,
+            0,
+            314,
+            313
+          ],
           "source_frame": 1,
           "visible_coverage": 0.3518
         },
@@ -5405,6 +6717,12 @@
             236
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            0,
+            313,
+            313
+          ],
           "source_frame": 2,
           "visible_coverage": 0.3076
         },
@@ -5423,6 +6741,12 @@
             198
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            0,
+            314,
+            313
+          ],
           "source_frame": 3,
           "visible_coverage": 0.2878
         },
@@ -5441,6 +6765,12 @@
             228
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            313,
+            313,
+            314
+          ],
           "source_frame": 4,
           "visible_coverage": 0.1656
         },
@@ -5459,6 +6789,12 @@
             240
           ],
           "scale": 1.0,
+          "source_cell": [
+            313,
+            313,
+            314,
+            314
+          ],
           "source_frame": 5,
           "visible_coverage": 0.1602
         },
@@ -5477,6 +6813,12 @@
             218
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            313,
+            313,
+            314
+          ],
           "source_frame": 6,
           "visible_coverage": 0.3395
         },
@@ -5495,6 +6837,12 @@
             197
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            313,
+            314,
+            314
+          ],
           "source_frame": 7,
           "visible_coverage": 0.1435
         },
@@ -5513,6 +6861,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            627,
+            313,
+            313
+          ],
           "source_frame": 8,
           "visible_coverage": 0.0906
         },
@@ -5531,6 +6885,12 @@
             255
           ],
           "scale": 1.0,
+          "source_cell": [
+            313,
+            627,
+            314,
+            313
+          ],
           "source_frame": 9,
           "visible_coverage": 0.1597
         },
@@ -5549,6 +6909,12 @@
             256
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            627,
+            313,
+            313
+          ],
           "source_frame": 10,
           "visible_coverage": 0.1415
         },
@@ -5567,6 +6933,12 @@
             255
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            627,
+            314,
+            313
+          ],
           "source_frame": 11,
           "visible_coverage": 0.0737
         },
@@ -5585,6 +6957,12 @@
             223
           ],
           "scale": 1.0,
+          "source_cell": [
+            0,
+            940,
+            313,
+            314
+          ],
           "source_frame": 12,
           "visible_coverage": 0.0944
         },
@@ -5603,6 +6981,12 @@
             226
           ],
           "scale": 1.0,
+          "source_cell": [
+            313,
+            940,
+            314,
+            314
+          ],
           "source_frame": 13,
           "visible_coverage": 0.0605
         },
@@ -5621,6 +7005,12 @@
             235
           ],
           "scale": 1.0,
+          "source_cell": [
+            627,
+            940,
+            313,
+            314
+          ],
           "source_frame": 14,
           "visible_coverage": 0.0578
         },
@@ -5639,6 +7029,12 @@
             239
           ],
           "scale": 1.0,
+          "source_cell": [
+            940,
+            940,
+            314,
+            314
+          ],
           "source_frame": 15,
           "visible_coverage": 0.047
         }

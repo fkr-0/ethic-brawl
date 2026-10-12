@@ -256,7 +256,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        323,
+        615,
+        879,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        285,
+        635,
+        945,
+        1254
+      ]
     },
     {
       "kind": "item_interactions",
@@ -368,7 +382,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        324,
+        636,
+        939,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        298,
+        627,
+        928,
+        1254
+      ]
     },
     {
       "kind": "advanced_guard",
@@ -592,7 +620,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        334,
+        615,
+        896,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        327,
+        614,
+        921,
+        1254
+      ]
     },
     {
       "kind": "specials",
@@ -704,7 +746,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        331,
+        611,
+        905,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        313,
+        627,
+        942,
+        1254
+      ]
     },
     {
       "kind": "special_effects",
@@ -928,7 +984,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        334,
+        624,
+        938,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        292,
+        573,
+        911,
+        1254
+      ]
     }
   ]
 }

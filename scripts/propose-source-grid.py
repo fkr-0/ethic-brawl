@@ -102,9 +102,23 @@ def propose_for_sheet(builder: Any, character: Any, raw_sheet: dict[str, Any], t
     if cleared is None:
         return {"source": str(raw_sheet["source"]), "skipped": f"background mode {mode} has no whole-sheet removal"}
     mask = np.array(cleared)[:, :, 3] > ALPHA_THRESHOLD
-    row_edges, row_notes = snap_edges(image.height, rows, transparent_bands(mask, 1), tolerance)
-    column_edges, column_notes = snap_edges(image.width, columns, transparent_bands(mask, 0), tolerance)
+    row_bands = transparent_bands(mask, 1)
+    column_bands = transparent_bands(mask, 0)
+    row_edges, row_notes = snap_edges(image.height, rows, row_bands, tolerance)
+    column_edges, column_notes = snap_edges(image.width, columns, column_bands, tolerance)
+    interior_rows = [band for band in row_bands if band[0] > 0 and band[1] < image.height]
+    interior_columns = [band for band in column_bands if band[0] > 0 and band[1] < image.width]
+    layout = {
+        "interior_row_bands": len(interior_rows),
+        "interior_column_bands": len(interior_columns),
+        "expected": [columns - 1, rows - 1],
+        # Figures connected across every row or column gap, or a different number
+        # of figure rows/columns than the declared grid, mean the sheet is not the
+        # layout curation claims (e.g. Camus 037 was 5+4+4 figures declared 4x4).
+        "mismatch": len(interior_rows) != rows - 1 or len(interior_columns) != columns - 1,
+    }
     return {
+        "layout": layout,
         "source": str(raw_sheet["source"]),
         "size": [image.width, image.height],
         "source_grid": [columns, rows],
@@ -115,6 +129,44 @@ def propose_for_sheet(builder: Any, character: Any, raw_sheet: dict[str, Any], t
         "changed": row_edges != raw_sheet.get("source_row_edges", [(i * image.height) // rows for i in range(rows + 1)])
         or column_edges != raw_sheet.get("source_column_edges", [(i * image.width) // columns for i in range(columns + 1)]),
     }
+
+
+def compensated_offsets(
+    raw_sheet: dict[str, Any],
+    size: tuple[int, int],
+    row_edges: list[int],
+    column_edges: list[int],
+) -> list[list[int]]:
+    """Keep hand-tuned registration when the slicing edges move.
+
+    The builder anchors every cell bottom-centre and scales by one nominal
+    factor, so moving a row's bottom edge down by d source pixels lifts the
+    figure by d*scale runtime pixels; moving column edges shifts it by half the
+    width change minus the left-edge change. The inverse of that motion is
+    added to the stored frame offset so the runtime frame does not move.
+    """
+
+    columns, rows = raw_sheet.get("source_grid", [4, 4])
+    width, height = size
+    nominal_x = [(i * width) // columns for i in range(columns + 1)]
+    nominal_y = [(i * height) // rows for i in range(rows + 1)]
+    old_x = raw_sheet.get("source_column_edges", nominal_x)
+    old_y = raw_sheet.get("source_row_edges", nominal_y)
+    scale = min(256 / max(1, width / columns), 256 / max(1, height / rows))
+    offsets = [list(offset) for offset in raw_sheet.get("frame_offsets", [[0, 0]] * 16)]
+    frames = raw_sheet.get("source_frames", list(range(16)))
+    for frame_index, source_frame in enumerate(frames):
+        row, column = divmod(int(source_frame), columns)
+        old_left, old_right = old_x[column], old_x[column + 1]
+        new_left, new_right = column_edges[column], column_edges[column + 1]
+        old_bottom, new_bottom = old_y[row + 1], row_edges[row + 1]
+        # figure x in cell = (256 - w*s)/2 - left*s (+ const); keep it fixed
+        old_x_pos = (256 - (old_right - old_left) * scale) / 2 - old_left * scale
+        new_x_pos = (256 - (new_right - new_left) * scale) / 2 - new_left * scale
+        dx = round(old_x_pos - new_x_pos)
+        dy = round((new_bottom - old_bottom) * scale)
+        offsets[frame_index] = [offsets[frame_index][0] + dx, offsets[frame_index][1] + dy]
+    return offsets
 
 
 def sheet_label(raw_sheet: dict[str, Any]) -> str:
@@ -131,6 +183,11 @@ def main() -> None:
     parser.add_argument("--sheet", action="append", help="limit to sheet kind / output suffix (repeatable)")
     parser.add_argument("--tolerance", type=int, default=90, help="max distance (px) between nominal edge and band centre")
     parser.add_argument("--include-tuned", action="store_true", help="also propose for sheets with non-zero frame offsets")
+    parser.add_argument(
+        "--compensate",
+        action="store_true",
+        help="with --write on tuned sheets: adjust frame_offsets so runtime registration is unchanged by the new edges",
+    )
     parser.add_argument("--write", action="store_true", help="store changed proposals in the curation files")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args()
@@ -154,6 +211,14 @@ def main() -> None:
             proposal = propose_for_sheet(builder, character, raw_sheet, args.tolerance)
             proposal.update({"curation": curation_file, "sheet": label})
             if args.write and proposal.get("changed"):
+                if args.compensate and is_hand_tuned(raw_sheet):
+                    raw_sheet["frame_offsets"] = compensated_offsets(
+                        raw_sheet,
+                        tuple(proposal["size"]),
+                        proposal["source_row_edges"],
+                        proposal["source_column_edges"],
+                    )
+                    proposal["compensated_offsets"] = raw_sheet["frame_offsets"]
                 raw_sheet["source_row_edges"] = proposal["source_row_edges"]
                 raw_sheet["source_column_edges"] = proposal["source_column_edges"]
                 proposal["written"] = True
@@ -171,6 +236,11 @@ def main() -> None:
             continue
         flag = "WRITTEN" if item.get("written") else ("changed" if item["changed"] else "current")
         print(f"{item['sheet']} [{flag}] {item['size'][0]}x{item['size'][1]} grid {item['source_grid']}")
+        if item["layout"]["mismatch"]:
+            print(
+                f"  LAYOUT MISMATCH: {item['layout']['interior_column_bands']}x{item['layout']['interior_row_bands']} interior gaps, "
+                f"expected {item['layout']['expected'][0]}x{item['layout']['expected'][1]} for the declared grid"
+            )
         print(f"  rows    {item['source_row_edges']}")
         print(f"  columns {item['source_column_edges']}")
         for axis in ("rows", "columns"):

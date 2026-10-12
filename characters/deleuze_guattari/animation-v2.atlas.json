@@ -310,7 +310,21 @@
           "mode": "loop",
           "duration": 5
         }
-      }
+      },
+      "source_row_edges": [
+        0,
+        324,
+        640,
+        912,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        297,
+        598,
+        911,
+        1254
+      ]
     },
     {
       "source": "selected/run_start_loop_stop_4x4.png",
@@ -458,7 +472,21 @@
           "mode": "once",
           "duration": 4
         }
-      }
+      },
+      "source_row_edges": [
+        0,
+        321,
+        620,
+        912,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        310,
+        593,
+        890,
+        1254
+      ]
     },
     {
       "source": "selected/jump_land_recovery_4x4.png",
@@ -612,7 +640,21 @@
           "mode": "once",
           "duration": 4
         }
-      }
+      },
+      "source_row_edges": [
+        0,
+        256,
+        512,
+        768,
+        1024
+      ],
+      "source_column_edges": [
+        0,
+        256,
+        512,
+        757,
+        1024
+      ]
     },
     {
       "source": "selected/lane_guard_crouch_4x4.png",

@@ -373,7 +373,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        325,
+        620,
+        922,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        324,
+        652,
+        929,
+        1254
+      ]
     },
     {
       "kind": "advanced_guard",
@@ -709,7 +723,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        337,
+        628,
+        940,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        284,
+        598,
+        940,
+        1254
+      ]
     },
     {
       "kind": "special_effects",

@@ -480,7 +480,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        314,
+        628,
+        914,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        308,
+        627,
+        966,
+        1254
+      ]
     },
     {
       "kind": "damage_recovery",
@@ -816,7 +830,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        316,
+        621,
+        875,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        289,
+        626,
+        923,
+        1254
+      ]
     },
     {
       "kind": "intro_taunt_victory_defeat",

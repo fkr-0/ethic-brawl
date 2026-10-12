@@ -149,7 +149,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        250,
+        501,
+        740,
+        1024
+      ],
+      "source_column_edges": [
+        0,
+        253,
+        512,
+        740,
+        1024
+      ]
     },
     {
       "kind": "mobility_throw",
@@ -373,7 +387,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        337,
+        614,
+        910,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        326,
+        627,
+        950,
+        1254
+      ]
     },
     {
       "kind": "advanced_guard",
@@ -485,7 +513,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        309,
+        615,
+        887,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        310,
+        627,
+        940,
+        1254
+      ]
     },
     {
       "kind": "damage_recovery",
@@ -597,7 +639,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        318,
+        623,
+        911,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        325,
+        599,
+        917,
+        1254
+      ]
     },
     {
       "kind": "specials",
@@ -821,7 +877,21 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_row_edges": [
+        0,
+        315,
+        630,
+        920,
+        1254
+      ],
+      "source_column_edges": [
+        0,
+        307,
+        624,
+        948,
+        1254
+      ]
     },
     {
       "kind": "intro_taunt_victory_defeat",
