@@ -198,6 +198,21 @@ The Python audit remains the reference implementation. Both implementations use 
 same rule for large fragments wholly below the body (the "next row's shoe" case) and
 were verified frame-for-frame identical on Camus, Diogenes and Bakunin.
 
-Not built: source-edge editing in the editor (edges are still proposed with
-`pnpm sprites:grid`), and an in-game showcase overlay. A GIF preview path in
-`atlas-audit` is the planned replacement for the overlay.
+Source grid edges and GIF previews (2026-10-13, second pass):
+
+- `atlas-review <fighter> --sources` embeds each sheet's raw render and its source
+  grid/edges (the bundle grows by roughly 20 MB, so it is opt-in). The editor's review
+  rail then shows a **Source grid edges** panel: drag lines on the source, type pixel
+  lists, **Snap to gaps** (same empty-band rule as `pnpm sprites:grid`), **Reset** or
+  **Nominal**. Edges that differ from the canonical curation are exported as a
+  `source-edges` sheet change in the canonical patch.
+- `apply-patch` writes `source_row_edges` / `source_column_edges` (null removes the key)
+  and then **re-registers `frame_offsets`**: it builds the sheet in memory before and
+  after, measures each frame's main body (centre-x, bottom-y) and adds the difference, so
+  hand-tuned animation does not move. It verifies zero residual drift and fails otherwise.
+  `--no-realign` skips this. Run the builder afterwards as usual.
+- `atlas-audit <fighter> -o dir --gifs` (or `--all`) renders one looping GIF per clip with
+  the audit drawn on it plus an `index.html` that lists flagged clips first. This replaces
+  the planned in-game showcase overlay.
+
+Not built: an in-game showcase overlay (superseded by the GIFs).

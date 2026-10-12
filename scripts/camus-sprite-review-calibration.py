@@ -783,6 +783,48 @@ def apply_patch_documents(
             raise RuntimeError(f"Patch sheet change targets unguarded curation path {path!r}")
         sheet_key = str(raw.get("sheetKey", ""))
         kind = raw.get("kind")
+        if kind == "source-edges":
+            if (path, sheet_key) in seen_sheets:
+                raise RuntimeError(f"Patch contains duplicate sheet change for {(path, sheet_key)}")
+            seen_sheets.add((path, sheet_key))
+            sheet = _sheet_for_key(updated[path], sheet_key)
+            grid = sheet.get("source_grid", [4, 4])
+            before = {
+                "rowEdges": copy.deepcopy(sheet.get("source_row_edges")),
+                "columnEdges": copy.deepcopy(sheet.get("source_column_edges")),
+            }
+            for field, key, divisions in (
+                ("rowEdges", "source_row_edges", int(grid[1])),
+                ("columnEdges", "source_column_edges", int(grid[0])),
+            ):
+                value = raw.get(field)
+                if value is None:
+                    sheet.pop(key, None)
+                    continue
+                if (
+                    not isinstance(value, list)
+                    or len(value) != divisions + 1
+                    or not all(isinstance(item, int) and not isinstance(item, bool) for item in value)
+                    or value[0] != 0
+                    or any(later <= earlier for earlier, later in zip(value, value[1:]))
+                ):
+                    raise RuntimeError(
+                        f"{field} must be {divisions + 1} strictly ascending integers starting at 0"
+                    )
+                sheet[key] = list(value)
+            applied.append(
+                {
+                    "path": path,
+                    "sheetKey": sheet_key,
+                    "kind": kind,
+                    "before": before,
+                    "after": {
+                        "rowEdges": copy.deepcopy(sheet.get("source_row_edges")),
+                        "columnEdges": copy.deepcopy(sheet.get("source_column_edges")),
+                    },
+                }
+            )
+            continue
         if kind != "cleanup-detached":
             raise RuntimeError(f"Unsupported patch sheet change kind {kind!r}")
         frames = raw.get("frames")
@@ -814,12 +856,115 @@ def apply_patch_documents(
     return updated, applied
 
 
+def _main_body_anchors(image: Any) -> list[tuple[float, int]]:
+    """(centre-x, bottom-y) of the largest 4-connected opaque component per 256px cell."""
+    from collections import deque
+
+    alpha = image.convert("RGBA").getchannel("A").tobytes()
+    width = image.width
+    anchors: list[tuple[float, int]] = []
+    for frame in range(16):
+        row, column = divmod(frame, 4)
+        left, top = column * 256, row * 256
+        mask = bytearray(
+            1 if alpha[(top + y) * width + left + x] > 16 else 0
+            for y in range(256)
+            for x in range(256)
+        )
+        seen = bytearray(256 * 256)
+        best: list[int] = []
+        for start in range(256 * 256):
+            if not mask[start] or seen[start]:
+                continue
+            queue: deque[int] = deque([start])
+            seen[start] = 1
+            pixels: list[int] = []
+            while queue:
+                at = queue.popleft()
+                pixels.append(at)
+                y, x = divmod(at, 256)
+                for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if 0 <= ny < 256 and 0 <= nx < 256:
+                        neighbour = ny * 256 + nx
+                        if mask[neighbour] and not seen[neighbour]:
+                            seen[neighbour] = 1
+                            queue.append(neighbour)
+            if len(pixels) > len(best):
+                best = pixels
+        if not best:
+            anchors.append((128.0, 255))
+            continue
+        xs = [at % 256 for at in best]
+        ys = [at // 256 for at in best]
+        anchors.append(((min(xs) + max(xs)) / 2, max(ys)))
+    return anchors
+
+
+def _sheet_images(root: Path, builder: Any, suffixes: set[str]) -> dict[str, Any]:
+    character = builder.CHARACTERS[CHARACTER]
+    images: dict[str, Any] = {}
+    for spec in builder.sheet_specs(character):
+        if spec.output_suffix in suffixes:
+            images[spec.output_suffix] = builder.prepare_sheet(character.render_dir / spec.source, spec)[0]
+    return images
+
+
+def _curation_suffix(builder: Any, sheet: dict[str, Any]) -> str:
+    suffix = sheet.get("output_suffix")
+    if isinstance(suffix, str):
+        return suffix
+    return str(builder.ACTION_SHEET_LAYOUTS[str(sheet["kind"])][0])
+
+
+def realign_offsets(
+    root: Path,
+    builder: Any,
+    before: dict[str, Any],
+    suffix_to_sheet: dict[str, tuple[str, str]],
+) -> list[dict[str, Any]]:
+    """Re-register frames whose pixels moved because slicing edges changed.
+
+    ``before`` maps output suffix to the sheet image built from the *previous*
+    curation. After edges are written the sheet is rebuilt in memory and every
+    frame's main body (centre-x, bottom-y) is moved back to its previous position
+    by adding the difference to ``frame_offsets``. Offsets are pure translations,
+    so one pass is exact; a second measurement verifies it.
+    """
+    after = _sheet_images(root, builder, set(before))
+    report: list[dict[str, Any]] = []
+    for suffix, image_before in before.items():
+        anchors_before = _main_body_anchors(image_before)
+        anchors_after = _main_body_anchors(after[suffix])
+        path, sheet_key = suffix_to_sheet[suffix]
+        document = load_json(root / path)
+        sheet = _sheet_for_key(document, sheet_key)
+        deltas = []
+        for frame in range(16):
+            dx = round(anchors_before[frame][0] - anchors_after[frame][0])
+            dy = round(anchors_before[frame][1] - anchors_after[frame][1])
+            offset = sheet["frame_offsets"][frame]
+            sheet["frame_offsets"][frame] = [int(offset[0]) + dx, int(offset[1]) + dy]
+            deltas.append([dx, dy])
+        (root / path).write_bytes((json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+        report.append({"sheet": sheet_key, "path": path, "deltas": deltas})
+    verify = _sheet_images(root, builder, set(before))
+    for suffix, image_before in before.items():
+        residual = [
+            (round(b[0] - a[0]), round(b[1] - a[1]))
+            for b, a in zip(_main_body_anchors(image_before), _main_body_anchors(verify[suffix]))
+        ]
+        if any(delta != (0, 0) for delta in residual):
+            raise RuntimeError(f"Realignment left residual body drift in {suffix}: {residual}")
+    return report
+
+
 def apply_patch(
     root: Path,
     patch_path: Path,
     authority_path: Path | None,
     *,
     dry_run: bool,
+    realign: bool = True,
 ) -> dict[str, Any]:
     """Apply an editor patch.
 
@@ -863,18 +1008,34 @@ def apply_patch(
         for path in (BASE_CURATION.as_posix(), ACTION_CURATION.as_posix())
     }
     updated, applied = apply_patch_documents(documents, patch)
+    edge_changes = [item for item in applied if item.get("kind") == "source-edges" and item["before"] != item["after"]]
+    realignment: list[dict[str, Any]] = []
     if not dry_run:
+        before_images: dict[str, Any] = {}
+        suffix_to_sheet: dict[str, tuple[str, str]] = {}
+        builder: Any = None
+        if edge_changes and realign:
+            builder = _load_animation_builder(root)
+            for item in edge_changes:
+                sheet = _sheet_for_key(documents[item["path"]], item["sheetKey"])
+                suffix = _curation_suffix(builder, sheet)
+                suffix_to_sheet[suffix] = (item["path"], item["sheetKey"])
+            before_images = _sheet_images(root, builder, set(suffix_to_sheet))
         for path, document in updated.items():
             if document != documents[path]:
                 (root / path).write_bytes(
                     (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
                 )
+        if before_images:
+            realignment = realign_offsets(root, builder, before_images, suffix_to_sheet)
     return {
         "dryRun": dry_run,
         "changes": applied,
         "written": sorted(
             path for path in updated if updated[path] != documents[path]
         ),
+        "realigned": realignment,
+        "realignPending": bool(edge_changes) and dry_run and realign,
         "rebuild": patch.get("rebuild", {"command": REBUILD_COMMAND}),
     }
 
@@ -908,6 +1069,11 @@ def parse_args() -> argparse.Namespace:
         help="review authority snapshot; omit to verify the patch guards against live curation hashes",
     )
     apply_parser.add_argument("--dry-run", action="store_true")
+    apply_parser.add_argument(
+        "--no-realign",
+        action="store_true",
+        help="do not re-register frame_offsets after source-edge changes",
+    )
     return parser.parse_args()
 
 
@@ -948,6 +1114,7 @@ def main() -> None:
             _resolve(root, args.patch),
             _resolve(root, args.authority) if args.authority else None,
             dry_run=bool(args.dry_run),
+            realign=not args.no_realign,
         )
         print(json.dumps(result, indent=2, sort_keys=True))
         return

@@ -447,3 +447,63 @@ class SheetChangeAndBarePatchTests(unittest.TestCase):
             patch_file.write_text(json.dumps(body), encoding="utf-8")
             with self.assertRaisesRegex(RuntimeError, "must guard exactly"):
                 review.apply_patch(ROOT, patch_file, None, dry_run=True)
+
+
+class SourceEdgeChangeTests(unittest.TestCase):
+    def documents(self) -> dict:
+        return {
+            review.BASE_CURATION.as_posix(): json.loads((ROOT / review.BASE_CURATION).read_text(encoding="utf-8")),
+            review.ACTION_CURATION.as_posix(): json.loads((ROOT / review.ACTION_CURATION).read_text(encoding="utf-8")),
+        }
+
+    def patch(self, change: dict) -> dict:
+        return {
+            "schema": review.PATCH_SCHEMA,
+            "adapter": "ethic-brawl/v1",
+            "guards": [],
+            "changes": [],
+            "sheetChanges": [change],
+        }
+
+    def test_source_edges_set_and_null_removes_the_key(self) -> None:
+        documents = self.documents()
+        base = review.BASE_CURATION.as_posix()
+        change = {
+            "path": base,
+            "sheetKey": "walk_forward_backward_4x4",
+            "kind": "source-edges",
+            "rowEdges": [0, 300, 620, 940, 1254],
+            "columnEdges": None,
+        }
+        updated, applied = review.apply_patch_documents(documents, self.patch(change))
+        sheet = next(s for s in updated[base]["sheets"] if s["output_suffix"] == "walk_forward_backward_4x4.png")
+        self.assertEqual(sheet["source_row_edges"], [0, 300, 620, 940, 1254])
+        self.assertNotIn("source_column_edges", sheet)
+        self.assertEqual(applied[0]["after"]["rowEdges"], [0, 300, 620, 940, 1254])
+
+        # null for both restores the nominal grid by removing both keys.
+        again, _ = review.apply_patch_documents(
+            updated, self.patch({**change, "rowEdges": None, "columnEdges": None})
+        )
+        restored = next(s for s in again[base]["sheets"] if s["output_suffix"] == "walk_forward_backward_4x4.png")
+        self.assertNotIn("source_row_edges", restored)
+
+    def test_invalid_source_edges_fail_closed(self) -> None:
+        documents = self.documents()
+        base = review.BASE_CURATION.as_posix()
+        good = {
+            "path": base,
+            "sheetKey": "walk_forward_backward_4x4",
+            "kind": "source-edges",
+            "rowEdges": [0, 300, 620, 940, 1254],
+            "columnEdges": None,
+        }
+        for bad in (
+            {**good, "rowEdges": [0, 300, 620, 940]},
+            {**good, "rowEdges": [1, 300, 620, 940, 1254]},
+            {**good, "rowEdges": [0, 700, 620, 940, 1254]},
+            {**good, "rowEdges": [0, 300.5, 620, 940, 1254]},
+            {**good, "columnEdges": [0, 100, 200, 300]},
+        ):
+            with self.assertRaises(RuntimeError):
+                review.apply_patch_documents(documents, self.patch(bad))
