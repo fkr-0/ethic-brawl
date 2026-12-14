@@ -499,7 +499,14 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ]
     },
     {
       "kind": "damage_recovery",

@@ -3,13 +3,13 @@
   "summary": {
     "assets": 299,
     "assets_with_errors": 0,
-    "assets_with_warnings": 269,
+    "assets_with_warnings": 259,
     "errors": {},
     "warnings": {
-      "duplicate_cells": 39,
-      "edge_contact": 211,
+      "duplicate_cells": 32,
+      "edge_contact": 198,
       "missing_optional": 30,
-      "partial_alpha": 103
+      "partial_alpha": 75
     },
     "categories": {
       "enemy": 3,
@@ -832,10 +832,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/anselm/reactions_knockdown_4x4.md",
       "errors": [],
-      "warnings": [
-        "partial_alpha",
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -850,25 +847,8 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 252781
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -1105,12 +1085,10 @@
         "edge_contact_cells": [
           1,
           2,
-          3,
           5,
           6,
-          10,
-          13,
-          14
+          9,
+          10
         ],
         "partial_alpha_pixels": 0
       }
@@ -2048,24 +2026,10 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
           13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 143680
+        "partial_alpha_pixels": 118267
       }
     },
     {
@@ -2823,10 +2787,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/bakunin/reactions_knockdown_4x4.md",
       "errors": [],
-      "warnings": [
-        "partial_alpha",
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -2841,25 +2802,8 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 227016
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -3120,7 +3064,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/bakunin/mobility_evasion_throw_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -3138,24 +3081,13 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
           2,
-          3,
-          4,
-          5,
           6,
-          7,
-          8,
-          9,
-          10,
-          11,
           12,
-          13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 260746
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -3175,7 +3107,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/bakunin/normal_attacks_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -3193,24 +3124,11 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
           9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          13
         ],
-        "partial_alpha_pixels": 252698
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -3312,7 +3230,7 @@
           14,
           15
         ],
-        "partial_alpha_pixels": 254059
+        "partial_alpha_pixels": 247714
       }
     },
     {
@@ -3332,7 +3250,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/bakunin/specials_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -3350,24 +3267,11 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
-          2,
-          3,
-          4,
           5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          9
         ],
-        "partial_alpha_pixels": 245687
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -4305,21 +4209,15 @@
         "edge_contact_cells": [
           0,
           1,
-          2,
           4,
           5,
-          6,
           7,
           8,
-          9,
-          10,
           11,
           12,
-          13,
-          14,
           15
         ],
-        "partial_alpha_pixels": 204911
+        "partial_alpha_pixels": 198126
       }
     },
     {
@@ -4338,9 +4236,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/deleuze_guattari/intro_taunt_victory_defeat_4x4.md",
       "errors": [],
-      "warnings": [
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -4355,21 +4251,7 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          10,
-          11,
-          13,
-          14,
-          15
-        ],
+        "edge_contact_cells": [],
         "partial_alpha_pixels": 0
       }
     },
@@ -4408,24 +4290,10 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
           5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          13
         ],
-        "partial_alpha_pixels": 137766
+        "partial_alpha_pixels": 105193
       }
     },
     {
@@ -4463,24 +4331,9 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          2
         ],
-        "partial_alpha_pixels": 225183
+        "partial_alpha_pixels": 184982
       }
     },
     {
@@ -4519,7 +4372,6 @@
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
           1,
-          2,
           4,
           5,
           6,
@@ -4531,7 +4383,7 @@
           13,
           14
         ],
-        "partial_alpha_pixels": 214681
+        "partial_alpha_pixels": 207225
       }
     },
     {
@@ -4569,24 +4421,16 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
           2,
-          3,
           4,
-          5,
           6,
-          7,
-          8,
-          9,
-          10,
           11,
           12,
           13,
           14,
           15
         ],
-        "partial_alpha_pixels": 161462
+        "partial_alpha_pixels": 123457
       }
     },
     {
@@ -4623,18 +4467,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          1,
-          2,
-          3,
-          5,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          10
         ],
         "partial_alpha_pixels": 0
       }
@@ -4758,24 +4591,14 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
           2,
-          3,
           4,
-          5,
-          6,
-          7,
-          8,
           9,
           10,
-          11,
-          12,
-          13,
-          14,
-          15
+          13
         ],
-        "partial_alpha_pixels": 272325
+        "partial_alpha_pixels": 212583
       }
     },
     {
@@ -5050,8 +4873,7 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/diogenes/idle_turn_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
-        "edge_contact"
+        "partial_alpha"
       ],
       "actual": {
         "width": 1024,
@@ -5067,25 +4889,8 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 136674
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 112280
       }
     },
     {
@@ -5176,12 +4981,11 @@
           9,
           10,
           11,
-          12,
           13,
           14,
           15
         ],
-        "partial_alpha_pixels": 151645
+        "partial_alpha_pixels": 144177
       }
     },
     {
@@ -5459,7 +5263,7 @@
           14,
           15
         ],
-        "partial_alpha_pixels": 26851
+        "partial_alpha_pixels": 26778
       }
     },
     {
@@ -5725,11 +5529,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/foucault/reactions_knockdown_4x4.md",
       "errors": [],
-      "warnings": [
-        "partial_alpha",
-        "duplicate_cells",
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -5743,41 +5543,9 @@
           256
         ],
         "empty_cells": [],
-        "duplicate_cell_groups": [
-          [
-            8,
-            15
-          ],
-          [
-            9,
-            14
-          ],
-          [
-            10,
-            13
-          ],
-          [
-            11,
-            12
-          ]
-        ],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          4,
-          5,
-          6,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 131064
+        "duplicate_cell_groups": [],
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -5832,7 +5600,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/foucault/intro_taunt_victory_defeat_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -5850,21 +5617,10 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          4,
           5,
-          6,
-          8,
-          9,
-          10,
-          12,
-          13,
-          14,
-          15
+          9
         ],
-        "partial_alpha_pixels": 117784
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -5884,8 +5640,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/foucault/item_interactions_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
-        "duplicate_cells",
         "edge_contact"
       ],
       "actual": {
@@ -5901,40 +5655,14 @@
           256
         ],
         "empty_cells": [],
-        "duplicate_cell_groups": [
-          [
-            4,
-            12
-          ],
-          [
-            5,
-            13
-          ],
-          [
-            6,
-            14
-          ],
-          [
-            7,
-            15
-          ]
-        ],
+        "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
           5,
           6,
-          8,
-          9,
-          10,
-          12,
           13,
           14
         ],
-        "partial_alpha_pixels": 114810
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -6180,7 +5908,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/foucault/specials_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -6198,24 +5925,12 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
           2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
           9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          10
         ],
-        "partial_alpha_pixels": 182593
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -6432,7 +6147,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/hegel/guard_parry_break_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -6450,24 +6164,11 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
           5,
           6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 226199
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -6487,7 +6188,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/hegel/reactions_knockdown_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -6505,24 +6205,9 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          11
         ],
-        "partial_alpha_pixels": 226160
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -6634,7 +6319,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/hegel/item_interactions_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -6652,24 +6336,10 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
           5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          13
         ],
-        "partial_alpha_pixels": 207110
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -6824,7 +6494,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/hegel/normal_attacks_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -6842,24 +6511,15 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
           2,
-          3,
-          4,
           5,
           6,
-          7,
-          8,
-          9,
           10,
-          11,
-          12,
           13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 235650
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -6958,7 +6618,7 @@
           14,
           15
         ],
-        "partial_alpha_pixels": 252902
+        "partial_alpha_pixels": 243645
       }
     },
     {
@@ -6978,7 +6638,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/hegel/specials_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -6996,24 +6655,13 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
           2,
-          3,
-          4,
           5,
           6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          10
         ],
-        "partial_alpha_pixels": 293868
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -7229,7 +6877,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/kant/guard_parry_break_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -7247,24 +6894,12 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
           5,
           6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
           13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 219605
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -7301,18 +6936,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          9,
-          10,
-          11,
-          15
+          6
         ],
         "partial_alpha_pixels": 0
       }
@@ -7417,17 +7041,9 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
           5,
           6,
-          7,
-          13,
-          14,
-          15
+          9
         ],
         "partial_alpha_pixels": 0
       }
@@ -7990,7 +7606,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/kierkegaard/guard_parry_break_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -8008,24 +7623,10 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
           6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 210571
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -8219,14 +7820,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          6
         ],
         "partial_alpha_pixels": 0
       }
@@ -8280,7 +7874,7 @@
           13,
           14
         ],
-        "partial_alpha_pixels": 126753
+        "partial_alpha_pixels": 125337
       }
     },
     {
@@ -8540,24 +8134,9 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          4
         ],
-        "partial_alpha_pixels": 136918
+        "partial_alpha_pixels": 106699
       }
     },
     {
@@ -8780,8 +8359,7 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/leibniz/idle_turn_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
-        "edge_contact"
+        "partial_alpha"
       ],
       "actual": {
         "width": 1024,
@@ -8797,24 +8375,8 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 135150
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 122345
       }
     },
     {
@@ -9035,22 +8597,14 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          1,
-          2,
-          3,
           5,
           6,
-          7,
-          8,
           9,
           10,
-          11,
-          12,
           13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 136107
+        "partial_alpha_pixels": 121287
       }
     },
     {
@@ -9069,10 +8623,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/leibniz/normal_attacks_4x4.md",
       "errors": [],
-      "warnings": [
-        "partial_alpha",
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -9087,24 +8638,8 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 132366
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -9142,21 +8677,14 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
           1,
+          2,
           3,
-          4,
-          5,
-          7,
-          8,
-          9,
-          11,
+          6,
           12,
-          13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 130236
+        "partial_alpha_pixels": 117836
       }
     },
     {
@@ -9303,8 +8831,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/machiavelli/guard_parry_break_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
-        "duplicate_cells",
         "edge_contact"
       ],
       "actual": {
@@ -9320,30 +8846,11 @@
           256
         ],
         "empty_cells": [],
-        "duplicate_cell_groups": [
-          [
-            0,
-            1
-          ]
-        ],
+        "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 118025
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -9363,8 +8870,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/machiavelli/reactions_knockdown_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
-        "duplicate_cells",
         "edge_contact"
       ],
       "actual": {
@@ -9380,33 +8885,12 @@
           256
         ],
         "empty_cells": [],
-        "duplicate_cell_groups": [
-          [
-            8,
-            9
-          ],
-          [
-            10,
-            11
-          ]
-        ],
+        "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          4,
-          5,
-          6,
           8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          11
         ],
-        "partial_alpha_pixels": 109645
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -9524,7 +9008,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/machiavelli/item_interactions_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -9542,22 +9025,11 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          4,
           5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          12,
           13,
-          14,
-          15
+          14
         ],
-        "partial_alpha_pixels": 118937
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -10065,7 +9537,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/marx/reactions_knockdown_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -10083,23 +9554,10 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
           10,
-          11,
-          12,
-          13,
-          14,
-          15
+          11
         ],
-        "partial_alpha_pixels": 115180
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -10528,14 +9986,8 @@
           0,
           1,
           2,
-          3,
-          5,
           6,
-          8,
-          9,
           10,
-          12,
-          13,
           14
         ],
         "partial_alpha_pixels": 0
@@ -11244,7 +10696,7 @@
           10,
           11
         ],
-        "partial_alpha_pixels": 36413
+        "partial_alpha_pixels": 36205
       }
     },
     {
@@ -11569,11 +11021,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/idle_turn_4x4.md",
       "errors": [],
-      "warnings": [
-        "partial_alpha",
-        "duplicate_cells",
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -11587,43 +11035,9 @@
           256
         ],
         "empty_cells": [],
-        "duplicate_cell_groups": [
-          [
-            8,
-            15
-          ],
-          [
-            9,
-            14
-          ],
-          [
-            10,
-            13
-          ],
-          [
-            11,
-            12
-          ]
-        ],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 132332
+        "duplicate_cell_groups": [],
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -11660,19 +11074,8 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
+          1,
           9,
-          10,
-          11,
-          12,
-          13,
-          14,
           15
         ],
         "partial_alpha_pixels": 0
@@ -11736,11 +11139,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/jump_land_recovery_4x4.md",
       "errors": [],
-      "warnings": [
-        "partial_alpha",
-        "duplicate_cells",
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -11754,43 +11153,9 @@
           256
         ],
         "empty_cells": [],
-        "duplicate_cell_groups": [
-          [
-            8,
-            15
-          ],
-          [
-            9,
-            14
-          ],
-          [
-            10,
-            13
-          ],
-          [
-            11,
-            12
-          ]
-        ],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 138964
+        "duplicate_cell_groups": [],
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -11811,8 +11176,7 @@
       "errors": [],
       "warnings": [
         "partial_alpha",
-        "duplicate_cells",
-        "edge_contact"
+        "duplicate_cells"
       ],
       "actual": {
         "width": 1024,
@@ -11845,25 +11209,8 @@
             15
           ]
         ],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 134691
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 102781
       }
     },
     {
@@ -11975,10 +11322,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/run_start_loop_stop_4x4.md",
       "errors": [],
-      "warnings": [
-        "partial_alpha",
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -11993,25 +11337,8 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 166131
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -12048,7 +11375,6 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          9,
           13
         ],
         "partial_alpha_pixels": 0
@@ -12071,7 +11397,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/specials_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -12089,24 +11414,9 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          2
         ],
-        "partial_alpha_pixels": 289698
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -12125,11 +11435,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/schmitt/walk_forward_backward_4x4.md",
       "errors": [],
-      "warnings": [
-        "partial_alpha",
-        "duplicate_cells",
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -12143,43 +11449,9 @@
           256
         ],
         "empty_cells": [],
-        "duplicate_cell_groups": [
-          [
-            8,
-            15
-          ],
-          [
-            9,
-            14
-          ],
-          [
-            10,
-            13
-          ],
-          [
-            11,
-            12
-          ]
-        ],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 153225
+        "duplicate_cell_groups": [],
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -12381,10 +11653,7 @@
       "exists": true,
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/socrates/reactions_knockdown_4x4.md",
       "errors": [],
-      "warnings": [
-        "partial_alpha",
-        "edge_contact"
-      ],
+      "warnings": [],
       "actual": {
         "width": 1024,
         "height": 1024,
@@ -12399,25 +11668,8 @@
         ],
         "empty_cells": [],
         "duplicate_cell_groups": [],
-        "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
-        ],
-        "partial_alpha_pixels": 166864
+        "edge_contact_cells": [],
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -12545,7 +11797,6 @@
       "prompt_job": "docs/prompts/fighter-animation-v2/render-jobs/socrates/item_interactions_4x4.md",
       "errors": [],
       "warnings": [
-        "partial_alpha",
         "edge_contact"
       ],
       "actual": {
@@ -12563,24 +11814,10 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
           5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15
+          13
         ],
-        "partial_alpha_pixels": 178108
+        "partial_alpha_pixels": 0
       }
     },
     {
@@ -12762,16 +11999,7 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14
+          1
         ],
         "partial_alpha_pixels": 0
       }
@@ -13162,24 +12390,10 @@
         "empty_cells": [],
         "duplicate_cell_groups": [],
         "edge_contact_cells": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
           13,
-          14,
           15
         ],
-        "partial_alpha_pixels": 160419
+        "partial_alpha_pixels": 142858
       }
     },
     {
@@ -13632,7 +12846,7 @@
           14,
           15
         ],
-        "partial_alpha_pixels": 323719
+        "partial_alpha_pixels": 307346
       }
     },
     {

@@ -24,7 +24,7 @@
   },
   "sheets": [
     {
-      "source": "selected/idle_turn_4x4.png",
+      "source": "v3/idle_turn_4x4.png",
       "output_suffix": "idle_turn_4x4.png",
       "source_grid": [
         4,
@@ -43,10 +43,10 @@
         9,
         10,
         11,
-        11,
-        10,
-        9,
-        8
+        12,
+        13,
+        14,
+        15
       ],
       "frame_offsets": [
         [
@@ -120,7 +120,7 @@
         1.0,
         1.0,
         1.0,
-        0.98,
+        1.0,
         1.0,
         1.0,
         1.0,
@@ -132,8 +132,8 @@
         1.0,
         1.0
       ],
-      "background_mode": "light-edge",
-      "background_threshold": 60,
+      "background_mode": "background-aware",
+      "background_threshold": 55,
       "clips": {
         "idle_v2": {
           "frames": [
@@ -169,10 +169,26 @@
           "mode": "once",
           "duration": 3
         }
-      }
+      },
+      "review_notes": [
+        "2026-11-01: source is a 5x3 render, not the declared 4x4; re-sliced as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        325,
+        325
+      ]
     },
     {
-      "source": "selected/walk_forward_backward_4x4.png",
+      "source": "v3/walk_forward_backward_4x4.png",
       "output_suffix": "walk_forward_backward_4x4.png",
       "source_grid": [
         4,
@@ -191,10 +207,10 @@
         9,
         10,
         11,
-        11,
-        10,
-        9,
-        8
+        12,
+        13,
+        14,
+        15
       ],
       "frame_offsets": [
         [
@@ -280,8 +296,8 @@
         1.0,
         1.0
       ],
-      "background_mode": "light-edge",
-      "background_threshold": 60,
+      "background_mode": "background-aware",
+      "background_threshold": 55,
       "clips": {
         "walk_forward_v2": {
           "frames": [
@@ -311,10 +327,26 @@
           "mode": "loop",
           "duration": 5
         }
-      }
+      },
+      "review_notes": [
+        "2026-11-01: source is a 5x3 render, not the declared 4x4; re-sliced as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        341,
+        341
+      ]
     },
     {
-      "source": "selected/run_start_loop_stop_4x4.png",
+      "source": "v3/run_start_loop_stop_4x4.png",
       "output_suffix": "run_start_loop_stop_4x4.png",
       "source_grid": [
         4,
@@ -422,8 +454,8 @@
         1.0,
         1.0
       ],
-      "background_mode": "light-edge",
-      "background_threshold": 60,
+      "background_mode": "background-aware",
+      "background_threshold": 55,
       "clips": {
         "run_start_v2": {
           "frames": [
@@ -460,23 +492,25 @@
           "duration": 4
         }
       },
-      "source_row_edges": [
-        0,
-        281,
-        538,
-        798,
-        1024
+      "review_notes": [
+        "2026-11-01: render ignored the 4x4 grid; sliced by figure layout as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
       ],
-      "source_column_edges": [
-        0,
-        256,
-        512,
-        768,
-        1024
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        322,
+        322
       ]
     },
     {
-      "source": "selected/jump_land_recovery_4x4.png",
+      "source": "v3/jump_land_recovery_4x4.png",
       "output_suffix": "jump_land_recovery_4x4.png",
       "source_grid": [
         4,
@@ -495,10 +529,10 @@
         9,
         10,
         11,
-        11,
-        10,
-        9,
-        8
+        12,
+        13,
+        14,
+        15
       ],
       "frame_offsets": [
         [
@@ -584,8 +618,8 @@
         1.0,
         1.0
       ],
-      "background_mode": "light-edge",
-      "background_threshold": 60,
+      "background_mode": "background-aware",
+      "background_threshold": 55,
       "clips": {
         "jump_takeoff_v2": {
           "frames": [
@@ -627,7 +661,23 @@
           "mode": "once",
           "duration": 4
         }
-      }
+      },
+      "review_notes": [
+        "2026-11-01: render ignored the 4x4 grid; sliced by figure layout as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        322,
+        322
+      ]
     },
     {
       "source": "selected/lane_guard_crouch_4x4.png",
@@ -781,7 +831,16 @@
           "mode": "once",
           "duration": 4
         }
-      }
+      },
+      "review_notes": [
+        "2026-11-01: render ignored the 4x4 grid; sliced by figure layout as interim fix, queued for v3 regeneration."
+      ],
+      "source_layout": "figures",
+      "source_figure_rows": [
+        5,
+        5,
+        5
+      ]
     }
   ]
 }

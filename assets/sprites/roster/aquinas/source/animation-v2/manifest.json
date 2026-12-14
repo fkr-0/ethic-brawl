@@ -2576,15 +2576,16 @@
           "background_mode": "light-edge",
           "background_threshold": 60.0,
           "frame": 5,
+          "guide_lines_removed": 1,
           "offset": [
             6,
             -1
           ],
           "opaque_bounds": [
             37,
-            9,
-            183,
-            239
+            10,
+            180,
+            238
           ],
           "scale": 0.96,
           "source_cell": [
@@ -2594,21 +2595,22 @@
             314
           ],
           "source_frame": 5,
-          "visible_coverage": 0.3473
+          "visible_coverage": 0.3449
         },
         {
           "background_mode": "light-edge",
           "background_threshold": 60.0,
           "frame": 6,
+          "guide_lines_removed": 1,
           "offset": [
             -13,
             -1
           ],
           "opaque_bounds": [
             19,
-            9,
+            10,
             218,
-            239
+            238
           ],
           "scale": 0.96,
           "source_cell": [
@@ -2618,21 +2620,22 @@
             314
           ],
           "source_frame": 6,
-          "visible_coverage": 0.3413
+          "visible_coverage": 0.3395
         },
         {
           "background_mode": "light-edge",
           "background_threshold": 60.0,
           "frame": 7,
+          "guide_lines_removed": 1,
           "offset": [
             41,
             -3
           ],
           "opaque_bounds": [
             46,
-            7,
+            8,
             164,
-            241
+            240
           ],
           "scale": 0.96,
           "source_cell": [
@@ -2642,7 +2645,7 @@
             314
           ],
           "source_frame": 7,
-          "visible_coverage": 0.349
+          "visible_coverage": 0.3469
         },
         {
           "background_mode": "light-edge",
@@ -2838,7 +2841,7 @@
         }
       ],
       "output": "assets/sprites/roster/aquinas/source/animation-v2/aquinas_lane_guard_crouch_4x4.png",
-      "output_sha256": "65da33e380cb18877da37bd5f35ac1ccde98edd4c9f37f5e8819b0f75f639bf4",
+      "output_sha256": "c6b2bac0733c905ee6fd2787ae08e084fb295f3d27af6bd95ca01863a369cfb4",
       "sheet_index": 4,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/aquinas/selected/lane_guard_crouch_4x4.png",
       "source_frames": [
@@ -3223,6 +3226,7 @@
           "background_mode": "background-aware",
           "background_threshold": 55.0,
           "frame": 10,
+          "guide_lines_removed": 1,
           "offset": [
             0,
             0
@@ -3241,7 +3245,7 @@
             313
           ],
           "source_frame": 10,
-          "visible_coverage": 0.2443
+          "visible_coverage": 0.2424
         },
         {
           "background_mode": "background-aware",
@@ -3365,7 +3369,7 @@
         }
       ],
       "output": "assets/sprites/roster/aquinas/source/animation-v2/aquinas_normal_attacks_4x4.png",
-      "output_sha256": "b3015b5148c612f825ec7800ad9343d06755e474d4074732334420a41164b9e8",
+      "output_sha256": "edef195949cc13c9487620b52f31e6f1b430c99d84c17657673396f3ae304c7c",
       "sheet_index": 5,
       "source": "docs/prompts/fighter-animation-v2/render-jobs/aquinas/selected/normal_attacks_4x4.png",
       "source_frames": [

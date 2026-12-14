@@ -168,7 +168,14 @@
           "mode": "once",
           "duration": 3
         }
-      }
+      },
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ]
     },
     {
       "source": "selected/walk_forward_backward_4x4.png",
@@ -473,19 +480,12 @@
           "duration": 4
         }
       },
-      "source_row_edges": [
-        0,
-        236,
-        444,
-        693,
-        1024
-      ],
-      "source_column_edges": [
-        0,
-        256,
-        512,
-        689,
-        1024
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
       ]
     },
     {

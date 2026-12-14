@@ -391,7 +391,7 @@
     },
     {
       "kind": "advanced_guard",
-      "source": "selected/guard_parry_break_4x4.png",
+      "source": "v3/guard_parry_break_4x4.png",
       "source_grid": [
         4,
         4
@@ -499,7 +499,23 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "review_notes": [
+        "2026-11-01: source is a 4x5 render, not the declared 4x4; re-sliced as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        330,
+        330
+      ]
     },
     {
       "kind": "damage_recovery",

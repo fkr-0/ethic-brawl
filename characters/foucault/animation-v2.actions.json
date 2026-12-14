@@ -294,7 +294,7 @@
     },
     {
       "kind": "item_interactions",
-      "source": "selected/item_interactions_4x4.png",
+      "source": "v3/item_interactions_4x4.png",
       "source_grid": [
         4,
         4
@@ -312,10 +312,10 @@
         9,
         10,
         11,
-        4,
-        5,
-        6,
-        7
+        12,
+        13,
+        14,
+        15
       ],
       "frame_offsets": [
         [
@@ -403,19 +403,21 @@
       ],
       "background_mode": "background-aware",
       "background_threshold": 55,
-      "source_row_edges": [
-        0,
-        251,
-        465,
-        701,
-        1024
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
       ],
-      "source_column_edges": [
-        0,
-        256,
-        512,
-        768,
-        1024
+      "review_notes": [
+        "2026-11-01: render ignored the 4x4 grid; sliced by figure layout as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        281,
+        281
       ]
     },
     {
@@ -546,119 +548,7 @@
     },
     {
       "kind": "damage_recovery",
-      "source": "selected/reactions_knockdown_4x4.png",
-      "source_grid": [
-        4,
-        4
-      ],
-      "source_frames": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-        10,
-        11,
-        11,
-        10,
-        9,
-        8
-      ],
-      "frame_offsets": [
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          0
-        ]
-      ],
-      "frame_scales": [
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0
-      ],
-      "background_mode": "background-aware",
-      "background_threshold": 55
-    },
-    {
-      "kind": "specials",
-      "source": "selected/specials_4x4.png",
+      "source": "v3/reactions_knockdown_4x4.png",
       "source_grid": [
         4,
         4
@@ -767,19 +657,148 @@
       ],
       "background_mode": "background-aware",
       "background_threshold": 55,
-      "source_row_edges": [
-        0,
-        259,
-        510,
-        719,
-        1024
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
       ],
-      "source_column_edges": [
+      "review_notes": [
+        "2026-11-01: render ignored the 4x4 grid; sliced by figure layout as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        304,
+        304
+      ]
+    },
+    {
+      "kind": "specials",
+      "source": "v3/specials_4x4.png",
+      "source_grid": [
+        4,
+        4
+      ],
+      "source_frames": [
         0,
-        256,
-        512,
-        768,
-        1024
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "frame_offsets": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "frame_scales": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "background_mode": "background-aware",
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        276,
+        276
       ]
     },
     {
@@ -896,7 +915,7 @@
     },
     {
       "kind": "intro_taunt_victory_defeat",
-      "source": "selected/intro_taunt_victory_defeat_4x4.png",
+      "source": "v3/intro_taunt_victory_defeat_4x4.png",
       "source_grid": [
         4,
         4
@@ -1005,19 +1024,21 @@
       ],
       "background_mode": "background-aware",
       "background_threshold": 55,
-      "source_row_edges": [
-        0,
-        266,
-        501,
-        744,
-        1024
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
       ],
-      "source_column_edges": [
-        0,
-        256,
-        512,
-        768,
-        1024
+      "review_notes": [
+        "2026-11-01: render ignored the 4x4 grid; sliced by figure layout as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        300,
+        300
       ]
     }
   ]
