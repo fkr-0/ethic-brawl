@@ -708,7 +708,15 @@ export function createFightController() {
       if (move.projectile) {
         projectileCommands = queueEntitySpawn(
           projectileCommands,
-          spawnProjectile(move.projectile, fighter.id, spawnX, spawnY, fighter.lane, fighter.facing)
+          spawnProjectile(
+            move.projectile,
+            fighter.id,
+            spawnX,
+            spawnY,
+            fighter.lane,
+            fighter.facing,
+            state.frameCount
+          )
         );
       }
 
@@ -723,7 +731,8 @@ export function createFightController() {
             fighter.getWorldY() - 48,
             fighter.lane,
             Math.max(1, Math.round(move.energyCost * 0.08)),
-            move.statusEffects ?? []
+            move.statusEffects ?? [],
+            state.frameCount
           )
         );
       }

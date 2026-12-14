@@ -32,10 +32,14 @@ export function spawnField(
   y: number,
   lane: number,
   damagePerTick: number,
-  statusEffects: readonly StatusEffectDefinition[] = []
+  statusEffects: readonly StatusEffectDefinition[] = [],
+  spawnFrame?: number
 ): FieldState {
+  // The spawn frame keeps ids unique when a field is recast before the previous
+  // instance expires (cooldown shorter than lifetime); entity lists reject duplicates.
+  const suffix = spawnFrame === undefined ? '' : `_${spawnFrame}`;
   return {
-    id: `${definition.id}_${ownerId}_${sourceMoveId}`,
+    id: `${definition.id}_${ownerId}_${sourceMoveId}${suffix}`,
     definition,
     ownerId,
     sourceMoveId,
