@@ -243,6 +243,192 @@ describe('persistence recovery without implicit overwrite', () => {
     expect(localStorage.getItem(settingsKey)).toBe(raw);
   });
 
+  const historical = {
+    masterVolume: 0.21,
+    musicVolume: 0.32,
+    sfxVolume: 0.43,
+    audioLatencyCalibration: 17,
+    screenShake: false,
+    showHitboxes: true,
+  };
+  const historicalRaw = JSON.stringify(historical, null, 2);
+  const archiveKey = `${settingsKey}.bootstrap`;
+
+  it.each([true, false])(
+    'migrates historical bootstrap settings in either load order (%s)',
+    (appFirst) => {
+      localStorage.setItem(settingsKey, historicalRaw);
+      const base = createInitialAppShellState().settings;
+      if (appFirst) {
+        expect(loadAppSettings(base)).toEqual(base);
+        expect(saveAppSettings({ ...base, impactMotion: 'none' })).toBe(true);
+      }
+      expect(loadSaveData().settings).toEqual(historical);
+      const aggregate = localStorage.getItem(progressKey);
+      expect(JSON.parse(aggregate ?? '{}')).toMatchObject({
+        format: 1,
+        data: { settings: historical },
+      });
+      if (!appFirst) expect(loadAppSettings(base)).toEqual(base);
+      expect(saveAppSettings({ ...base, impactMotion: 'reduced' })).toBe(true);
+      expect(loadAppSettings(base).impactMotion).toBe('reduced');
+      expect(localStorage.getItem(archiveKey)).toBe(historicalRaw);
+      expect(loadSaveData().settings).toEqual(historical);
+      expect(localStorage.getItem(progressKey)).toBe(aggregate);
+      expect(saveSettings({ ...historical, masterVolume: 0.9 })).toBe(true);
+      expect(loadSaveData().settings.masterVolume).toBe(0.9);
+      expect(clearAllData(false)).toBe(false);
+      expect(localStorage.getItem(archiveKey)).toBe(historicalRaw);
+      expect(clearAllData(true)).toBe(true);
+      expect(localStorage.getItem(archiveKey)).toBeNull();
+      expect(loadSaveData().settings).toEqual(createDefaultSaveData().settings);
+    }
+  );
+
+  it('archives partial historical settings even when a presentation save happens first', () => {
+    const raw = '{ "sfxVolume": 0, "screenShake": false }';
+    const base = createInitialAppShellState().settings;
+    localStorage.setItem(settingsKey, raw);
+    expect(saveAppSettings({ ...base, impactMotion: 'none' })).toBe(true);
+    expect(saveAppSettings({ ...base, combatFlashes: 'none' })).toBe(true);
+    expect(loadSaveData().settings).toEqual({
+      ...createDefaultSaveData().settings,
+      sfxVolume: 0,
+      screenShake: false,
+    });
+    expect(localStorage.getItem(archiveKey)).toBe(raw);
+    expect(loadAppSettings(base).combatFlashes).toBe('none');
+  });
+
+  it('does not replace conflicting archived bytes', () => {
+    const base = createInitialAppShellState().settings;
+    const archived = '{"masterVolume":0.1}';
+    localStorage.setItem(archiveKey, archived);
+    localStorage.setItem(settingsKey, historicalRaw);
+    expect(loadAppSettings(base)).toEqual(base);
+    expect(saveAppSettings(base)).toBe(false);
+    expect(localStorage.getItem(archiveKey)).toBe(archived);
+    expect(localStorage.getItem(settingsKey)).toBe(historicalRaw);
+    expect(loadSaveData().settings).toEqual(historical);
+  });
+
+  it('does not overwrite a future checksummed aggregate or its backup', () => {
+    const runtime = createVersionedStore({
+      adapter: createStorageAdapter(localStorage),
+      key: progressKey,
+      version: 99,
+    });
+    runtime.save(createDefaultSaveData());
+    runtime.save({ ...createDefaultSaveData(), unlockedItems: ['future'] });
+    const primary = localStorage.getItem(progressKey);
+    const backup = localStorage.getItem(`${progressKey}.backup`);
+    localStorage.setItem(settingsKey, historicalRaw);
+    expect(loadSaveData().settings).toEqual(createDefaultSaveData().settings);
+    expect(unlockItem('reject-me')).toBe(false);
+    expect(localStorage.getItem(progressKey)).toBe(primary);
+    expect(localStorage.getItem(`${progressKey}.backup`)).toBe(backup);
+    expect(localStorage.getItem(settingsKey)).toBe(historicalRaw);
+  });
+
+  it('does not replace a corrupt aggregate with historical settings when a canonical backup exists', () => {
+    expect(saveSettings({ ...createDefaultSaveData().settings, masterVolume: 0.9 })).toBe(true);
+    const backup = localStorage.getItem(progressKey);
+    expect(unlockItem('new')).toBe(true);
+    const corrupt = JSON.stringify({
+      ...JSON.parse(localStorage.getItem(progressKey) ?? '{}'),
+      checksum: 'invalid',
+    });
+    localStorage.setItem(progressKey, corrupt);
+    localStorage.setItem(settingsKey, historicalRaw);
+    expect(loadSaveData().settings.masterVolume).toBe(0.9);
+    expect(unlockItem('reject-me')).toBe(false);
+    expect(localStorage.getItem(progressKey)).toBe(corrupt);
+    expect(localStorage.getItem(`${progressKey}.backup`)).toBe(backup);
+  });
+
+  it('preserves canonical aggregate settings and progression over conflicting bootstrap data', () => {
+    const canonical = { ...createDefaultSaveData().settings, masterVolume: 0.91 };
+    expect(saveSettings(canonical)).toBe(true);
+    expect(unlockItem('keep-me')).toBe(true);
+    const original = localStorage.getItem(progressKey);
+    localStorage.setItem(settingsKey, historicalRaw);
+    expect(loadSaveData()).toMatchObject({ settings: canonical, unlockedItems: ['keep-me'] });
+    expect(localStorage.getItem(progressKey)).toBe(original);
+    expect(loadAppSettings(createInitialAppShellState().settings)).toBeDefined();
+    expect(localStorage.getItem(archiveKey)).toBe(historicalRaw);
+  });
+
+  it('fills only missing settings on migration of an existing raw aggregate', () => {
+    localStorage.setItem(settingsKey, historicalRaw);
+    const raw = JSON.stringify({
+      version: 1,
+      settings: { masterVolume: 0.9 },
+      unlockedItems: ['keep'],
+    });
+    localStorage.setItem(progressKey, raw);
+    expect(loadSaveData()).toMatchObject({
+      settings: { ...historical, masterVolume: 0.9 },
+      unlockedItems: ['keep'],
+    });
+    expect(localStorage.getItem(`${progressKey}.backup`)).toBe(raw);
+    expect(localStorage.getItem(settingsKey)).toBe(historicalRaw);
+  });
+
+  it.each([
+    '{"masterVolume":"bad"}',
+    '{"masterVolume":0.2,"screenShake":1}',
+    '{"masterVolume":0.2,"version":99}',
+    '{"masterVolume":0.2,"schemaVersion":99}',
+    '{"masterVolume":0.2,"format":1}',
+    '{"masterVolume":0.2,"unknown":true}',
+    '{"masterVolume":1e999}',
+  ])('does not migrate unrecognized bootstrap payload %s', (raw) => {
+    const base = createInitialAppShellState().settings;
+    localStorage.setItem(settingsKey, raw);
+    expect(loadSaveData().settings).toEqual(createDefaultSaveData().settings);
+    expect(loadAppSettings(base)).toEqual(base);
+    expect(saveAppSettings(base)).toBe(false);
+    expect(localStorage.getItem(settingsKey)).toBe(raw);
+    expect(localStorage.getItem(archiveKey)).toBeNull();
+    expect(localStorage.getItem(progressKey)).toBeNull();
+  });
+
+  it.each(['{broken', '{"version":99,"settings":{"masterVolume":0.9}}'])(
+    'does not initialize or replace unreadable aggregate with bootstrap settings (%s)',
+    (raw) => {
+      localStorage.setItem(settingsKey, historicalRaw);
+      localStorage.setItem(progressKey, raw);
+      expect(loadSaveData().settings).toEqual(createDefaultSaveData().settings);
+      expect(unlockItem('reject-me')).toBe(false);
+      expect(localStorage.getItem(progressKey)).toBe(raw);
+      expect(localStorage.getItem(settingsKey)).toBe(historicalRaw);
+    }
+  );
+
+  it('keeps readable historical settings on quota failure and retries when writable', () => {
+    const base = createInitialAppShellState().settings;
+    const originalStorage = localStorage;
+    originalStorage.setItem(settingsKey, historicalRaw);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => originalStorage.getItem(key),
+      setItem: () => {
+        throw new Error('Quota denied');
+      },
+      removeItem: () => {
+        throw new Error('Quota denied');
+      },
+    });
+    expect(loadSaveData().settings).toEqual(historical);
+    expect(loadAppSettings(base)).toEqual(base);
+    expect(saveAppSettings(base)).toBe(false);
+    expect(originalStorage.getItem(settingsKey)).toBe(historicalRaw);
+    expect(originalStorage.getItem(progressKey)).toBeNull();
+    vi.unstubAllGlobals();
+    expect(loadSaveData().settings).toEqual(historical);
+    expect(saveAppSettings(base)).toBe(true);
+    expect(localStorage.getItem(archiveKey)).toBe(historicalRaw);
+  });
+
   it('makes reset cancellation a no-op and removes only owned keys when confirmed', () => {
     const keys = Object.values(STORAGE_KEYS).flatMap((key) => [key, `${key}.backup`, `${key}.tmp`]);
     for (const key of keys) localStorage.setItem(key, 'keep-until-confirmed');

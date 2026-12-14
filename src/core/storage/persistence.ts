@@ -5,6 +5,10 @@
 import { STORAGE_KEYS } from '@/app/config';
 import { createLegacyCompatibleVersionedStore } from '@/runtime/versioned-storage';
 import { createStorageAdapter } from '@arcade/runtime/storage';
+import {
+  BOOTSTRAP_SETTINGS_ARCHIVE,
+  readHistoricalBootstrapSettings,
+} from './historical-bootstrap-settings';
 
 /**
  * Campaign progress data
@@ -311,7 +315,17 @@ function createProgressStore() {
         return false;
       }
     },
-    parseLegacy: (raw) => hydrateSaveData(parseSaveData(raw)),
+    parseLegacy: (raw) => {
+      const parsed = parseSaveData(raw);
+      return hydrateSaveData({
+        ...parsed,
+        settings: {
+          ...createDefaultSaveData().settings,
+          ...readHistoricalBootstrapSettings(localStorage),
+          ...parsed.settings,
+        },
+      });
+    },
     onCorruption: (context) =>
       console.error('Failed to read versioned progression store:', context),
   });
@@ -322,7 +336,27 @@ function createProgressStore() {
  */
 export function loadSaveData(): SaveData {
   try {
-    return hydrateSaveData(createProgressStore().load().data);
+    const store = createProgressStore();
+    const result = store.load();
+    if (
+      result.source === 'default' &&
+      [
+        STORAGE_KEYS.PROGRESS,
+        `${STORAGE_KEYS.PROGRESS}.backup`,
+        `${STORAGE_KEYS.PROGRESS}.tmp`,
+      ].every((key) => localStorage.getItem(key) === null)
+    ) {
+      const historical = readHistoricalBootstrapSettings(localStorage);
+      if (historical) {
+        const data = hydrateSaveData({
+          settings: { ...createDefaultSaveData().settings, ...historical },
+        });
+        // The source is still available even if a quota-limited store rejects migration.
+        saveSaveData(data);
+        return data;
+      }
+    }
+    return hydrateSaveData(result.data);
   } catch (error) {
     console.error('Failed to load save data:', error);
   }
@@ -523,6 +557,7 @@ export function clearAllData(confirmed = false): boolean {
       localStorage.removeItem(`${key}.backup`);
       localStorage.removeItem(`${key}.tmp`);
     }
+    localStorage.removeItem(BOOTSTRAP_SETTINGS_ARCHIVE);
     return true;
   } catch (error) {
     console.error('Failed to clear data:', error);

@@ -1,5 +1,9 @@
 import type { SerializableSettingsState, SettingsState } from '@/app/app-shell/types';
 import { deserializeInputBinding, serializeInputBinding } from '@/core/input/input-binding';
+import {
+  archiveHistoricalBootstrapSettings,
+  parseHistoricalBootstrapSettings,
+} from '@/core/storage/historical-bootstrap-settings';
 import { createLegacyCompatibleVersionedStore } from '@/runtime/versioned-storage';
 import { createStorageAdapter } from '@arcade/runtime/storage';
 import { STORAGE_KEYS } from './config';
@@ -78,6 +82,7 @@ export function applySerializableSettings(
 }
 
 function createSettingsStore(base: SettingsState) {
+  archiveHistoricalBootstrapSettings(localStorage);
   const adapter = createStorageAdapter(localStorage);
   return createLegacyCompatibleVersionedStore<Partial<SerializableSettingsState>>({
     adapter,
@@ -88,7 +93,10 @@ function createSettingsStore(base: SettingsState) {
       const parsed = parseSerializableSettings(value);
       return parsed !== null && Object.keys(parsed).length > 0;
     },
-    parseLegacy: (raw) => parseSerializableSettings(JSON.parse(raw)),
+    parseLegacy: (raw) =>
+      parseHistoricalBootstrapSettings(raw)
+        ? toSerializableSettings(base)
+        : parseSerializableSettings(JSON.parse(raw)),
     onCorruption: (context) => {
       console.error('Failed to read versioned settings store:', context);
     },
