@@ -19,6 +19,13 @@ export function parseSerializableSettings(
   value: unknown
 ): Partial<SerializableSettingsState> | null {
   if (!isRecord(value)) return null;
+  if (Object.hasOwn(value, 'format')) return null;
+  if (
+    value.schemaVersion !== undefined &&
+    value.schemaVersion !== 1 &&
+    value.schemaVersion !== SETTINGS_SCHEMA_VERSION
+  )
+    return null;
   const parsed: Partial<SerializableSettingsState> = {};
   if (value.schemaVersion === SETTINGS_SCHEMA_VERSION)
     parsed.schemaVersion = SETTINGS_SCHEMA_VERSION;
@@ -77,7 +84,10 @@ function createSettingsStore(base: SettingsState) {
     key: STORAGE_KEYS.SETTINGS,
     version: SETTINGS_STORE_VERSION,
     defaults: toSerializableSettings(base),
-    validate: (value) => parseSerializableSettings(value) !== null,
+    validate: (value) => {
+      const parsed = parseSerializableSettings(value);
+      return parsed !== null && Object.keys(parsed).length > 0;
+    },
     parseLegacy: (raw) => parseSerializableSettings(JSON.parse(raw)),
     onCorruption: (context) => {
       console.error('Failed to read versioned settings store:', context);
@@ -87,7 +97,10 @@ function createSettingsStore(base: SettingsState) {
 
 export function loadAppSettings(base: SettingsState): SettingsState {
   try {
-    return applySerializableSettings(base, createSettingsStore(base).load().data);
+    return applySerializableSettings(
+      base,
+      parseSerializableSettings(createSettingsStore(base).load().data)
+    );
   } catch (error) {
     console.error('Failed to load app settings:', error);
     return base;

@@ -16,13 +16,8 @@ export interface LegacyCompatibleVersionedStoreOptions<T> {
   parseLegacy: (raw: string) => T | null;
 }
 
-function isRuntimeStoreEnvelope(raw: string): boolean {
-  try {
-    const value = JSON.parse(raw) as { format?: unknown } | null;
-    return value?.format === 1;
-  } catch {
-    return false;
-  }
+function hasEnvelopeMarker(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && Object.hasOwn(value, 'format');
 }
 
 /**
@@ -37,45 +32,75 @@ function isRuntimeStoreEnvelope(raw: string): boolean {
 export function createLegacyCompatibleVersionedStore<T>(
   options: LegacyCompatibleVersionedStoreOptions<T>
 ) {
-  const store = createVersionedStore<T>({
-    adapter: options.adapter,
-    key: options.key,
-    version: options.version,
-    ...(options.defaults === undefined ? {} : { defaults: options.defaults }),
-    ...(options.migrations === undefined ? {} : { migrations: options.migrations }),
-    ...(options.validate === undefined ? {} : { validate: options.validate }),
-    ...(options.backupKey === undefined ? {} : { backupKey: options.backupKey }),
-    ...(options.now === undefined ? {} : { now: options.now }),
-    ...(options.onCorruption === undefined ? {} : { onCorruption: options.onCorruption }),
+  const createStore = (adapter: ArcadeStorageAdapter) =>
+    createVersionedStore<T>({
+      adapter,
+      key: options.key,
+      version: options.version,
+      ...(options.defaults === undefined ? {} : { defaults: options.defaults }),
+      ...(options.migrations === undefined ? {} : { migrations: options.migrations }),
+      ...(options.validate === undefined ? {} : { validate: options.validate }),
+      ...(options.backupKey === undefined ? {} : { backupKey: options.backupKey }),
+      ...(options.now === undefined ? {} : { now: options.now }),
+      ...(options.onCorruption === undefined ? {} : { onCorruption: options.onCorruption }),
+      preEnvelopeMigration: (record) => {
+        if (hasEnvelopeMarker(record)) throw new Error('Unsupported storage envelope');
+        const legacy = options.parseLegacy(JSON.stringify(record));
+        if (legacy === null) throw new Error('Invalid legacy storage payload');
+        return { data: legacy, version: options.version };
+      },
+    });
+  const store = createStore(options.adapter);
+  // Runtime recovery normally promotes backup/temp to primary. Probe through a
+  // read-only adapter instead: a damaged or newer primary must remain intact.
+  const reader = createStore({
+    getItem: (key) => options.adapter.getItem(key),
+    setItem: () => {},
+    removeItem: () => {},
   });
-
-  const upgradeLegacyPrimary = (): boolean => {
-    const raw = options.adapter.getItem(options.key);
-    if (raw === null || isRuntimeStoreEnvelope(raw)) return false;
-
-    let legacy: T | null = null;
-    try {
-      legacy = options.parseLegacy(raw);
-    } catch {
-      return false;
-    }
-    if (legacy === null) return false;
-    if (options.validate && options.validate(legacy) === false) return false;
-
-    store.save(legacy, { revision: 0 });
-    return true;
-  };
+  const keys = [options.key, options.backupKey ?? `${options.key}.backup`, `${options.key}.tmp`];
 
   return Object.freeze({
-    save: store.save,
+    save(data: T, metadata?: Parameters<typeof store.save>[1]) {
+      if (
+        keys.some((key) => options.adapter.getItem(key) !== null) &&
+        reader.load().source !== 'primary'
+      ) {
+        throw new Error('Storage recovery requires an explicit reset');
+      }
+      return store.save(data, metadata);
+    },
     clear: store.clear,
     inspect: store.inspect,
     load() {
-      const legacyUpgraded = upgradeLegacyPrimary();
-      const result = store.load();
-      return Object.freeze({ ...result, legacyUpgraded });
+      const result = reader.load();
+      const raw = options.adapter.getItem(options.key);
+      const legacyUpgraded =
+        result.source === 'primary' && raw !== null && !hasEnvelopeMarker(JSON.parse(raw));
+      if (result.source === 'primary' && result.migrated) {
+        try {
+          if (legacyUpgraded) {
+            store.save(result.data, { revision: 0 });
+          } else {
+            // Commit the already validated primary migration once. Calling the
+            // writable Runtime load here could retry backup promotion on a write failure.
+            const envelope = JSON.parse(raw ?? '{}') as { savedAt?: number; revision?: number };
+            store.save(result.data, {
+              ...(typeof envelope.savedAt === 'number' ? { savedAt: envelope.savedAt } : {}),
+              ...(typeof envelope.revision === 'number' ? { revision: envelope.revision + 1 } : {}),
+            });
+          }
+        } catch {
+          // A read-only or quota-limited store can still supply usable data.
+          return Object.freeze({ ...result, legacyUpgraded: false });
+        }
+      }
+      return Object.freeze({
+        ...result,
+        migrated: legacyUpgraded ? false : result.migrated,
+        legacyUpgraded,
+      });
     },
-    store,
   });
 }
 

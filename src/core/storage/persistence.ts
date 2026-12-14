@@ -3,6 +3,8 @@
  */
 
 import { STORAGE_KEYS } from '@/app/config';
+import { createLegacyCompatibleVersionedStore } from '@/runtime/versioned-storage';
+import { createStorageAdapter } from '@arcade/runtime/storage';
 
 /**
  * Campaign progress data
@@ -45,10 +47,65 @@ function isLocalVersusRecord(value: unknown): value is LocalVersusRecord {
   );
 }
 
-function hydrateSaveData(parsed: Partial<SaveData>): SaveData {
-  if (typeof parsed.version === 'number' && parsed.version > SAVE_VERSION) {
-    throw new Error(`Unsupported save data version: ${parsed.version}`);
+function parseSaveData(raw: string): Partial<SaveData> {
+  return parseSaveDataValue(JSON.parse(raw));
+}
+
+function parseSaveDataValue(parsed: unknown): Partial<SaveData> {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid save data');
   }
+  const data = parsed as Partial<SaveData>;
+  if (
+    Object.hasOwn(data, 'format') ||
+    (data.version !== undefined && data.version !== 1 && data.version !== SAVE_VERSION)
+  ) {
+    throw new Error('Unsupported save data version');
+  }
+  if (
+    !Object.keys(createDefaultSaveData()).some(
+      (key) => key !== 'version' && Object.hasOwn(data, key)
+    )
+  ) {
+    throw new Error('Unrecognized legacy save data');
+  }
+  if (
+    (data.settings !== undefined &&
+      (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings))) ||
+    (data.campaignProgress !== undefined &&
+      data.campaignProgress !== null &&
+      (typeof data.campaignProgress !== 'object' || Array.isArray(data.campaignProgress))) ||
+    (data.bestScores !== undefined &&
+      (!Array.isArray(data.bestScores) || !data.bestScores.every(isBestScore))) ||
+    (data.localVersusRecords !== undefined &&
+      (!Array.isArray(data.localVersusRecords) ||
+        !data.localVersusRecords.every(isLocalVersusRecord))) ||
+    (data.unlockedCharacters !== undefined &&
+      (!Array.isArray(data.unlockedCharacters) ||
+        !data.unlockedCharacters.every((id) => typeof id === 'string'))) ||
+    (data.unlockedItems !== undefined &&
+      (!Array.isArray(data.unlockedItems) ||
+        !data.unlockedItems.every((id) => typeof id === 'string'))) ||
+    (data.totalPlayTime !== undefined && !Number.isFinite(data.totalPlayTime)) ||
+    (data.lastPlayed !== undefined && typeof data.lastPlayed !== 'string')
+  )
+    throw new Error('Invalid save data fields');
+  if (data.settings) {
+    for (const [key, value] of Object.entries(data.settings)) {
+      const defaultValue = createDefaultSaveData().settings[key as keyof SaveData['settings']];
+      if (
+        defaultValue !== undefined &&
+        (typeof value !== typeof defaultValue ||
+          (typeof value === 'number' && !Number.isFinite(value)))
+      ) {
+        throw new Error('Invalid save settings');
+      }
+    }
+  }
+  return data;
+}
+
+function hydrateSaveData(parsed: Partial<SaveData>): SaveData {
   const defaults = createDefaultSaveData();
   return {
     ...defaults,
@@ -201,6 +258,7 @@ export interface SaveData {
     sfxVolume: number;
     audioLatencyCalibration: number;
     screenShake: boolean;
+    showHitboxes?: boolean;
   };
   campaignProgress: CampaignProgress | null;
   bestScores: BestScore[];
@@ -228,6 +286,7 @@ export function createDefaultSaveData(): SaveData {
       sfxVolume: 0.8,
       audioLatencyCalibration: 0,
       screenShake: true,
+      showHitboxes: false,
     },
     campaignProgress: null,
     bestScores: [],
@@ -239,16 +298,31 @@ export function createDefaultSaveData(): SaveData {
   };
 }
 
+function createProgressStore() {
+  return createLegacyCompatibleVersionedStore<SaveData>({
+    adapter: createStorageAdapter(localStorage),
+    key: STORAGE_KEYS.PROGRESS,
+    version: 1,
+    defaults: createDefaultSaveData,
+    validate: (value) => {
+      try {
+        return parseSaveDataValue(value).version === SAVE_VERSION;
+      } catch {
+        return false;
+      }
+    },
+    parseLegacy: (raw) => hydrateSaveData(parseSaveData(raw)),
+    onCorruption: (context) =>
+      console.error('Failed to read versioned progression store:', context),
+  });
+}
+
 /**
  * Load save data from localStorage
  */
 export function loadSaveData(): SaveData {
   try {
-    const stored = localStorage.getItem(STORAGE_KEYS.PROGRESS);
-    if (stored) {
-      const parsed = JSON.parse(stored) as Partial<SaveData>;
-      return hydrateSaveData(parsed);
-    }
+    return hydrateSaveData(createProgressStore().load().data);
   } catch (error) {
     console.error('Failed to load save data:', error);
   }
@@ -265,7 +339,7 @@ export function saveSaveData(data: SaveData): boolean {
       version: SAVE_VERSION,
       lastPlayed: new Date().toISOString(),
     };
-    localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(persisted));
+    createProgressStore().save(persisted);
     return true;
   } catch (error) {
     console.error('Failed to save data:', error);
@@ -441,11 +515,14 @@ export function unlockCharacter(character: string): boolean {
 /**
  * Clear all save data
  */
-export function clearAllData(): boolean {
+export function clearAllData(confirmed = false): boolean {
+  if (!confirmed) return false;
   try {
-    localStorage.removeItem(STORAGE_KEYS.PROGRESS);
-    localStorage.removeItem(STORAGE_KEYS.SETTINGS);
-    localStorage.removeItem(STORAGE_KEYS.BEST_SCORES);
+    for (const key of Object.values(STORAGE_KEYS)) {
+      localStorage.removeItem(key);
+      localStorage.removeItem(`${key}.backup`);
+      localStorage.removeItem(`${key}.tmp`);
+    }
     return true;
   } catch (error) {
     console.error('Failed to clear data:', error);
@@ -466,12 +543,9 @@ export function exportSaveData(): string {
  */
 export function importSaveData(jsonString: string): boolean {
   try {
-    const parsed = JSON.parse(jsonString) as Partial<SaveData>;
+    const parsed = parseSaveData(jsonString);
     if (typeof parsed.version !== 'number') {
       throw new Error('Invalid save data: missing version');
-    }
-    if (parsed.version > SAVE_VERSION) {
-      throw new Error(`Unsupported save data version: ${parsed.version}`);
     }
     return saveSaveData(hydrateSaveData(parsed));
   } catch (error) {

@@ -246,10 +246,12 @@ describe('campaign persistence and live orchestration', () => {
     expect(loaded.campaignProgress).toMatchObject(legacyCampaign);
     expect(loadLiveCampaignSession()).toBeNull();
 
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROGRESS) ?? '{}') as {
-      version?: number;
-    };
-    expect(raw.version).toBe(1);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.PROGRESS) ?? '{}')).toMatchObject({
+      format: 1,
+      version: 1,
+      data: { version: SAVE_VERSION, campaignProgress: legacyCampaign },
+    });
+    expect(localStorage.getItem(`${STORAGE_KEYS.PROGRESS}.backup`)).toBe(JSON.stringify(v1));
   });
 
   it('persists and restores the same authoritative v2 scene boundary after a simulated restart', () => {
