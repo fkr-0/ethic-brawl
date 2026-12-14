@@ -189,6 +189,15 @@ def _review_source_payloads(
             background_overrides=tuple(background_overrides),
             source_column_edges=_optional_edges(generated.get("source_column_edges")),
             source_row_edges=_optional_edges(generated.get("source_row_edges")),
+            strip_guide_lines=bool(generated.get("strip_guide_lines", True)),
+            nominal_source_cell=(
+                tuple(int(value) for value in generated["nominal_source_cell"])
+                if generated.get("nominal_source_cell")
+                else None
+            ),
+            source_layout=str(generated.get("source_layout", "grid")),
+            source_figure_rows=tuple(int(value) for value in generated.get("source_figure_rows", [])),
+            clear_enclosed_key=bool(generated.get("clear_enclosed_key", False)),
         )
         image = builder.prepare_review_source_sheet(root / str(generated["source"]), spec)
         buffer = io.BytesIO()

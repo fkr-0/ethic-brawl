@@ -40,7 +40,7 @@
     "sprites:grid": "python3 scripts/propose-source-grid.py",
     "sprites:audit": "python3 scripts/audit-sprite-frame-geometry.py",
     "sprites:review": "python3 scripts/camus-sprite-review-calibration.py",
-    "sprites:test": "python3 -m unittest tests.test_build_source_edges tests.test_sprite_frame_geometry tests.test_camus_sprite_review_calibration tests.test_remove_sprite_matte",
+    "sprites:test": "python3 -m unittest tests.test_build_source_edges tests.test_build_figure_layout tests.test_sprite_frame_geometry tests.test_camus_sprite_review_calibration tests.test_remove_sprite_matte",
     "assets:fullset-v2": "python3 scripts/curate-animation-v2-fullset.py --sync-runtime",
     "assets:fullset-v2:check": "python3 scripts/curate-animation-v2-fullset.py --check",
     "assets:build": "python3 scripts/build-character-animation-v2.py --character all && python scripts/build-release-atlases.py && python scripts/build-character-extensions.py",
