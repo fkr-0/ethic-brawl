@@ -216,3 +216,53 @@ Source grid edges and GIF previews (2026-10-13, second pass):
   the planned in-game showcase overlay.
 
 Not built: an in-game showcase overlay (superseded by the GIFs).
+
+## 2026-11-01 pass: wrong source layouts, guide lines, figure layout
+
+A roster-wide look at the runtime sheets (on a non-magenta backdrop; magenta
+hid leftover key pixels in earlier reviews) found that most remaining defects
+were not alignment but **renders that ignored the 4x4 contract**: 5 poses per
+row, 5 rows of 4, ragged rows, drawn grid lines, and one collage. No amount of
+edge snapping fixes those, because the declared grid is simply wrong.
+
+New builder knobs (all recorded in the generated manifest and enforced by `--check`):
+
+| Knob | Default | Purpose |
+|---|---|---|
+| `strip_guide_lines` | `true` | Clears thin, near-full-length opaque rows/columns within 8 px of a cell border (drawn grid lines). Thick content such as smoke banks or bodies fails the thinness test and is kept. The per-frame count is reported as `guide_lines_removed`. |
+| `nominal_source_cell` | none | Pins the source-pixel scale reference, e.g. `[256, 256]` for a 5x3 render so the fighter keeps the density of its 4x4 sheets instead of being fitted into narrow cells. |
+| `source_layout: figures` + `source_figure_rows` | `grid` | Ignores the grid: removes the background for the whole sheet, groups opaque pixels into drawings (touching neighbours are split at their thinnest column, detached effects attach to the nearest drawing), sorts them into rows by their feet and left to right, then places each drawing in its own reference cell with its lower-body centre on the cell centre and the row's lowest feet on the ground line (247/256). `source_frames` then index drawings. Fails closed if the counts disagree or a drawing is wider than the reference cell. |
+
+Results, measured as frames whose opaque pixels run 20 px or more along the
+top, left or right edge of their cell (bottom contact is the ground and does not count):
+
+| | frames | sheets |
+|---|---:|---:|
+| before (HEAD 9e53636) | 815 | 113 |
+| after re-slicing + first three v3 renders | 248 | 71 |
+| after accepting 34 v3 renders | 208 | 72 |
+
+What changed:
+
+- Re-gridded to the true layout: Bakunin x4, Hegel x5, Kant/Kierkegaard guard, Socrates item/reactions (4x5, rows 0,1,2,4 picked; Socrates reactions rows 0-3), Schmitt idle/walk (5x3).
+- Figure layout: Schmitt run/jump/lane, Machiavelli item/guard/reactions, Marx reactions, Foucault item/reactions/intro, and (via an automated trial that kept a change only when side cuts dropped) Aristotle guard, Deleuze & Guattari jump/mobility/item/specials, Diogenes idle, Kant reactions, Kierkegaard walk/jump, Leibniz idle/run/mobility, Schmitt intro, Stirner guard.
+- Guide lines stripped wherever present (Aristotle, Deleuze & Guattari, Hegel, Bakunin, ...).
+
+Remaining cuts are mostly attacks, specials and effect sheets whose effects
+are wider than a cell. Thirty-five sheets (the 25 interim re-slices, whose
+frame picks only approximate the intended rows, plus 10 still visibly broken
+sheets) are queued for regeneration with a stricter prompt contract in
+`docs/prompts/fighter-animation-v3/` (see its README for dispatch, harvest and
+`accept-render.py`).
+
+First v3 renders accepted (2026-11-01): Anselm reactions_knockdown, Foucault
+specials, Leibniz normal_attacks. All three came back as clean 4x4 sheets on
+flat magenta and passed `accept-render.py` on the first try. Flat-key renders
+also need `clear_enclosed_key: true` (set by `accept-render.py`): the edge flood
+fill cannot reach key-coloured pockets between legs or inside cage effects.
+The geometry audit and the review bridge now read figure-layout source cells
+from the manifest.
+
+Known stale test: `tests.test_sprite_frame_geometry ...test_camus_idle_detached_edge_cleanup_preserves_actual_body_and_ground`
+rebuilds Camus idle with nominal grid edges although the curation now pins
+explicit edges; it fails identically with and without this pass.
