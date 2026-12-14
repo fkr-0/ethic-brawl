@@ -15,15 +15,14 @@ import {
   AI_DIFFICULTY_CONFIG,
   createAIController,
 } from '@/game/ai/ai-controller';
+import type { FightPresentationOptions } from '@/render/fight-presentation';
+import { clearFighterAnimationCache, renderFightScene } from '@/render/renderer';
 import {
-  type FightPresentationOptions,
   applyFightCameraEffects,
   cameraFollowTargets,
-  clearFighterAnimationCache,
   createCamera,
-  renderFightScene,
   updateCamera,
-} from '@/render';
+} from '@/render/camera';
 import {
   DEFAULT_FIGHT_PRESENTATION_POLICY,
   presentationPolicyToRenderOptions,

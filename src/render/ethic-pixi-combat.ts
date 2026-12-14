@@ -18,12 +18,12 @@ import {
   seekToProgress,
   setPlaybackSpeed,
   updateAnimationPlayer,
-} from './sprites';
+} from './sprites/runtime';
 import {
   getProcessedSpriteFrameCanvas,
   resolveFighterSpriteRenderScale,
 } from './sprites/sprite-renderer';
-import { getSpriteScaleFactor } from './sprites/sprite-integration';
+import { getSpriteScaleFactor } from './sprites/sprite-store';
 
 export interface EthicProjectileVisual {
   x: number;

@@ -11,7 +11,7 @@ import {
   getCharacterAnimationMap,
   getStateClip,
   renderSpriteFrame,
-} from '@/render/sprites';
+} from '@/render/sprites/runtime';
 import {
   ARCADE_UI_FONT,
   ETHIC_UI,

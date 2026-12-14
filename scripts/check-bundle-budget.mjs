@@ -85,6 +85,21 @@ for (const marker of OPTIONAL_MARKERS) {
   if (reference) fail(`index.html eagerly references optional renderer asset ${reference}`);
 }
 
+// Sprite atlas construction belongs to fight/review entry and the narrative
+// catalog belongs to Story. Neither may be eagerly pulled into Canvas startup.
+const deferredChunks = ['sprite-atlas-loader', 'stage-content'];
+for (const name of deferredChunks) {
+  const pair = Object.entries(manifest).find(([, chunk]) => chunk.name === name);
+  if (!pair) fail(`deferred chunk ${name} is missing`);
+  if (initialFiles.has(pair[1].file))
+    fail(`deferred chunk ${name} leaked into the initial import graph`);
+  if (htmlAssetReferences.some((asset) => asset.endsWith(pair[1].file))) {
+    fail(`index.html eagerly references deferred chunk ${name}`);
+  }
+}
+const atlasEntry = Object.values(manifest).find((chunk) => chunk.name === 'sprite-atlas-loader');
+if (!atlasEntry.isDynamicEntry) fail('sprite atlas loader is not a dynamic entry');
+
 const entryBytes = bytesFor(entryChunk.file);
 const initialBytes = totalBytes(initialFiles);
 const optionalRendererBytes = totalBytes(optionalExclusiveFiles);
