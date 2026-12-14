@@ -79,6 +79,24 @@ async function main() {
       duration: 240,
     });
   }
+  const audio = await import('@/app/audio-wiring')
+    .then(({ createAudioWiring }) =>
+      createAudioWiring({
+        ...(import.meta.env.VITE_E2E === 'true'
+          ? {
+              // biome-ignore lint/suspicious/noConsole: E2E-only audio evidence
+              observe: (state, cue) => console.log('[ethic-audio]', state, cue),
+            }
+          : {}),
+      })
+    )
+    .catch(() => null);
+  if (audio) {
+    for (const event of ['pointerdown', 'pointerup', 'keydown'] as const) {
+      window.addEventListener(event, audio.unlock, { passive: true });
+    }
+    window.addEventListener('pagehide', audio.stop);
+  }
   const appState = createInitialAppShellState();
   appState.settings = loadAppSettings(appState.settings);
   inputManager.setBindings(appState.settings.bindings);
@@ -283,6 +301,7 @@ async function main() {
       if (!helpOpen) {
         sceneManager.update(deltaTime);
       }
+      audio?.update(sceneManager.getCurrentScene(), appState, latestInput, fightRuntime.getState());
     },
     () => {
       const currentScene = sceneManager.getCurrentScene();

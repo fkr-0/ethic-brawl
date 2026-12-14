@@ -120,6 +120,10 @@ export function playSFX(
   osc.type = opts.type;
   osc.frequency.value = opts.frequency;
   osc.detune.value = opts.detune;
+  if (opts.sweep) {
+    osc.frequency.setValueAtTime(opts.frequency, now);
+    osc.frequency.linearRampToValueAtTime(opts.sweep.endFrequency, now + opts.sweep.duration);
+  }
 
   // Create gain for envelope
   const gain = context.createGain();
@@ -140,6 +144,10 @@ export function playSFX(
   // Connect
   osc.connect(gain);
   gain.connect(sfxGain);
+  osc.onended = () => {
+    osc.disconnect();
+    gain.disconnect();
+  };
 
   // Play
   osc.start(now);
@@ -164,7 +172,12 @@ export type SFXType =
   | 'defeat'
   | 'select'
   | 'confirm'
-  | 'cancel';
+  | 'cancel'
+  | 'throw'
+  | 'super'
+  | 'knockdown'
+  | 'ko'
+  | 'round_end';
 
 /**
  * Sound effect options
@@ -193,6 +206,51 @@ export interface SFXOptions {
  * Default sound effect configurations
  */
 const DEFAULT_SFX: Record<SFXType, Partial<SFXOptions>> = {
+  throw: {
+    frequency: 360,
+    type: 'triangle',
+    attack: 0.004,
+    decay: 0.11,
+    release: 0.07,
+    sweep: { endFrequency: 65, duration: 0.15 },
+    volume: 0.35,
+  },
+  super: {
+    frequency: 110,
+    type: 'sawtooth',
+    attack: 0.04,
+    decay: 0.22,
+    release: 0.26,
+    sweep: { endFrequency: 660, duration: 0.3 },
+    volume: 0.22,
+  },
+  knockdown: {
+    frequency: 83,
+    type: 'triangle',
+    attack: 0.003,
+    decay: 0.13,
+    release: 0.11,
+    sweep: { endFrequency: 31, duration: 0.14 },
+    volume: 0.45,
+  },
+  ko: {
+    frequency: 190,
+    type: 'triangle',
+    attack: 0.008,
+    decay: 0.35,
+    release: 0.3,
+    sweep: { endFrequency: 42, duration: 0.45 },
+    volume: 0.4,
+  },
+  round_end: {
+    frequency: 330,
+    type: 'sine',
+    attack: 0.015,
+    decay: 0.28,
+    release: 0.3,
+    sweep: { endFrequency: 165, duration: 0.45 },
+    volume: 0.25,
+  },
   hit_light: {
     frequency: 200,
     type: 'square',
@@ -336,42 +394,12 @@ const DEFAULT_SFX: Record<SFXType, Partial<SFXOptions>> = {
   },
 };
 
-/**
- * Procedural music player
- */
-export interface MusicPlayer {
-  isPlaying: boolean;
-  intensity: number;
-}
-
-/**
- * Create a procedural music player
- */
-export function createMusicPlayer(_audioEngine: AudioEngine): MusicPlayer {
-  return {
-    isPlaying: false,
-    intensity: 0.5,
-  };
-}
-
-/**
- * Play procedural background music
- */
-export function startMusic(player: MusicPlayer): void {
-  player.isPlaying = true;
-  // TODO: Implement procedural music generation
-}
-
-/**
- * Stop background music
- */
-export function stopMusic(player: MusicPlayer): void {
-  player.isPlaying = false;
-}
-
-/**
- * Set music intensity (for dynamic music)
- */
-export function setMusicIntensity(player: MusicPlayer, intensity: number): void {
-  player.intensity = Math.max(0, Math.min(1, intensity));
-}
+export {
+  createMusicPlayer,
+  startMusic,
+  stopMusic,
+  setMusicIntensity,
+  tickMusic,
+  type MusicPlayer,
+  type MusicTheme,
+} from './music-sequencer';
