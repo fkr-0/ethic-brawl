@@ -3,8 +3,7 @@
  */
 
 import { installMobileTouchControls } from '@/core/input/mobile-touch';
-import { CANVAS_HEIGHT, CANVAS_WIDTH, DEFAULT_SETTINGS } from './config';
-import type { GameSettings } from './config';
+import { CANVAS_HEIGHT, CANVAS_WIDTH } from './config';
 
 /**
  * Initialize the canvas element
@@ -28,33 +27,6 @@ export function initCanvas(): HTMLCanvasElement {
   ctx.imageSmoothingEnabled = false;
 
   return canvas;
-}
-
-/**
- * Load settings from localStorage
- */
-export function loadSettings(): GameSettings {
-  try {
-    const stored = localStorage.getItem('ethic_brawl_settings');
-    if (stored) {
-      const parsed = JSON.parse(stored) as Partial<GameSettings>;
-      return { ...DEFAULT_SETTINGS, ...parsed };
-    }
-  } catch {
-    // Ignore parse errors
-  }
-  return { ...DEFAULT_SETTINGS };
-}
-
-/**
- * Save settings to localStorage
- */
-export function saveSettings(settings: GameSettings): void {
-  try {
-    localStorage.setItem('ethic_brawl_settings', JSON.stringify(settings));
-  } catch {
-    // Ignore storage errors
-  }
 }
 
 /**
@@ -85,7 +57,6 @@ export function showLoading(message?: string): void {
  */
 export async function bootstrap(): Promise<{
   canvas: HTMLCanvasElement;
-  settings: GameSettings;
 }> {
   // Initialize canvas
   const canvas = initCanvas();
@@ -95,14 +66,11 @@ export async function bootstrap(): Promise<{
   }
   installMobileTouchControls(canvas, gameContainer);
 
-  // Load settings
-  const settings = loadSettings();
-
   // Wait for fonts (if we had custom fonts)
   await document.fonts.ready;
 
   // Small delay to ensure everything is ready
   await new Promise((resolve) => setTimeout(resolve, 100));
 
-  return { canvas, settings };
+  return { canvas };
 }

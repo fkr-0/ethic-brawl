@@ -1,5 +1,9 @@
 import type { SerializableSettingsState, SettingsState } from '@/app/app-shell/types';
 import { deserializeInputBinding, serializeInputBinding } from '@/core/input/input-binding';
+import {
+  archiveHistoricalBootstrapSettings,
+  parseHistoricalBootstrapSettings,
+} from '@/core/storage/historical-bootstrap-settings';
 import { createLegacyCompatibleVersionedStore } from '@/runtime/versioned-storage';
 import { createStorageAdapter } from '@arcade/runtime/storage';
 import { STORAGE_KEYS } from './config';
@@ -19,6 +23,13 @@ export function parseSerializableSettings(
   value: unknown
 ): Partial<SerializableSettingsState> | null {
   if (!isRecord(value)) return null;
+  if (Object.hasOwn(value, 'format')) return null;
+  if (
+    value.schemaVersion !== undefined &&
+    value.schemaVersion !== 1 &&
+    value.schemaVersion !== SETTINGS_SCHEMA_VERSION
+  )
+    return null;
   const parsed: Partial<SerializableSettingsState> = {};
   if (value.schemaVersion === SETTINGS_SCHEMA_VERSION)
     parsed.schemaVersion = SETTINGS_SCHEMA_VERSION;
@@ -71,14 +82,21 @@ export function applySerializableSettings(
 }
 
 function createSettingsStore(base: SettingsState) {
+  archiveHistoricalBootstrapSettings(localStorage);
   const adapter = createStorageAdapter(localStorage);
   return createLegacyCompatibleVersionedStore<Partial<SerializableSettingsState>>({
     adapter,
     key: STORAGE_KEYS.SETTINGS,
     version: SETTINGS_STORE_VERSION,
     defaults: toSerializableSettings(base),
-    validate: (value) => parseSerializableSettings(value) !== null,
-    parseLegacy: (raw) => parseSerializableSettings(JSON.parse(raw)),
+    validate: (value) => {
+      const parsed = parseSerializableSettings(value);
+      return parsed !== null && Object.keys(parsed).length > 0;
+    },
+    parseLegacy: (raw) =>
+      parseHistoricalBootstrapSettings(raw)
+        ? toSerializableSettings(base)
+        : parseSerializableSettings(JSON.parse(raw)),
     onCorruption: (context) => {
       console.error('Failed to read versioned settings store:', context);
     },
@@ -87,7 +105,10 @@ function createSettingsStore(base: SettingsState) {
 
 export function loadAppSettings(base: SettingsState): SettingsState {
   try {
-    return applySerializableSettings(base, createSettingsStore(base).load().data);
+    return applySerializableSettings(
+      base,
+      parseSerializableSettings(createSettingsStore(base).load().data)
+    );
   } catch (error) {
     console.error('Failed to load app settings:', error);
     return base;

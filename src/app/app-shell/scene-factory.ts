@@ -414,6 +414,9 @@ function updateCharacterSelectScene(ctx: SceneUpdateContext, characterIds: Chara
               await transitionTo('stage-intro');
             }
           })
+          .catch((error: unknown) => {
+            console.error('Failed to start persisted Story campaign:', error);
+          })
           .finally(() => {
             appState.campaignBusy = false;
           });
