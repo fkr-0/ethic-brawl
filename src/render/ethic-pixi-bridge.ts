@@ -53,11 +53,23 @@ export async function createEthicPixiBridge(
     autoRender: false,
   });
   const floorTextures = new Map<string, Texture>();
-  await Promise.all(
-    STORY_STAGE_TILE_URLS.map(async (url) => {
-      floorTextures.set(url, await Assets.load<Texture>(url));
-    })
-  );
+  try {
+    // Pixi 8's default image-bitmap capability probe uses a blob worker.
+    // Our script-src 'self' policy blocks that worker, and its message-only
+    // readiness promise never resolves. Keep bitmap decoding on the main
+    // thread rather than broadening CSP. This runs only after bridge opt-in.
+    Assets.setPreferences({ preferWorkers: false });
+    await Promise.all(
+      STORY_STAGE_TILE_URLS.map(async (url) => {
+        floorTextures.set(url, await Assets.load<Texture>(url));
+      })
+    );
+  } catch (error) {
+    // A failed texture load must not leave a mounted, half-initialized bridge
+    // behind when the loader returns to Canvas2D.
+    runtime.destroy(true);
+    throw error;
+  }
   const nativeScenery = createEthicPixiScenery({
     backdrop: runtime.layer('backdrop'),
     worldBack: runtime.layer('world-back'),

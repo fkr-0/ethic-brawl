@@ -657,7 +657,7 @@
     },
     {
       "kind": "specials",
-      "source": "selected/specials_4x4.png",
+      "source": "v3/specials_4x4.png",
       "source_grid": [
         4,
         4
@@ -765,7 +765,22 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        317,
+        317
+      ]
     },
     {
       "kind": "special_effects",
@@ -1003,7 +1018,14 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ]
     }
   ]
 }

@@ -82,36 +82,17 @@ class SpriteFrameGeometryTests(unittest.TestCase):
             )
         )
         generated = manifest["sheets"][0]
-        background_overrides = tuple(
-            (int(item["frame"]), str(item["mode"]), float(item["threshold"]))
-            for item in generated.get("background_overrides", [])
-        )
-        spec = builder.SheetSpec(
-            source=str(generated["source"]),
-            output_suffix=Path(str(generated["output"])).name,
-            clips=dict(generated["clips"]),
-            source_columns=int(generated["source_grid"][0]),
-            source_rows=int(generated["source_grid"][1]),
-            source_frames=tuple(int(value) for value in generated["source_frames"]),
-            frame_offsets=tuple(tuple(int(part) for part in value) for value in generated["frame_offsets"]),
-            frame_scales=tuple(float(value) for value in generated["frame_scales"]),
-            cleanup_transparent_edges=bool(generated.get("cleanup_transparent_edges", False)),
-            cleanup_detached_edge_frames=tuple(
-                int(value) for value in generated.get("cleanup_detached_edge_frames", [])
-            ),
-            background_mode=str(generated["background_mode"]),
-            background_threshold=float(generated["background_threshold"]),
-            background_overrides=background_overrides,
-        )
+        # Use the actual curated source edges, not the historical uniform grid.
+        spec = builder.base_sheet_specs(builder.CHARACTERS["camus"])[0]
         self.assertEqual(spec.cleanup_detached_edge_frames, (4, 5, 6, 7))
-
-        source = Image.open(ROOT / spec.source)
-        x_edges = builder.grid_edges(source.width, spec.source_columns)
-        y_edges = builder.grid_edges(source.height, spec.source_rows)
+        source = Image.open(ROOT / generated["source"])
+        x_edges, y_edges = builder.source_edges(source, spec)
+        self.assertEqual(x_edges, generated["source_column_edges"])
+        self.assertEqual(y_edges, generated["source_row_edges"])
         without_cleanup = dataclasses.replace(spec, cleanup_detached_edge_frames=())
         generated_sheet = Image.open(ROOT / generated["output"]).convert("RGBA")
 
-        for frame_index, expected_components in zip(range(4, 8), (2, 4, 2, 2), strict=True):
+        for frame_index in range(4, 8):
             before, _, _, _ = builder.prepare_normalized_source_cell(
                 source,
                 without_cleanup,
@@ -138,7 +119,8 @@ class SpriteFrameGeometryTests(unittest.TestCase):
             )
             removed = np.logical_and(before_mask, np.logical_not(after_mask))
 
-            self.assertEqual(len(evidence), expected_components)
+            # Explicit source edges already exclude the detached shoe fragments.
+            self.assertEqual(evidence, [])
             self.assertEqual(int(np.logical_and(before_body, removed).sum()), 0)
             self.assertEqual(after_geometry.body_center, before_geometry.body_center)
             self.assertEqual(after_geometry.body_height, before_geometry.body_height)
@@ -154,7 +136,15 @@ class SpriteFrameGeometryTests(unittest.TestCase):
                 generated["frame_offsets"][frame_index],
                 float(generated["frame_scales"][frame_index]),
             )
-            self.assertEqual(runtime_geometry.ground_y, 240.0)
+            rebuilt = Image.new("RGBA", (256, 256))
+            rebuilt.alpha_composite(
+                builder.scale_cell(after, spec.frame_scales[frame_index]),
+                spec.frame_offsets[frame_index],
+            )
+            self.assertEqual(rebuilt.tobytes(), runtime_cell.tobytes())
+            # Current curated raster: 99.5% body ground at 239, final body row 241.
+            # The prior 240 expectation predates explicit source-edge registration.
+            self.assertEqual(runtime_geometry.ground_y, 239.0)
             self.assertEqual(runtime_geometry.suspicious_edge_components, [])
 
     def test_registration_recovers_known_translation(self) -> None:

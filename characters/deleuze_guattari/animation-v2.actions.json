@@ -36,7 +36,7 @@
   "sheets": [
     {
       "kind": "normal_attacks",
-      "source": "selected/normal_attacks_4x4.png",
+      "source": "v3/normal_attacks_4x4.png",
       "source_grid": [
         4,
         4
@@ -144,7 +144,22 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        328,
+        328
+      ]
     },
     {
       "kind": "mobility_throw",
@@ -256,7 +271,14 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ]
     },
     {
       "kind": "item_interactions",
@@ -368,7 +390,14 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ]
     },
     {
       "kind": "advanced_guard",
@@ -718,7 +747,14 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ]
     },
     {
       "kind": "special_effects",
@@ -848,7 +884,7 @@
     },
     {
       "kind": "intro_taunt_victory_defeat",
-      "source": "selected/intro_taunt_victory_defeat_4x4.png",
+      "source": "v3/intro_taunt_victory_defeat_4x4.png",
       "source_grid": [
         4,
         4
@@ -956,7 +992,22 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        328,
+        328
+      ]
     }
   ]
 }

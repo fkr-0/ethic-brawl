@@ -40,7 +40,7 @@
   "sheets": [
     {
       "kind": "normal_attacks",
-      "source": "selected/normal_attacks_4x4.png",
+      "source": "v3/normal_attacks_4x4.png",
       "source_grid": [
         4,
         4
@@ -148,11 +148,27 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "review_notes": [
+        "2026-11-01: source is a 4x5 render, not the declared 4x4; re-sliced as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        283,
+        283
+      ]
     },
     {
       "kind": "mobility_throw",
-      "source": "selected/mobility_evasion_throw_4x4.png",
+      "source": "v3/mobility_evasion_throw_4x4.png",
       "source_grid": [
         4,
         4
@@ -260,7 +276,23 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "review_notes": [
+        "2026-11-01: source is a 4x5 render, not the declared 4x4; re-sliced as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        281,
+        281
+      ]
     },
     {
       "kind": "item_interactions",
@@ -516,7 +548,7 @@
     },
     {
       "kind": "damage_recovery",
-      "source": "selected/reactions_knockdown_4x4.png",
+      "source": "v3/reactions_knockdown_4x4.png",
       "source_grid": [
         4,
         4
@@ -624,11 +656,27 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "review_notes": [
+        "2026-11-01: source is a 4x5 render, not the declared 4x4; re-sliced as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        291,
+        291
+      ]
     },
     {
       "kind": "specials",
-      "source": "selected/specials_4x4.png",
+      "source": "v3/specials_4x4.png",
       "source_grid": [
         4,
         4
@@ -736,7 +784,23 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "review_notes": [
+        "2026-11-01: source is a 4x5 render, not the declared 4x4; re-sliced as interim fix, queued for v3 regeneration.",
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        284,
+        284
+      ]
     },
     {
       "kind": "special_effects",

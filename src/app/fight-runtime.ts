@@ -15,15 +15,14 @@ import {
   AI_DIFFICULTY_CONFIG,
   createAIController,
 } from '@/game/ai/ai-controller';
+import type { FightPresentationOptions } from '@/render/fight-presentation';
+import { clearFighterAnimationCache, renderFightScene } from '@/render/renderer';
 import {
-  type FightPresentationOptions,
   applyFightCameraEffects,
   cameraFollowTargets,
-  clearFighterAnimationCache,
   createCamera,
-  renderFightScene,
   updateCamera,
-} from '@/render';
+} from '@/render/camera';
 import {
   DEFAULT_FIGHT_PRESENTATION_POLICY,
   presentationPolicyToRenderOptions,
@@ -218,13 +217,27 @@ export function createFightRuntime() {
     computerControlledPlayer1 = false
   ): void {
     const beforeUpdate = controller.getState();
+    // Read-only world view so the AI can see projectiles/fields (optional arg).
+    const aiWorld = beforeUpdate
+      ? { projectiles: beforeUpdate.projectiles, fields: beforeUpdate.fields }
+      : undefined;
     const player1Input =
       computerControlledPlayer1 && beforeUpdate
-        ? player1AI.update(beforeUpdate.player1, beforeUpdate.player2, beforeUpdate.frameCount + 1)
+        ? player1AI.update(
+            beforeUpdate.player1,
+            beforeUpdate.player2,
+            beforeUpdate.frameCount + 1,
+            aiWorld
+          )
         : toFightInput(input1);
     const player2Input =
       computerControlledPlayer2 && beforeUpdate
-        ? player2AI.update(beforeUpdate.player2, beforeUpdate.player1, beforeUpdate.frameCount + 1)
+        ? player2AI.update(
+            beforeUpdate.player2,
+            beforeUpdate.player1,
+            beforeUpdate.frameCount + 1,
+            aiWorld
+          )
         : toFightInput(input2);
     controller.update(deltaTime, player1Input, player2Input);
     const state = controller.getState();

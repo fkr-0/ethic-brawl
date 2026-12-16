@@ -38,7 +38,7 @@
   "sheets": [
     {
       "kind": "normal_attacks",
-      "source": "selected/normal_attacks_4x4.png",
+      "source": "v3/normal_attacks_4x4.png",
       "source_grid": [
         4,
         4
@@ -146,7 +146,22 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        354,
+        354
+      ]
     },
     {
       "kind": "mobility_throw",
@@ -259,19 +274,12 @@
       ],
       "background_mode": "background-aware",
       "background_threshold": 55,
-      "source_row_edges": [
-        0,
-        230,
-        434,
-        687,
-        1024
-      ],
-      "source_column_edges": [
-        0,
-        256,
-        512,
-        768,
-        1024
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
       ]
     },
     {

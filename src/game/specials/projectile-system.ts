@@ -30,10 +30,12 @@ export function spawnProjectile(
   x: number,
   y: number,
   lane: number,
-  facing: 'left' | 'right'
+  facing: 'left' | 'right',
+  spawnFrame?: number
 ): ProjectileState {
+  const suffix = spawnFrame === undefined ? '' : `_${spawnFrame}`;
   return {
-    id: `${definition.id}_${ownerId}`,
+    id: `${definition.id}_${ownerId}${suffix}`,
     definition,
     ownerId,
     x,

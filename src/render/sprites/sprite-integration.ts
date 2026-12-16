@@ -2,7 +2,8 @@
  * Sprite integration - connects sprite system to game entities
  */
 
-import { type CharacterId, getCharacterIds } from '@/content/characters/character-data';
+import type { CharacterId } from '@/content/characters/character-data';
+import { getGridSpacing } from './sprite-store';
 import {
   getSpecialsForCharacter,
   type SpecialMoveDefinition,
@@ -49,24 +50,6 @@ export interface CharacterSpriteDescriptor {
   legacyCombatBank?: boolean;
   layout: 'legacy' | 'roster' | 'animation-v2';
   animationV2Profile?: 'complete' | 'movement-defense';
-}
-
-export interface SpriteLoadReport {
-  requested: number;
-  loaded: CharacterId[];
-  failed: Array<{ characterId: CharacterId; reason: string }>;
-}
-
-export function getSpriteLoadReport(): SpriteLoadReport {
-  const characterIds = [...spriteLoadRequests];
-  return {
-    requested: characterIds.length,
-    loaded: characterIds.filter((id) => characterHasSpriteAssets(id)),
-    failed: characterIds.flatMap((characterId) => {
-      const reason = spriteLoadFailures.get(characterId);
-      return reason ? [{ characterId, reason }] : [];
-    }),
-  };
 }
 
 const ACTION_SHEET_SUFFIXES: Record<AnimationV2ActionKind, string> = {
@@ -502,42 +485,6 @@ export const CHARACTER_SPRITE_PATHS: Record<CharacterId, CharacterSpriteDescript
     animationV2Profile: 'complete',
   },
 };
-
-/**
- * Player-adjustable multiplier applied after each atlas is normalized to a
- * consistent visible fighter height. A value of 1 is the authored default.
- */
-let SPRITE_SCALE_FACTOR = 1;
-
-/**
- * Grid spacing adjustment - pixels to subtract from frame dimensions to avoid overlap
- */
-let GRID_SPACING = 0;
-
-export function setGridSpacing(spacing: number): void {
-  GRID_SPACING = spacing;
-  console.info(`🔍 Grid spacing: ${GRID_SPACING}px (subtracted from frame dimensions)`);
-}
-
-export function getGridSpacing(): number {
-  return GRID_SPACING;
-}
-
-export function setSpriteScaleFactor(scale: number): void {
-  SPRITE_SCALE_FACTOR = Math.max(0.6, Math.min(1.5, scale));
-}
-
-export function getSpriteScaleFactor(): number {
-  return SPRITE_SCALE_FACTOR;
-}
-
-/**
- * Global character animation map cache
- */
-const characterAnimationMapCache = new Map<CharacterId, CharacterAnimationMap>();
-const spriteLoadFailures = new Map<CharacterId, string>();
-const spriteLoadRequests = new Set<CharacterId>();
-const characterSpriteLoadPromises = new Map<CharacterId, Promise<CharacterAnimationMap>>();
 
 /**
  * Create Diogenes-specific manifest with command specials
@@ -1303,7 +1250,7 @@ async function buildCharacterAtlas(
       ...createAtlasFramesFromGrid(sheet, 4, 4, {
         indexOffset: sheetIndex * 16,
         destinationOffsetY,
-        cropPixels: GRID_SPACING,
+        cropPixels: getGridSpacing(),
       })
     );
     destinationOffsetY += sheet.height;
@@ -1325,96 +1272,27 @@ async function buildCharacterAtlas(
  * Load sprite assets for a character. Public callers go through the request-aware
  * wrapper below so concurrent requests share one in-flight atlas build.
  */
-async function loadCharacterSprites(characterId: CharacterId): Promise<CharacterAnimationMap> {
-  const cached = characterAnimationMapCache.get(characterId);
-  if (cached) {
-    return cached;
-  }
-
+export async function loadCharacterSprites(
+  characterId: CharacterId,
+  onFailure: (reason: string) => void
+): Promise<CharacterAnimationMap> {
   const descriptor = CHARACTER_SPRITE_PATHS[characterId];
 
   try {
     const { atlas, hasExtended } = await buildCharacterAtlas(characterId, descriptor);
     const manifest = createCharacterSpriteManifest(characterId, hasExtended);
-    const animMap = buildCharacterAnimationMap(manifest, atlas);
-    characterAnimationMapCache.set(characterId, animMap);
-    spriteLoadFailures.delete(characterId);
-    return animMap;
+    return buildCharacterAnimationMap(manifest, atlas);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     console.warn(
       `✗ Failed to load sprite assets for ${characterId} from ${descriptor.corePath}: ${errorMessage}`
     );
     console.warn(`  → Falling back to procedural rendering for ${characterId}`);
-    spriteLoadFailures.set(characterId, errorMessage);
+    onFailure(errorMessage);
     const manifest = createCharacterSpriteManifest(characterId, false);
-    const animMap = buildCharacterAnimationMap(manifest, null);
-    characterAnimationMapCache.set(characterId, animMap);
-    return animMap;
+    return buildCharacterAnimationMap(manifest, null);
   }
 }
 
-export async function initializeCharacterSprites(
-  characterId: CharacterId
-): Promise<CharacterAnimationMap> {
-  spriteLoadRequests.add(characterId);
-  const cached = characterAnimationMapCache.get(characterId);
-  if (cached) return cached;
-  const pending = characterSpriteLoadPromises.get(characterId);
-  if (pending) return pending;
-  const load = loadCharacterSprites(characterId).finally(() => {
-    characterSpriteLoadPromises.delete(characterId);
-  });
-  characterSpriteLoadPromises.set(characterId, load);
-  return load;
-}
-
-/**
- * Get character animation map
- */
-export function getCharacterAnimationMap(characterId: CharacterId): CharacterAnimationMap | null {
-  return characterAnimationMapCache.get(characterId) ?? null;
-}
-
-/**
- * Initialize all character sprites
- */
-export async function initializeAllCharacterSprites(): Promise<void> {
-  const characterIds = getCharacterIds();
-
-  console.info('🎮 Initializing character sprites...');
-  let successCount = 0;
-  let fallbackCount = 0;
-
-  await Promise.all(
-    characterIds.map(async (id) => {
-      try {
-        const animMap = await initializeCharacterSprites(id);
-        if (animMap.atlas && animMap.atlas.image.width > 0) {
-          successCount++;
-          console.info(
-            `✓ Loaded sprite assets for ${id} (${animMap.atlas.image.width}x${animMap.atlas.image.height})`
-          );
-        } else {
-          fallbackCount++;
-          console.warn(`⚠ Using procedural fallback for ${id} (no sprite image)`);
-        }
-      } catch (error) {
-        fallbackCount++;
-        console.warn(`✗ Failed to load sprite assets for ${id}:`, error);
-      }
-    })
-  );
-
-  console.info(
-    `📊 Sprite loading complete: ${successCount} loaded, ${fallbackCount} using procedural fallback`
-  );
-}
-
-/**
- * Check if character has sprite assets
- */
-export function characterHasSpriteAssets(characterId: CharacterId): boolean {
-  const animMap = characterAnimationMapCache.get(characterId);
-  return animMap !== undefined && animMap !== null && animMap.atlas !== null;
-}
+// Keep the direct manifest-module API compatible for existing callers.
+export * from './sprite-store';

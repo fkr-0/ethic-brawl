@@ -618,6 +618,7 @@ def render_contact_sheet(
     clip_report: dict[str, object],
     geometries: Sequence[FrameGeometry],
     source_edges: tuple[Sequence[int] | None, Sequence[int] | None] = (None, None),
+    source_cells: Sequence[Sequence[int]] | None = None,
 ) -> None:
     proposals = {int(item["frame"]): item for item in clip_report["proposals"]}  # type: ignore[index]
     frames = [int(frame) for frame in clip_report["frames"]]  # type: ignore[index]
@@ -642,7 +643,13 @@ def render_contact_sheet(
         proposal = proposals[frame]
         y = 72 + row_index * row_height
         source_frame = int(source_frames[frame])
-        raw = _fit_preview(_source_cell(source_image, source_frame, source_grid, *source_edges))
+        if source_cells is not None:
+            # Builder-recorded rectangles; required for figure-layout sheets,
+            # where source_frames index drawings rather than grid cells.
+            x, y0, width, height = (int(value) for value in source_cells[frame])
+            raw = _fit_preview(source_image.crop((x, y0, x + width, y0 + height)).convert("RGBA"))
+        else:
+            raw = _fit_preview(_source_cell(source_image, source_frame, source_grid, *source_edges))
         current = _frame_cell(output_image, frame)
         delta = proposal["proposed_delta"]  # type: ignore[index]
         proposed = _translated_preview(current, int(delta["x"]), int(delta["y"]))  # type: ignore[index]
@@ -969,6 +976,10 @@ def audit_character(character: str, clip_filter: str | None, output_dir: Path) -
                 report,
                 geometries,
                 (generated.get("source_column_edges"), generated.get("source_row_edges")),
+                [frame["source_cell"] for frame in generated["frames"]]
+                if all("source_cell" in frame for frame in generated.get("frames", []))
+                and generated.get("frames")
+                else None,
             )
             render_loop_gif(gif_path, output, report)
             visual_outputs.extend([serialize_receipt_path(contact_path), serialize_receipt_path(gif_path)])

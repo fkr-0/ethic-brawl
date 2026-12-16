@@ -59,4 +59,23 @@ describe('field runtime', () => {
     expect(p2.statusEffects.some((effect) => effect.id === 'slow')).toBe(true);
     expect(controller.getState()?.fields).toHaveLength(1);
   });
+
+  it('recasting a field before the previous one expires keeps both alive', () => {
+    const controller = createFightController();
+    const p1 = new Fighter('p1', 'camus', 1, CHARACTERS.camus, 100);
+    const p2 = new Fighter('p2', 'diogenes', 2, CHARACTERS.diogenes, 600);
+    controller.init(p1, p2);
+    const fieldMove = getSpecialByCommandSlot('camus', 'BDJ');
+    if (!fieldMove?.field) throw new Error('Missing field fixture');
+
+    p1.queueSpecialSpawn(fieldMove);
+    controller.update(16, emptyInput, emptyInput);
+    for (let i = 0; i < 5; i += 1) controller.update(16, emptyInput, emptyInput);
+    p1.queueSpecialSpawn(fieldMove);
+    expect(() => controller.update(16, emptyInput, emptyInput)).not.toThrow();
+
+    const fields = controller.getState()?.fields ?? [];
+    expect(fields).toHaveLength(2);
+    expect(new Set(fields.map((field) => field.id)).size).toBe(2);
+  });
 });

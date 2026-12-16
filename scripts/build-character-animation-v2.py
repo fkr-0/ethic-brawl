@@ -45,6 +45,11 @@ class SheetSpec:
     frame_scales: tuple[float, ...] = tuple(1.0 for _ in range(GRID_SIZE * GRID_SIZE))
     cleanup_transparent_edges: bool = False
     cleanup_detached_edge_frames: tuple[int, ...] = ()
+    strip_guide_lines: bool = True
+    nominal_source_cell: tuple[int, int] | None = None
+    source_layout: str = "grid"
+    clear_enclosed_key: bool = False
+    source_figure_rows: tuple[int, ...] = ()
     background_mode: str = "light-edge"
     background_threshold: float = 60.0
     background_overrides: tuple[tuple[int, str, float], ...] = ()
@@ -207,6 +212,40 @@ def parse_source_edges(
     return parsed[0], parsed[1]
 
 
+def parse_nominal_source_cell(
+    raw_sheet: dict[str, object], label: str
+) -> tuple[int, int] | None:
+    value = raw_sheet.get("nominal_source_cell")
+    if value is None:
+        return None
+    if (
+        not isinstance(value, list)
+        or len(value) != 2
+        or not all(isinstance(item, int) and item > 0 for item in value)
+    ):
+        raise RuntimeError(f"{label}: nominal_source_cell must be [width, height] positive ints")
+    return (value[0], value[1])
+
+
+def parse_source_layout(
+    raw_sheet: dict[str, object], label: str
+) -> tuple[str, tuple[int, ...]]:
+    layout = raw_sheet.get("source_layout", "grid")
+    if layout not in {"grid", "figures"}:
+        raise RuntimeError(f"{label}: source_layout must be 'grid' or 'figures'")
+    rows = raw_sheet.get("source_figure_rows", [])
+    if layout == "figures":
+        if (
+            not isinstance(rows, list)
+            or not rows
+            or not all(isinstance(value, int) and value > 0 for value in rows)
+        ):
+            raise RuntimeError(f"{label}: figure layout needs source_figure_rows, e.g. [5, 5, 5]")
+        if any(key in raw_sheet for key in ("source_column_edges", "source_row_edges")):
+            raise RuntimeError(f"{label}: figure layout cannot be combined with source edges")
+    return str(layout), tuple(rows) if layout == "figures" else ()
+
+
 def validate_source_edges(
     raw: object, divisions: int, key: str, label: str
 ) -> tuple[int, ...]:
@@ -354,6 +393,13 @@ def base_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
                     cleanup_detached_edge_frames=tuple(
                         sorted(cleanup_detached_edge_frames)
                     ),
+                    strip_guide_lines=bool(raw_sheet.get("strip_guide_lines", True)),
+                    nominal_source_cell=parse_nominal_source_cell(
+                        raw_sheet, str(character.curation_file)
+                    ),
+                    source_layout=parse_source_layout(raw_sheet, str(character.curation_file))[0],
+                    source_figure_rows=parse_source_layout(raw_sheet, str(character.curation_file))[1],
+                    clear_enclosed_key=bool(raw_sheet.get("clear_enclosed_key", False)),
                     background_mode=str(background_mode),
                     background_threshold=float(background_threshold),
                     source_column_edges=source_column_edges,
@@ -834,6 +880,15 @@ def action_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
                 frame_scales=tuple(float(value) for value in frame_scales),
                 cleanup_transparent_edges=cleanup_transparent_edges,
                 cleanup_detached_edge_frames=tuple(sorted(cleanup_detached_edge_frames)),
+                strip_guide_lines=bool(raw_sheet.get("strip_guide_lines", True)),
+                nominal_source_cell=parse_nominal_source_cell(
+                    raw_sheet, str(character.action_curation_file)
+                ),
+                source_layout=parse_source_layout(raw_sheet, str(character.action_curation_file))[0],
+                source_figure_rows=parse_source_layout(
+                    raw_sheet, str(character.action_curation_file)
+                )[1],
+                clear_enclosed_key=bool(raw_sheet.get("clear_enclosed_key", False)),
                 background_mode=background_mode,
                 background_threshold=background_threshold,
                 background_overrides=tuple(sorted(background_overrides)),
@@ -892,8 +947,16 @@ def source_edges(source: Image.Image, spec: SheetSpec) -> tuple[list[int], list[
 
 
 def nominal_cell_size(source: Image.Image, spec: SheetSpec) -> tuple[int, int] | None:
-    """Uniform scaling reference when explicit edges make source cells unequal."""
+    """Uniform scaling reference when explicit edges make source cells unequal.
 
+    ``nominal_source_cell`` pins the reference explicitly. Use it for sources
+    whose grid is not square (for example a 5x3 render): fitting each narrow
+    cell would shrink the fighter, while a square reference keeps the same
+    source-pixel density as the character's 4x4 sheets.
+    """
+
+    if spec.nominal_source_cell is not None:
+        return spec.nominal_source_cell
     if spec.source_column_edges is None and spec.source_row_edges is None:
         return None
     return (
@@ -1272,6 +1335,72 @@ def normalize_cell(
     return normalized
 
 
+GUIDE_LINE_MARGIN_PX = 8
+GUIDE_LINE_MIN_COVERAGE = 0.45
+GUIDE_LINE_INWARD_STEP_PX = 4
+
+
+def remove_border_guide_lines(
+    cell: Image.Image, *, alpha_threshold: int = 16
+) -> tuple[Image.Image, list[dict[str, object]]]:
+    """Clear baked grid/guide lines that hug a source cell border.
+
+    Several renders drew thin cell-separator lines although the prompts forbid
+    them. After slicing they sit within a few pixels of the cell border and
+    show up in game as a 1px frame around the fighter. A line is a single
+    row/column near the border whose opaque coverage spans most of the cell
+    while the row/column a few pixels further inward is at most half as
+    covered; thick content (beams, smoke banks, bodies) fails that thinness
+    test and is kept.
+    """
+
+    rgba = cell.convert("RGBA")
+    width, height = rgba.size
+    if width <= 2 * GUIDE_LINE_MARGIN_PX + GUIDE_LINE_INWARD_STEP_PX or height <= (
+        2 * GUIDE_LINE_MARGIN_PX + GUIDE_LINE_INWARD_STEP_PX
+    ):
+        return rgba, []
+    alpha = rgba.getchannel("A").tobytes()
+
+    def column_coverage(x: int) -> float:
+        return sum(1 for y in range(height) if alpha[y * width + x] > alpha_threshold) / height
+
+    def row_coverage(y: int) -> float:
+        row = alpha[y * width : (y + 1) * width]
+        return sum(1 for value in row if value > alpha_threshold) / width
+
+    removed: list[dict[str, object]] = []
+    clear_columns: list[int] = []
+    clear_rows: list[int] = []
+    for x in [*range(GUIDE_LINE_MARGIN_PX), *range(width - GUIDE_LINE_MARGIN_PX, width)]:
+        coverage = column_coverage(x)
+        if coverage < GUIDE_LINE_MIN_COVERAGE:
+            continue
+        inward = x + GUIDE_LINE_INWARD_STEP_PX if x < width // 2 else x - GUIDE_LINE_INWARD_STEP_PX
+        if column_coverage(inward) <= coverage * 0.5:
+            clear_columns.append(x)
+            removed.append({"axis": "column", "index": x, "coverage": round(coverage, 3)})
+    for y in [*range(GUIDE_LINE_MARGIN_PX), *range(height - GUIDE_LINE_MARGIN_PX, height)]:
+        coverage = row_coverage(y)
+        if coverage < GUIDE_LINE_MIN_COVERAGE:
+            continue
+        inward = y + GUIDE_LINE_INWARD_STEP_PX if y < height // 2 else y - GUIDE_LINE_INWARD_STEP_PX
+        if row_coverage(inward) <= coverage * 0.5:
+            clear_rows.append(y)
+            removed.append({"axis": "row", "index": y, "coverage": round(coverage, 3)})
+    if not removed:
+        return rgba, []
+
+    pixels = bytearray(rgba.tobytes())
+    for x in clear_columns:
+        for y in range(height):
+            pixels[(y * width + x) * 4 + 3] = 0
+    for y in clear_rows:
+        for x in range(width):
+            pixels[(y * width + x) * 4 + 3] = 0
+    return Image.frombytes("RGBA", rgba.size, bytes(pixels)), removed
+
+
 def remove_detached_edge_components(
     cell: Image.Image,
     *,
@@ -1396,6 +1525,269 @@ def scale_cell(cell: Image.Image, scale: float) -> Image.Image:
     return scaled
 
 
+FIGURE_GROUP_RADIUS_PX = 3
+FIGURE_ATTACH_DISTANCE_PX = 48
+FIGURE_GROUND_FRACTION = 247 / 256
+
+
+ENCLOSED_KEY_DISTANCE = 72.0
+
+
+def clear_enclosed_key_colour(original: Image.Image, cleared: Image.Image) -> Image.Image:
+    """Clear key-coloured pockets the edge flood fill cannot reach.
+
+    Flat chroma renders leave the key colour enclosed between legs, inside
+    cages or under arms. The key is the median colour of the pixels the edge
+    fill already removed; every remaining pixel close to it becomes
+    transparent. Only enable this for flat-key sources whose palette avoids
+    the key (v3 prompts choose the key per fighter for exactly that reason).
+    """
+
+    import numpy as np
+
+    rgb = np.asarray(original.convert("RGB"), dtype=np.int16)
+    out = np.array(cleared.convert("RGBA"))
+    removed = out[:, :, 3] == 0
+    if removed.sum() < 64:
+        return cleared
+    key = np.median(rgb[removed], axis=0)
+    distance = np.sqrt(((rgb - key) ** 2).sum(axis=2))
+    out[(distance <= ENCLOSED_KEY_DISTANCE) & ~removed, 3] = 0
+    return Image.fromarray(out, "RGBA")
+
+
+def remove_sheet_background(source: Image.Image, spec: SheetSpec) -> Image.Image:
+    """Whole-sheet background removal used by figure-layout slicing."""
+
+    if spec.background_mode == "polynomial":
+        cleared = remove_polynomial_background(source, spec.background_threshold)
+    elif spec.background_mode in {"dark-edge", "background-aware"}:
+        cleared = remove_edge_connected_sampled_background(
+            source,
+            spec.background_threshold,
+            cleanup_transparent_edges=spec.cleanup_transparent_edges,
+        )
+    else:
+        cleared = remove_edge_connected_light_background(
+            source, cleanup_transparent_edges=spec.cleanup_transparent_edges
+        )
+    if spec.clear_enclosed_key:
+        cleared = clear_enclosed_key_colour(source, cleared)
+    return cleared
+
+
+def extract_source_figures(
+    source: Image.Image, spec: SheetSpec
+) -> list[dict[str, object]]:
+    """Locate every fighter drawing in a source sheet, in reading order.
+
+    Renders frequently ignore the requested grid (5x3 instead of 4x4, ragged
+    rows, figures drifting across nominal cell lines). Fixed slicing then cuts
+    bodies and leaks neighbours into a cell. Figure layout instead groups the
+    opaque pixels into drawings, sorts them into rows by their feet, and lets
+    ``source_frames`` index those drawings. ``source_figure_rows`` (figures per
+    row) is required and the build fails closed when the sheet disagrees.
+    """
+
+    try:
+        import numpy as np
+        from scipy import ndimage
+    except ImportError as error:  # pragma: no cover - environment guard
+        raise RuntimeError("figure source layout requires numpy and scipy") from error
+
+    if not spec.source_figure_rows:
+        raise RuntimeError(f"{spec.source}: figure layout requires source_figure_rows")
+    cleared = remove_sheet_background(source.convert("RGBA"), spec)
+    if spec.strip_guide_lines:
+        cleared, _ = remove_border_guide_lines(cleared)
+    rgba = np.array(cleared)
+    alpha = rgba[:, :, 3] > 16
+    # Long thin guide lines would bridge every drawing; drop line-like runs.
+    opened = ndimage.binary_opening(alpha, structure=np.ones((3, 3), dtype=bool))
+    grouped = ndimage.binary_dilation(opened, iterations=FIGURE_GROUP_RADIUS_PX)
+    labels, count = ndimage.label(grouped)
+    if count == 0:
+        raise RuntimeError(f"{spec.source}: no figures found")
+    expected = sum(spec.source_figure_rows)
+
+    def measure() -> list[dict[str, object]]:
+        index = list(range(1, int(labels.max()) + 1))
+        areas = ndimage.sum(opened, labels, index)
+        slices = ndimage.find_objects(labels)
+        found = []
+        for label, area, bounds in zip(index, areas, slices):
+            if bounds is None or area <= 0:
+                continue
+            ys, xs = np.nonzero((labels[bounds] == label) & opened[bounds])
+            found.append(
+                {
+                    "label": label,
+                    "area": float(area),
+                    "box": (bounds[1].start, bounds[0].start, bounds[1].stop, bounds[0].stop),
+                    "centroid": (
+                        float(xs.mean()) + bounds[1].start,
+                        float(ys.mean()) + bounds[0].start,
+                    ),
+                }
+            )
+        found.sort(key=lambda item: -item["area"])
+        return found
+
+    def figure_sized(found: list[dict[str, object]]) -> list[dict[str, object]]:
+        reference = sorted(item["area"] for item in found[:expected])[len(found[:expected]) // 2]
+        return [item for item in found if item["area"] >= 0.3 * reference]
+
+    components = measure()
+    # Neighbouring drawings that touch merge into one component. Split the
+    # widest over-sized component at its thinnest column until counts agree.
+    for _ in range(expected):
+        sized = figure_sized(components)
+        if len(sized) >= expected:
+            break
+        widths = sorted(item["box"][2] - item["box"][0] for item in sized)
+        median_width = widths[len(widths) // 2]
+        widest = max(sized, key=lambda item: item["box"][2] - item["box"][0])
+        left, top, right, bottom = widest["box"]
+        if right - left < 1.4 * median_width:
+            break
+        member = labels[top:bottom, left:right] == widest["label"]
+        coverage = (member & opened[top:bottom, left:right]).sum(axis=0)
+        lo, hi = int((right - left) * 0.25), int((right - left) * 0.75)
+        split = lo + int(np.argmin(coverage[lo:hi]))
+        region = labels[top:bottom, left + split : right]
+        region[member[:, split:]] = labels.max() + 1
+        components = measure()
+    figures = figure_sized(components)[:expected]
+    if len(figures) < expected:
+        raise RuntimeError(
+            f"{spec.source}: found {len(figures)} figure-sized drawings, expected {expected}"
+        )
+    figure_labels = {figure["label"] for figure in figures}
+    for figure in figures:
+        figure["labels"] = [figure["label"]]
+    components = figures + [item for item in components if item["label"] not in figure_labels]
+
+    def gap(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:
+        dx = max(0, max(a[0], b[0]) - min(a[2], b[2]))
+        dy = max(0, max(a[1], b[1]) - min(a[3], b[3]))
+        return (dx * dx + dy * dy) ** 0.5
+
+    # Detached effects/props join the nearest drawing; far debris is dropped.
+    for component in components[expected:]:
+        cx, cy = component["centroid"]
+        nearest = min(
+            figures,
+            key=lambda figure: (
+                gap(figure["box"], component["box"]),
+                (figure["centroid"][0] - cx) ** 2 + (figure["centroid"][1] - cy) ** 2,
+            ),
+        )
+        if gap(nearest["box"], component["box"]) <= FIGURE_ATTACH_DISTANCE_PX:
+            nearest["labels"].append(component["label"])
+            left, top, right, bottom = nearest["box"]
+            c_left, c_top, c_right, c_bottom = component["box"]
+            nearest["box"] = (
+                min(left, c_left),
+                min(top, c_top),
+                max(right, c_right),
+                max(bottom, c_bottom),
+            )
+
+    # Rows: cluster by feet (bottom edge) in reading order.
+    figures.sort(key=lambda figure: figure["box"][3])
+    row_counts = list(spec.source_figure_rows)
+    rows: list[list[dict[str, object]]] = []
+    cursor = 0
+    for row_count in row_counts:
+        rows.append(sorted(figures[cursor : cursor + row_count], key=lambda f: f["box"][0]))
+        cursor += row_count
+    heights = sorted(figure["box"][3] - figure["box"][1] for figure in figures)
+    median_height = heights[len(heights) // 2]
+    for upper, lower in zip(rows, rows[1:]):
+        if min(f["box"][3] for f in lower) - max(f["box"][3] for f in upper) < 0.35 * median_height:
+            raise RuntimeError(
+                f"{spec.source}: figure rows {row_counts} do not match the drawing layout"
+            )
+
+    ordered: list[dict[str, object]] = []
+    for row_index, row in enumerate(rows):
+        measured = []
+        for figure in row:
+            member = np.isin(labels, figure["labels"]) & alpha
+            ys, xs = np.nonzero(member)
+            top, bottom = int(ys.min()), int(ys.max()) + 1
+            lower = ys >= top + (bottom - top) * 0.6
+            figure_rgba = rgba.copy()
+            figure_rgba[~member] = 0
+            measured.append(
+                {
+                    "row": row_index,
+                    "image": Image.fromarray(figure_rgba, "RGBA"),
+                    "box": [int(xs.min()), top, int(xs.max()) + 1, bottom],
+                    "anchor_x": float(xs[lower].mean()),
+                }
+            )
+        # Real pixel feet, not the dilated grouping box, define the row ground.
+        baseline = max(item["box"][3] for item in measured)
+        for item in measured:
+            item["baseline"] = baseline
+        ordered.extend(measured)
+    return ordered
+
+
+def figure_cell(
+    figure: dict[str, object], reference: tuple[int, int], label: str
+) -> Image.Image:
+    """Place one isolated drawing into a reference-sized source cell.
+
+    The drawing's root (lower-body centre) lands on the cell's horizontal
+    centre and its row baseline on the shared ground line, so in-row motion
+    such as a jump arc survives while neighbouring drawings never leak in.
+    """
+
+    width, height = reference
+    image = figure["image"]
+    left, top, right, bottom = figure["box"]
+    ground = round(height * FIGURE_GROUND_FRACTION)
+    origin_x = round(width / 2 - float(figure["anchor_x"]))
+    origin_y = ground - int(figure["baseline"])
+    shift_x = max(0, -(left + origin_x)) - max(0, right + origin_x - width)
+    shift_y = max(0, -(top + origin_y)) - max(0, bottom + origin_y - height)
+    origin_x += shift_x
+    origin_y += shift_y
+    if left + origin_x < -OVERFLOW_TOLERANCE_PX or right + origin_x > width + OVERFLOW_TOLERANCE_PX:
+        raise RuntimeError(f"{label}: drawing is wider than the reference cell {reference}")
+    if top + origin_y < -OVERFLOW_TOLERANCE_PX or bottom + origin_y > height + OVERFLOW_TOLERANCE_PX:
+        raise RuntimeError(f"{label}: drawing is taller than the reference cell {reference}")
+    cell = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    cell.alpha_composite(
+        image.crop((left, top, right, bottom)), (left + origin_x, top + origin_y)
+    )
+    return cell
+
+
+_FIGURE_CACHE: dict[tuple[int, str], list[dict[str, object]]] = {}
+
+
+def source_figures(source: Image.Image, spec: SheetSpec) -> list[dict[str, object]]:
+    key = (id(source), spec.source)
+    cached = _FIGURE_CACHE.get(key)
+    if cached is None or cached and cached[0].get("_source") is not source:
+        cached = extract_source_figures(source, spec)
+        for figure in cached:
+            figure["_source"] = source
+        _FIGURE_CACHE.clear()
+        _FIGURE_CACHE[key] = cached
+    return cached
+
+
+def figure_reference_cell(source: Image.Image, spec: SheetSpec) -> tuple[int, int]:
+    if spec.nominal_source_cell is not None:
+        return spec.nominal_source_cell
+    side = round(max(source.width, source.height) / GRID_SIZE)
+    return (side, side)
+
+
 def prepare_normalized_source_cell(
     source: Image.Image,
     spec: SheetSpec,
@@ -1413,6 +1805,19 @@ def prepare_normalized_source_cell(
     prevents review tools from reimplementing or drifting from builder raster
     semantics.
     """
+
+    if spec.source_layout == "figures":
+        figures = source_figures(source, spec)
+        reference = figure_reference_cell(source, spec)
+        figure = figures[source_frame_index]
+        cell = figure_cell(figure, reference, f"{spec.source} figure {source_frame_index}")
+        if report is not None:
+            report["source_figure_box"] = figure["box"]
+        cell = normalize_cell(cell, reference, report)
+        detached_edge_cleanup: list[dict[str, object]] = []
+        if frame_index in spec.cleanup_detached_edge_frames:
+            cell, detached_edge_cleanup = remove_detached_edge_components(cell)
+        return cell, spec.background_mode, spec.background_threshold, detached_edge_cleanup
 
     source_row, source_column = divmod(source_frame_index, spec.source_columns)
     cell = source.crop(
@@ -1442,6 +1847,10 @@ def prepare_normalized_source_cell(
         cell = remove_edge_connected_light_background(
             cell, cleanup_transparent_edges=spec.cleanup_transparent_edges
         )
+    if spec.strip_guide_lines:
+        cell, guide_lines = remove_border_guide_lines(cell)
+        if guide_lines and report is not None:
+            report["guide_lines_removed"] = len(guide_lines)
     cell = normalize_cell(cell, nominal_cell_size(source, spec), report)
     detached_edge_cleanup: list[dict[str, object]] = []
     if frame_index in spec.cleanup_detached_edge_frames:
@@ -1487,7 +1896,11 @@ def prepare_sheet(
         raise RuntimeError(
             f"{source_path.name}: expected 16 frame scales, got {len(spec.frame_scales)}"
         )
-    source_frame_count = spec.source_columns * spec.source_rows
+    source_frame_count = (
+        sum(spec.source_figure_rows)
+        if spec.source_layout == "figures"
+        else spec.source_columns * spec.source_rows
+    )
     if any(index < 0 or index >= source_frame_count for index in spec.source_frames):
         raise RuntimeError(
             f"{source_path.name}: selected frame outside {spec.source_columns}x{spec.source_rows} grid"
@@ -1499,17 +1912,22 @@ def prepare_sheet(
     for frame_index, source_frame_index in enumerate(spec.source_frames):
         output_row, output_column = divmod(frame_index, GRID_SIZE)
         raster_report: dict[str, object] = {}
-        cell, background_mode, background_threshold, detached_edge_cleanup = (
-            prepare_normalized_source_cell(
-                source,
-                spec,
-                frame_index,
-                source_frame_index,
-                x_edges,
-                y_edges,
-                raster_report,
+        try:
+            cell, background_mode, background_threshold, detached_edge_cleanup = (
+                prepare_normalized_source_cell(
+                    source,
+                    spec,
+                    frame_index,
+                    source_frame_index,
+                    x_edges,
+                    y_edges,
+                    raster_report,
+                )
             )
-        )
+        except RuntimeError as error:
+            raise RuntimeError(
+                f"{spec.source}: frame {frame_index} (source cell {source_frame_index}): {error}"
+            ) from error
         scale = spec.frame_scales[frame_index]
         cell = scale_cell(cell, scale)
         offset_x, offset_y = spec.frame_offsets[frame_index]
@@ -1530,16 +1948,21 @@ def prepare_sheet(
             )
         left, top, right, bottom = bounds
         visible_pixels = sum(visible_mask.histogram()[1:])
-        source_row, source_column = divmod(source_frame_index, spec.source_columns)
-        frame_record: dict[str, object] = {
-            "frame": frame_index,
-            "source_frame": source_frame_index,
-            "source_cell": [
+        if spec.source_layout == "figures":
+            box = raster_report.pop("source_figure_box")
+            source_cell = [box[0], box[1], box[2] - box[0], box[3] - box[1]]
+        else:
+            source_row, source_column = divmod(source_frame_index, spec.source_columns)
+            source_cell = [
                 x_edges[source_column],
                 y_edges[source_row],
                 x_edges[source_column + 1] - x_edges[source_column],
                 y_edges[source_row + 1] - y_edges[source_row],
-            ],
+            ]
+        frame_record: dict[str, object] = {
+            "frame": frame_index,
+            "source_frame": source_frame_index,
+            "source_cell": source_cell,
             "background_mode": background_mode,
             "background_threshold": background_threshold,
             "offset": [offset_x, offset_y],
@@ -1613,6 +2036,15 @@ def build_character(character: CharacterSpec) -> dict[str, object]:
             sheet_manifest["cleanup_detached_edge_frames"] = list(
                 spec.cleanup_detached_edge_frames
             )
+        if not spec.strip_guide_lines:
+            sheet_manifest["strip_guide_lines"] = False
+        if spec.nominal_source_cell is not None:
+            sheet_manifest["nominal_source_cell"] = list(spec.nominal_source_cell)
+        if spec.clear_enclosed_key:
+            sheet_manifest["clear_enclosed_key"] = True
+        if spec.source_layout == "figures":
+            sheet_manifest["source_layout"] = "figures"
+            sheet_manifest["source_figure_rows"] = list(spec.source_figure_rows)
         if spec.source_column_edges is not None:
             sheet_manifest["source_column_edges"] = list(spec.source_column_edges)
         if spec.source_row_edges is not None:
@@ -1785,6 +2217,27 @@ def check_character(character: CharacterSpec) -> None:
         elif sheet_record.get("cleanup_detached_edge_frames"):
             raise RuntimeError(
                 f"Unexpected detached-edge cleanup metadata for {filename}; rebuild Animation v2 assets"
+            )
+        expected_nominal = (
+            list(spec.nominal_source_cell) if spec.nominal_source_cell is not None else None
+        )
+        if bool(sheet_record.get("clear_enclosed_key", False)) != spec.clear_enclosed_key:
+            raise RuntimeError(
+                f"Stale enclosed-key metadata for {filename}; rebuild Animation v2 assets"
+            )
+        if sheet_record.get("source_layout", "grid") != spec.source_layout or (
+            sheet_record.get("source_figure_rows") or []
+        ) != list(spec.source_figure_rows):
+            raise RuntimeError(
+                f"Stale source layout metadata for {filename}; rebuild Animation v2 assets"
+            )
+        if sheet_record.get("nominal_source_cell") != expected_nominal:
+            raise RuntimeError(
+                f"Stale nominal source cell metadata for {filename}; rebuild Animation v2 assets"
+            )
+        if sheet_record.get("strip_guide_lines", True) != spec.strip_guide_lines:
+            raise RuntimeError(
+                f"Stale guide-line stripping metadata for {filename}; rebuild Animation v2 assets"
             )
         if sheet_record.get("clips") != spec.clips:
             raise RuntimeError(

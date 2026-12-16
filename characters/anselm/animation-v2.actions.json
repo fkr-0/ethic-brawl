@@ -159,7 +159,7 @@
     },
     {
       "kind": "damage_recovery",
-      "source": "selected/reactions_knockdown_4x4.png",
+      "source": "v3/reactions_knockdown_4x4.png",
       "source_grid": [
         4,
         4
@@ -267,11 +267,26 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "clear_enclosed_key": true,
+      "nominal_source_cell": [
+        306,
+        306
+      ]
     },
     {
       "kind": "specials",
-      "source": "selected/specials_4x4.png",
+      "source": "v3/specials_4x4.png",
       "source_grid": [
         4,
         4
@@ -379,7 +394,22 @@
         1.0
       ],
       "background_mode": "background-aware",
-      "background_threshold": 55
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": true,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        272,
+        272
+      ]
     },
     {
       "kind": "intro_taunt_victory_defeat",
