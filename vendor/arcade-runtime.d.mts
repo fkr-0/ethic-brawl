@@ -594,6 +594,145 @@ export declare function drawArcadeSpriteContactSheetCanvas(
   options?: ArcadeSpriteContactSheetDrawOptions,
 ): ArcadeSpriteContactSheetRenderResult;
 
+export type ArcadeSpriteAuditPixels = Readonly<{
+  data: ArrayLike<number>;
+  width: number;
+  height: number;
+}>;
+
+export type ArcadeSpriteAuditComponent = Readonly<{
+  index: number;
+  area: number;
+  bbox: readonly [number, number, number, number];
+  centroid: readonly [number, number];
+  aspect_ratio: number;
+  border_contact: boolean;
+  border_sides: readonly ('left' | 'right' | 'top' | 'bottom')[];
+  line_like: boolean;
+  horizontal_run_ratio: number;
+  vertical_run_ratio: number;
+}>;
+
+export type ArcadeSpriteFrameAuditGeometry = {
+  frame: number;
+  source_frame: number;
+  current_offset: [number, number];
+  current_scale: number;
+  alpha_bbox: [number, number, number, number];
+  alpha_coverage: number;
+  component_count: number;
+  components: ArcadeSpriteAuditComponent[];
+  probable_body_component: number;
+  body_bbox: [number, number, number, number];
+  body_center: [number, number];
+  body_height: number;
+  body_width: number;
+  ground_y: number;
+  feet_center_x: number;
+  edge_contacts: string[];
+  suspicious_line_components: number[];
+  suspicious_edge_components: number[];
+  duplicate_signal: { nearest_frame?: number; iou?: number; near_duplicate?: boolean };
+  readonly alphaMask: Uint8Array;
+  readonly bodyMask: Uint8Array;
+  readonly size: Readonly<{ width: number; height: number }>;
+};
+
+export type ArcadeSpriteAuditRegistration = Readonly<{
+  from_frame: number;
+  to_frame: number;
+  current_iou: number;
+  best_iou: number;
+  best_shift: readonly [number, number];
+  gain: number;
+}>;
+
+export type ArcadeSpriteAuditDisposition = 'keep' | 'review' | 'safe-proposal';
+export type ArcadeSpriteClipSemantics = 'grounded' | 'locomotion' | 'arc' | 'attack' | 'unknown';
+
+export type ArcadeSpriteClipProposal = Readonly<{
+  frame: number;
+  current: Readonly<{ offset: readonly [number, number]; scale: number }>;
+  metrics: Readonly<Record<string, number>>;
+  proposed_delta: Readonly<{ x: number; y: number; scale: number }>;
+  proposed: Readonly<{ offset: readonly [number, number]; scale: number }>;
+  confidence: number;
+  disposition: ArcadeSpriteAuditDisposition;
+  reasons: readonly string[];
+}>;
+
+export type ArcadeSpriteClipAuditReport = Readonly<{
+  clip: string;
+  semantics: ArcadeSpriteClipSemantics;
+  frames: readonly number[];
+  reference: Readonly<Record<string, number | string>>;
+  proposals: readonly ArcadeSpriteClipProposal[];
+}>;
+
+export type ArcadeSpriteFrameAuditClassification = Readonly<{
+  classification: 'needs-review' | 'safe-proposal' | 'clean-current' | 'unmapped';
+  status: 'unresolved' | 'proposed' | 'accepted-current';
+  confidence: number;
+  reasons: readonly string[];
+  clip_findings: readonly Readonly<{
+    clip: string;
+    semantics: ArcadeSpriteClipSemantics;
+    disposition: ArcadeSpriteAuditDisposition;
+    confidence: number;
+    reasons: readonly string[];
+    proposed_delta: Readonly<{ x: number; y: number; scale: number }>;
+    proposed: Readonly<{ offset: readonly [number, number]; scale: number }>;
+  }>[];
+}>;
+
+export type ArcadeSpriteSheetAuditOptions = {
+  alphaThreshold?: number;
+  searchRadius?: number;
+  clip?: string;
+};
+
+export type ArcadeSpriteSheetAuditResult = Readonly<{
+  frames: readonly (ArcadeSpriteFrameAuditGeometry & { audit: ArcadeSpriteFrameAuditClassification })[];
+  clips: readonly ArcadeSpriteClipAuditReport[];
+  registrations: readonly ArcadeSpriteAuditRegistration[];
+}>;
+
+export function analyzeArcadeSpriteFrameGeometry(
+  pixels: ArcadeSpriteAuditPixels,
+  options?: {
+    alphaThreshold?: number;
+    frame?: number;
+    sourceFrame?: number;
+    offset?: readonly [number, number];
+    scale?: number;
+  },
+): ArcadeSpriteFrameAuditGeometry;
+export function registerArcadeSpriteFrameGeometries(
+  fromFrame: ArcadeSpriteFrameAuditGeometry,
+  toFrame: ArcadeSpriteFrameAuditGeometry,
+  options?: { searchRadius?: number },
+): ArcadeSpriteAuditRegistration;
+export function classifyArcadeSpriteClip(name: string): ArcadeSpriteClipSemantics;
+export function proposeArcadeSpriteClip(
+  clipName: string,
+  clipFrames: readonly number[],
+  geometries: readonly ArcadeSpriteFrameAuditGeometry[],
+  registrations?: readonly ArcadeSpriteAuditRegistration[],
+): ArcadeSpriteClipAuditReport;
+export function classifyArcadeSpriteFrameFindings(
+  frame: number,
+  clipReports: readonly ArcadeSpriteClipAuditReport[],
+): ArcadeSpriteFrameAuditClassification;
+export function auditArcadeSpriteSheet(
+  frames: readonly {
+    pixels: ArcadeSpriteAuditPixels;
+    offset?: readonly [number, number];
+    scale?: number;
+    sourceFrame?: number;
+  }[],
+  clips: Readonly<Record<string, Readonly<{ frames: readonly number[]; mode?: string }>>>,
+  options?: ArcadeSpriteSheetAuditOptions,
+): ArcadeSpriteSheetAuditResult;
 export type SnapshotValue =
   | null
   | boolean

@@ -1,10 +1,10 @@
 # Ethic Brawl release train
 
-Ethic Brawl package candidate 1.9.2 was prepared on 2026-08-21 against the vendored Arcade Runtime 1.12.0 bytes. Phase 7 does not create a tag, push, publication, or deployment.
+The committed Ethic Brawl package is 1.9.3; this integration updates its vendored Arcade Runtime to 1.14.0 without cutting a release. Phase 7 does not create a tag, push, publication, or deployment.
 
 | Current candidate | Next patch | Next minor |
 |---:|---:|---:|
-| 1.9.2 | 1.9.3 | 1.10.0 |
+| 1.9.3 | 1.9.4 | 1.10.0 |
 
 The next patch is restricted to correctness-only maintenance and release-evidence corrections discovered after candidate closure. The next minor may incorporate physical-device calibration evidence; sustained Chromium/Firefox browser-session evidence is already green, but renderer defaults remain an explicit game-owned decision and Canvas2D remains authoritative.
 
