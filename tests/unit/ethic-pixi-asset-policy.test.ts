@@ -18,9 +18,12 @@ describe('Ethic Pixi asset policy', () => {
     try {
       await expect(createEthicPixiBridge({} as EthicPixiBridgeOptions)).rejects.toBe(stop);
       expect(preferences).toHaveBeenCalledWith({ preferWorkers: false });
-      expect(preferences.mock.invocationCallOrder[0]).toBeLessThan(
-        initialize.mock.invocationCallOrder[0]
-      );
+      const preferenceCall = preferences.mock.invocationCallOrder[0];
+      const initializeCall = initialize.mock.invocationCallOrder[0];
+      if (preferenceCall === undefined || initializeCall === undefined) {
+        throw new Error('expected both asset preference and renderer initialization calls');
+      }
+      expect(preferenceCall).toBeLessThan(initializeCall);
     } finally {
       preferences.mockRestore();
       Assets.setPreferences({ preferWorkers: true });
