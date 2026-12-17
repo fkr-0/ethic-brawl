@@ -17,7 +17,7 @@ describe('Ethic Pixi asset policy', () => {
     initialize.mockRejectedValueOnce(stop);
     try {
       await expect(createEthicPixiBridge({} as EthicPixiBridgeOptions)).rejects.toBe(stop);
-      expect(preferences).toHaveBeenCalledWith({ preferWorkers: false });
+      expect(preferences).toHaveBeenCalledWith({ preferWorkers: false, preferCreateImageBitmap: false });
       const preferenceCall = preferences.mock.invocationCallOrder[0];
       const initializeCall = initialize.mock.invocationCallOrder[0];
       if (preferenceCall === undefined || initializeCall === undefined) {
@@ -26,7 +26,7 @@ describe('Ethic Pixi asset policy', () => {
       expect(preferenceCall).toBeLessThan(initializeCall);
     } finally {
       preferences.mockRestore();
-      Assets.setPreferences({ preferWorkers: true });
+      Assets.setPreferences({ preferWorkers: true, preferCreateImageBitmap: true });
     }
   });
 });

@@ -44,8 +44,9 @@ export async function createEthicPixiBridge(
   let presentation: FightPresentationOptions = {};
   // The production CSP intentionally disallows blob workers. Pixi's default
   // worker-based image decoder can stall asset loading under that policy.
-  // Keep the CSP intact and select Pixi's supported main-thread decode path.
-  Assets.setPreferences({ preferWorkers: false });
+  // Inlined image URLs also cannot be fetched under connect-src.
+  // Use the supported HTMLImageElement path, governed by img-src instead.
+  Assets.setPreferences({ preferWorkers: false, preferCreateImageBitmap: false });
   const runtime = await createArcadePixiRuntime({
     PIXI,
     mount: options.mount,
