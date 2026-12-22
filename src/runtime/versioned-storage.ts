@@ -1,4 +1,8 @@
-import { createVersionedStore, type ArcadeStorageAdapter } from '@arcade/runtime/storage';
+import {
+  createMemoryStorageAdapter,
+  createVersionedStore,
+  type ArcadeStorageAdapter,
+} from '@arcade/runtime/storage';
 
 export interface LegacyCompatibleVersionedStoreOptions<T> {
   adapter: ArcadeStorageAdapter;
@@ -16,65 +20,81 @@ export interface LegacyCompatibleVersionedStoreOptions<T> {
   parseLegacy: (raw: string) => T | null;
 }
 
-function isRuntimeStoreEnvelope(raw: string): boolean {
-  try {
-    const value = JSON.parse(raw) as { format?: unknown } | null;
-    return value?.format === 1;
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Runtime's versioned store deliberately rejects pre-envelope JSON. Ethic Brawl
- * already has raw localStorage payloads in the wild, so this bridge performs a
- * one-time parse of that legacy payload before the Runtime store loads it.
- *
- * Calling Runtime `save()` while the raw legacy value is still at the primary
- * key naturally preserves that value at Runtime's backup key before replacing
- * the primary with the checksummed envelope.
+ * Runtime owns envelope validation, revisions and recovery. The legacy hook
+ * applies to every candidate, including the raw backup left by a first upgrade.
  */
 export function createLegacyCompatibleVersionedStore<T>(
   options: LegacyCompatibleVersionedStoreOptions<T>
 ) {
-  const store = createVersionedStore<T>({
-    adapter: options.adapter,
-    key: options.key,
-    version: options.version,
-    ...(options.defaults === undefined ? {} : { defaults: options.defaults }),
-    ...(options.migrations === undefined ? {} : { migrations: options.migrations }),
-    ...(options.validate === undefined ? {} : { validate: options.validate }),
-    ...(options.backupKey === undefined ? {} : { backupKey: options.backupKey }),
-    ...(options.now === undefined ? {} : { now: options.now }),
-    ...(options.onCorruption === undefined ? {} : { onCorruption: options.onCorruption }),
-  });
+  const backupKey = options.backupKey ?? `${options.key}.backup`;
+  const tempKey = `${options.key}.tmp`;
+  const makeStore = (adapter: ArcadeStorageAdapter) =>
+    createVersionedStore<T>({
+      adapter,
+      key: options.key,
+      version: options.version,
+      ...(options.defaults === undefined ? {} : { defaults: options.defaults }),
+      ...(options.migrations === undefined ? {} : { migrations: options.migrations }),
+      ...(options.validate === undefined ? {} : { validate: options.validate }),
+      backupKey,
+      ...(options.now === undefined ? {} : { now: options.now }),
+      ...(options.onCorruption === undefined ? {} : { onCorruption: options.onCorruption }),
+      preEnvelopeMigration: (value) => {
+        const data = options.parseLegacy(JSON.stringify(value));
+        if (data === null) throw new Error('Invalid legacy storage payload');
+        return { data, version: options.version };
+      },
+    });
 
-  const upgradeLegacyPrimary = (): boolean => {
+  const store = makeStore(options.adapter);
+  const load = () => {
     const raw = options.adapter.getItem(options.key);
-    if (raw === null || isRuntimeStoreEnvelope(raw)) return false;
-
-    let legacy: T | null = null;
-    try {
-      legacy = options.parseLegacy(raw);
-    } catch {
-      return false;
+    let legacyPrimary = false;
+    if (raw !== null) {
+      try {
+        legacyPrimary = JSON.parse(raw)?.format !== 1 && options.parseLegacy(raw) !== null;
+      } catch {
+        // Runtime will try temporary and backup candidates.
+      }
     }
-    if (legacy === null) return false;
-    if (options.validate && options.validate(legacy) === false) return false;
-
-    store.save(legacy, { revision: 0 });
-    return true;
+    const result = store.load();
+    if (result.source === 'default') {
+      // Runtime repairs recovered candidates on read. If quota prevents that
+      // repair, recover the readable data in memory without touching disk.
+      const seed: Record<string, string> = {};
+      for (const key of [options.key, tempKey, backupKey]) {
+        const value = options.adapter.getItem(key);
+        if (value !== null) seed[key] = value;
+      }
+      if (Object.keys(seed).length > 0) {
+        const fallback = makeStore(createMemoryStorageAdapter(seed)).load();
+        if (fallback.source !== 'default') {
+          return Object.freeze({ ...fallback, legacyUpgraded: false });
+        }
+      }
+    }
+    const legacyUpgraded = legacyPrimary && result.source === 'primary' && result.migrated;
+    return Object.freeze({
+      ...result,
+      migrated: legacyUpgraded ? false : result.migrated,
+      legacyUpgraded,
+    });
   };
 
   return Object.freeze({
-    save: store.save,
+    save(data: T, metadata?: Parameters<typeof store.save>[1]) {
+      // Repair a corrupt primary before saving so the last good backup is not
+      // replaced by the damaged record. If repair cannot persist, fail closed.
+      const result = load();
+      if (result.source !== 'default' && store.load().source === 'default') {
+        throw new Error('Cannot persist recovered storage');
+      }
+      return store.save(data, metadata);
+    },
     clear: store.clear,
     inspect: store.inspect,
-    load() {
-      const legacyUpgraded = upgradeLegacyPrimary();
-      const result = store.load();
-      return Object.freeze({ ...result, legacyUpgraded });
-    },
+    load,
     store,
   });
 }

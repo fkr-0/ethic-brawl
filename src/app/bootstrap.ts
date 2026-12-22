@@ -3,7 +3,9 @@
  */
 
 import { installMobileTouchControls } from '@/core/input/mobile-touch';
-import { CANVAS_HEIGHT, CANVAS_WIDTH, DEFAULT_SETTINGS } from './config';
+import { CANVAS_HEIGHT, CANVAS_WIDTH } from './config';
+import { loadSaveData } from '@/core/storage/persistence';
+import { loadGameSettings, saveGameSettings } from './settings-persistence';
 import type { GameSettings } from './config';
 
 /**
@@ -34,27 +36,12 @@ export function initCanvas(): HTMLCanvasElement {
  * Load settings from localStorage
  */
 export function loadSettings(): GameSettings {
-  try {
-    const stored = localStorage.getItem('ethic_brawl_settings');
-    if (stored) {
-      const parsed = JSON.parse(stored) as Partial<GameSettings>;
-      return { ...DEFAULT_SETTINGS, ...parsed };
-    }
-  } catch {
-    // Ignore parse errors
-  }
-  return { ...DEFAULT_SETTINGS };
+  return loadGameSettings({ ...loadSaveData().settings, showHitboxes: false });
 }
 
-/**
- * Save settings to localStorage
- */
+/** Save compatibility settings through the same envelope as the live app. */
 export function saveSettings(settings: GameSettings): void {
-  try {
-    localStorage.setItem('ethic_brawl_settings', JSON.stringify(settings));
-  } catch {
-    // Ignore storage errors
-  }
+  saveGameSettings(settings);
 }
 
 /**

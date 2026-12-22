@@ -2,7 +2,10 @@
  * LocalStorage persistence wrapper with type safety
  */
 
-import { STORAGE_KEYS } from '@/app/config';
+import { DEFAULT_SETTINGS, STORAGE_KEYS } from '@/app/config';
+import { clearAppSettings, loadGameSettings, saveGameSettings } from '@/app/settings-persistence';
+import { createLegacyCompatibleVersionedStore } from '@/runtime/versioned-storage';
+import { createStorageAdapter } from '@arcade/runtime/storage';
 
 /**
  * Campaign progress data
@@ -34,13 +37,13 @@ function isLocalVersusRecord(value: unknown): value is LocalVersusRecord {
   return (
     typeof record.player1Character === 'string' &&
     typeof record.player2Character === 'string' &&
-    typeof record.matches === 'number' &&
-    typeof record.player1Wins === 'number' &&
-    typeof record.player2Wins === 'number' &&
-    typeof record.bestScore === 'number' &&
+    isFiniteNumber(record.matches) &&
+    isFiniteNumber(record.player1Wins) &&
+    isFiniteNumber(record.player2Wins) &&
+    isFiniteNumber(record.bestScore) &&
     (record.bestScoreWinner === 1 || record.bestScoreWinner === 2) &&
-    typeof record.maxCombo === 'number' &&
-    typeof record.perfectWins === 'number' &&
+    isFiniteNumber(record.maxCombo) &&
+    isFiniteNumber(record.perfectWins) &&
     typeof record.lastPlayed === 'string'
   );
 }
@@ -84,8 +87,8 @@ function isBestScore(value: unknown): value is BestScore {
   const score = value as Partial<BestScore>;
   return (
     typeof score.character === 'string' &&
-    typeof score.score === 'number' &&
-    typeof score.stage === 'number' &&
+    isFiniteNumber(score.score) &&
+    isFiniteNumber(score.stage) &&
     typeof score.date === 'string'
   );
 }
@@ -239,33 +242,111 @@ export function createDefaultSaveData(): SaveData {
   };
 }
 
-/**
- * Load save data from localStorage
- */
-export function loadSaveData(): SaveData {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEYS.PROGRESS);
-    if (stored) {
-      const parsed = JSON.parse(stored) as Partial<SaveData>;
-      return hydrateSaveData(parsed);
-    }
-  } catch (error) {
-    console.error('Failed to load save data:', error);
-  }
-  return createDefaultSaveData();
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * Save data to localStorage
- */
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+function isCampaignProgress(value: unknown): boolean {
+  if (!isRecord(value) || !isRecord(value.stats)) return false;
+  return (
+    ['currentStage', 'playerLevel', 'xp', 'xpToNextLevel', 'maxHealth', 'currentHealth'].every(
+      (key) => isFiniteNumber(value[key])
+    ) &&
+    ['strength', 'defense', 'agility', 'energy'].every(
+      (key) => isRecord(value.stats) && isFiniteNumber(value.stats[key])
+    ) &&
+    isStringArray(value.upgrades) &&
+    typeof value.selectedCharacter === 'string' &&
+    (value.flow === undefined || isRecord(value.flow))
+  );
+}
+
+function isAudioSettings(value: unknown, partial = false): boolean {
+  if (!isRecord(value)) return false;
+  return (
+    ['masterVolume', 'musicVolume', 'sfxVolume', 'audioLatencyCalibration'].every(
+      (key) => (partial && value[key] === undefined) || isFiniteNumber(value[key])
+    ) &&
+    ((partial && value.screenShake === undefined) || typeof value.screenShake === 'boolean')
+  );
+}
+
+/** Strict on present fields; old save versions may lack newly introduced fields. */
+function isSavePayload(value: unknown, legacy = false): value is SaveData {
+  if (
+    !isRecord(value) ||
+    !isFiniteNumber(value.version) ||
+    !Number.isInteger(value.version) ||
+    value.version < 1 ||
+    value.version > SAVE_VERSION
+  ) {
+    return false;
+  }
+  const optional = legacy && value.version < SAVE_VERSION;
+  return (
+    isAudioSettings(value.settings, optional) &&
+    (value.campaignProgress === null || isCampaignProgress(value.campaignProgress)) &&
+    Array.isArray(value.bestScores) &&
+    value.bestScores.every(isBestScore) &&
+    ((optional && value.localVersusRecords === undefined) ||
+      (Array.isArray(value.localVersusRecords) &&
+        value.localVersusRecords.every(isLocalVersusRecord))) &&
+    isStringArray(value.unlockedCharacters) &&
+    ((optional && value.unlockedItems === undefined) || isStringArray(value.unlockedItems)) &&
+    isFiniteNumber(value.totalPlayTime) &&
+    typeof value.lastPlayed === 'string'
+  );
+}
+
+function parseLegacySave(raw: string): SaveData | null {
+  const value: unknown = JSON.parse(raw);
+  if (!isRecord(value)) return null;
+  // Some pre-versus v2 saves predate localVersusRecords. Keep the other fields
+  // intact while supplying the missing collection, just as the old loader did.
+  const candidate = { localVersusRecords: [], ...value };
+  if (!isSavePayload(candidate, true)) return null;
+  return hydrateSaveData(candidate);
+}
+
+function createProgressStore() {
+  return createLegacyCompatibleVersionedStore<SaveData>({
+    adapter: createStorageAdapter(localStorage),
+    key: STORAGE_KEYS.PROGRESS,
+    // Envelope schema and historical payload version are independent.
+    version: 1,
+    defaults: createDefaultSaveData,
+    validate: (value) => isSavePayload(value) && value.version === SAVE_VERSION,
+    parseLegacy: parseLegacySave,
+    onCorruption: (context) => console.error('Failed to read versioned progress:', context),
+  });
+}
+
+/** Load campaign progress, score archive and rewards through Runtime storage. */
+export function loadSaveData(): SaveData {
+  try {
+    return createProgressStore().load().data;
+  } catch (error) {
+    console.error('Failed to load save data:', error);
+    return createDefaultSaveData();
+  }
+}
+
+/** Save the aggregate with Runtime checksum, temporary write and backup. */
 export function saveSaveData(data: SaveData): boolean {
   try {
-    const persisted: SaveData = {
+    createProgressStore().save({
       ...data,
       version: SAVE_VERSION,
       lastPlayed: new Date().toISOString(),
-    };
-    localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(persisted));
+    });
     return true;
   } catch (error) {
     console.error('Failed to save data:', error);
@@ -405,17 +486,17 @@ export function addPlayTime(seconds: number): void {
  * Save settings
  */
 export function saveSettings(settings: SaveData['settings']): boolean {
-  const data = loadSaveData();
-  data.settings = { ...settings };
-  return saveSaveData(data);
+  return saveGameSettings(settings);
 }
 
 /**
  * Load settings
  */
 export function loadSettings(): SaveData['settings'] {
-  const data = loadSaveData();
-  return data.settings;
+  const legacy = loadSaveData().settings;
+  const { masterVolume, musicVolume, sfxVolume, audioLatencyCalibration, screenShake } =
+    loadGameSettings({ ...DEFAULT_SETTINGS, ...legacy });
+  return { masterVolume, musicVolume, sfxVolume, audioLatencyCalibration, screenShake };
 }
 
 /**
@@ -443,9 +524,11 @@ export function unlockCharacter(character: string): boolean {
  */
 export function clearAllData(): boolean {
   try {
-    localStorage.removeItem(STORAGE_KEYS.PROGRESS);
-    localStorage.removeItem(STORAGE_KEYS.SETTINGS);
-    localStorage.removeItem(STORAGE_KEYS.BEST_SCORES);
+    createProgressStore().clear();
+    clearAppSettings();
+    for (const suffix of ['', '.backup', '.tmp']) {
+      localStorage.removeItem(STORAGE_KEYS.BEST_SCORES + suffix);
+    }
     return true;
   } catch (error) {
     console.error('Failed to clear data:', error);
@@ -466,12 +549,9 @@ export function exportSaveData(): string {
  */
 export function importSaveData(jsonString: string): boolean {
   try {
-    const parsed = JSON.parse(jsonString) as Partial<SaveData>;
-    if (typeof parsed.version !== 'number') {
-      throw new Error('Invalid save data: missing version');
-    }
-    if (parsed.version > SAVE_VERSION) {
-      throw new Error(`Unsupported save data version: ${parsed.version}`);
+    const parsed: unknown = JSON.parse(jsonString);
+    if (!isSavePayload(parsed, true)) {
+      throw new Error('Invalid or unsupported save data');
     }
     return saveSaveData(hydrateSaveData(parsed));
   } catch (error) {

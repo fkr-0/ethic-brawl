@@ -2,7 +2,7 @@ import type { SerializableSettingsState, SettingsState } from '@/app/app-shell/t
 import { deserializeInputBinding, serializeInputBinding } from '@/core/input/input-binding';
 import { createLegacyCompatibleVersionedStore } from '@/runtime/versioned-storage';
 import { createStorageAdapter } from '@arcade/runtime/storage';
-import { STORAGE_KEYS } from './config';
+import { DEFAULT_SETTINGS, type GameSettings, STORAGE_KEYS } from './config';
 
 const SETTINGS_SCHEMA_VERSION = 2 as const;
 const SETTINGS_STORE_VERSION = 1 as const;
@@ -70,24 +70,55 @@ export function applySerializableSettings(
   };
 }
 
-function createSettingsStore(base: SettingsState) {
-  const adapter = createStorageAdapter(localStorage);
-  return createLegacyCompatibleVersionedStore<Partial<SerializableSettingsState>>({
-    adapter,
+type StoredSettings = Partial<SerializableSettingsState & GameSettings>;
+
+function parseStoredSettings(value: unknown): StoredSettings | null {
+  if (!isRecord(value)) return null;
+  const parsed: StoredSettings = parseSerializableSettings(value) ?? {};
+  for (const key of [
+    'masterVolume',
+    'musicVolume',
+    'sfxVolume',
+    'audioLatencyCalibration',
+  ] as const) {
+    const entry = value[key];
+    if (typeof entry === 'number' && Number.isFinite(entry)) parsed[key] = entry;
+  }
+  for (const key of ['screenShake', 'showHitboxes'] as const) {
+    const entry = value[key];
+    if (typeof entry === 'boolean') parsed[key] = entry;
+  }
+  return Object.keys(parsed).length > 0 ? parsed : null;
+}
+
+function createSettingsStore() {
+  return createLegacyCompatibleVersionedStore<StoredSettings>({
+    adapter: createStorageAdapter(localStorage),
     key: STORAGE_KEYS.SETTINGS,
     version: SETTINGS_STORE_VERSION,
-    defaults: toSerializableSettings(base),
-    validate: (value) => parseSerializableSettings(value) !== null,
-    parseLegacy: (raw) => parseSerializableSettings(JSON.parse(raw)),
+    defaults: {},
+    validate: (value) => parseStoredSettings(value) !== null,
+    parseLegacy: (raw) => parseStoredSettings(JSON.parse(raw)),
     onCorruption: (context) => {
       console.error('Failed to read versioned settings store:', context);
     },
   });
 }
 
+function updateSettings(patch: StoredSettings): boolean {
+  try {
+    const store = createSettingsStore();
+    store.save({ ...store.load().data, ...patch });
+    return true;
+  } catch (error) {
+    console.error('Failed to save settings:', error);
+    return false;
+  }
+}
+
 export function loadAppSettings(base: SettingsState): SettingsState {
   try {
-    return applySerializableSettings(base, createSettingsStore(base).load().data);
+    return applySerializableSettings(base, createSettingsStore().load().data);
   } catch (error) {
     console.error('Failed to load app settings:', error);
     return base;
@@ -95,11 +126,31 @@ export function loadAppSettings(base: SettingsState): SettingsState {
 }
 
 export function saveAppSettings(settings: SettingsState): boolean {
+  return updateSettings(toSerializableSettings(settings));
+}
+
+/** Compatibility projection for the original bootstrap/audio settings model. */
+export function loadGameSettings(base: GameSettings = DEFAULT_SETTINGS): GameSettings {
   try {
-    createSettingsStore(settings).save(toSerializableSettings(settings));
-    return true;
+    const stored = createSettingsStore().load().data;
+    return {
+      masterVolume: stored.masterVolume ?? base.masterVolume,
+      musicVolume: stored.musicVolume ?? base.musicVolume,
+      sfxVolume: stored.sfxVolume ?? base.sfxVolume,
+      audioLatencyCalibration: stored.audioLatencyCalibration ?? base.audioLatencyCalibration,
+      screenShake: stored.screenShake ?? base.screenShake,
+      showHitboxes: stored.showHitboxes ?? base.showHitboxes,
+    };
   } catch (error) {
-    console.error('Failed to save app settings:', error);
-    return false;
+    console.error('Failed to load game settings:', error);
+    return { ...base };
   }
+}
+
+export function saveGameSettings(settings: Partial<GameSettings>): boolean {
+  return updateSettings(settings);
+}
+
+export function clearAppSettings(): void {
+  createSettingsStore().clear();
 }
