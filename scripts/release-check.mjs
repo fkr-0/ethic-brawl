@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 
 const commands = [
   ['pnpm', ['assets:check']],
+  ['pnpm', ['sprites:check']],
   ['pnpm', ['desktop:icon:check']],
   ['pnpm', ['lint']],
   ['pnpm', ['typecheck']],

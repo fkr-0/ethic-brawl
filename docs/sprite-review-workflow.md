@@ -28,8 +28,11 @@ Each sheet entry in a curation file supports, in slicing order:
 2. `source_column_edges` / `source_row_edges`: explicit pixel boundaries (`columns + 1` / `rows + 1` ascending ints from 0 to the image size). Use these when the render drifted figures across the nominal grid lines. Cells are scaled with one uniform nominal factor so figure size stays constant; a crop larger than the runtime cell is shifted into transparent slack, and opaque overflow above 4 px fails the build.
 3. `background_mode` (`light-edge`, `dark-edge`, `background-aware`, `polynomial`) and `background_threshold`, plus per-frame `background_overrides`
 4. `cleanup_detached_edge_frames`: frames whose detached edge residue (shoe fragments from the row above, speed lines) is removed after normalisation
-5. `frame_scales` and `frame_offsets`: the only values the editor review patch changes
-6. `clips`
+5. `clear_background_pockets` (default true, false for `special_effects`): clears paper enclosed by a figure, keeps dark coats that touch the cell border, and drops thin loose strips of a neighbouring drawing
+6. `source_layout: "figures"` with `source_figure_rows`: slices by whole drawing instead of by grid line. Prefer it when a head or sole is cut by the grid
+7. `frame_scales` and `frame_offsets`: the only transform. `sprites:register` computes offsets, the editor review patch adjusts them
+8. `registration_locked`: frame indices tuned by hand that `sprites:register` must not rewrite and `sprites:check` must not judge
+9. `clips`
 
 The generated manifest records every knob plus per-frame `source_cell`,
 `overflow_shift`, `overflow_clipped` and `opaque_bounds`, so `--check` and the
@@ -50,6 +53,12 @@ pnpm sprites:grid -- --character camus --write    # stores them for sheets with 
 python3 scripts/build-character-animation-v2.py --character camus
 python3 scripts/build-character-animation-v2.py --character camus --check
 
+# 2b. put every drawing on the ground line and centre it, rebuild, gate
+pnpm sprites:register --character camus           # report only
+pnpm sprites:register --character camus --write
+python3 scripts/build-character-animation-v2.py --character camus
+pnpm sprites:check                                # ground, sideways, cut-off; also runs in CI
+
 # 3. hand review in the editor (only what the audit still flags)
 atlas-review camus --open          # self-contained bundle from @arcade/atlas-tools
 #   or, with an audit receipt as guarded baseline:
@@ -65,6 +74,7 @@ pnpm sprites:audit -- --character camus --output-dir <next phase>
 
 Rules of thumb:
 
+- Add a frame to `registration_locked` after hand tuning it, or the next `sprites:register --write` recomputes it.
 - Never tune `frame_offsets` on a sheet whose source grid is wrong. Fix the grid (step 2) first; offsets tuned on shredded cells are worthless and were the reason the old Camus run sheet looked hand-tuned yet broken.
 - `sprites:grid` skips sheets that already carry non-zero offsets. Pass `--include-tuned` only when you intend to re-tune them afterwards.
 - A sheet with `provisional_sources` in its review block (currently Camus `run_start_loop_stop_4x4`, built from the 5x4 stride sheet `033_upload_file_…`) is a placeholder: render the prompt in `docs/prompts/fighter-animation-v2/render-jobs/<id>/<sheet>.md`, drop the result into `docs/prompts/fullset`, run `pnpm assets:fullset-v2`, then remove the provisional entry.

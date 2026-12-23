@@ -52,6 +52,12 @@ jobs:
       - name: Verify release assets
         run: pnpm assets:check
 
+      - name: Verify sprite registration
+        run: pnpm sprites:check
+
+      - name: Sprite tooling tests
+        run: pnpm sprites:test
+
       - name: Verify release train
         run: pnpm release:plan:check
 

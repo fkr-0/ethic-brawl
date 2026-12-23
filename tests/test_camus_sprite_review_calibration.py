@@ -30,32 +30,29 @@ CURRENT_AUDIT_DIR = Path(
     ".ws-bridge/visual-evidence/ethic-brawl/ethic-brawl-sprite-alignment/"
     "test-current-camus-audit"
 )
-_current_receipt: Path | None = None
+_current_receipts: dict[str, Path] = {}
 
 
-def current_audit_receipt() -> Path:
-    """Repo-relative geometry receipt matching the *current* generated Camus build.
+def current_audit_receipt(character: str = "camus") -> Path:
+    """Repo-relative geometry receipt matching the *current* generated build.
 
     The review export fails closed when the generated manifest drifted since the
     selected audit, so the tests audit the current build once instead of pinning
     a historical evidence receipt that goes stale after every legitimate rebuild.
     """
 
-    global _current_receipt
-    if _current_receipt is None:
+    if character not in _current_receipts:
         audit_spec = importlib.util.spec_from_file_location("sprite_frame_geometry_for_review", AUDIT_SCRIPT)
         if audit_spec is None or audit_spec.loader is None:
             raise RuntimeError(f"Cannot import {AUDIT_SCRIPT}")
         geometry = importlib.util.module_from_spec(audit_spec)
         sys.modules[audit_spec.name] = geometry
         audit_spec.loader.exec_module(geometry)
-        receipt = geometry.audit_character("camus", "idle_v2", ROOT / CURRENT_AUDIT_DIR)
-        _current_receipt = Path(receipt["receipt"])
-    return _current_receipt
-MACHIAVELLI_AUDIT_RECEIPT = Path(
-    ".ws-bridge/visual-evidence/ethic-brawl/ethic-brawl-sprite-alignment/"
-    "phase3-machiavelli-baseline/machiavelli-geometry-receipt.json"
-)
+        receipt = geometry.audit_character(
+            character, "idle_v2", ROOT / CURRENT_AUDIT_DIR.with_name(f"test-current-{character}-audit")
+        )
+        _current_receipts[character] = Path(receipt["receipt"])
+    return _current_receipts[character]
 
 
 def digest(path: Path) -> str:
@@ -118,7 +115,7 @@ class CamusSpriteReviewCalibrationTests(unittest.TestCase):
         review.configure_character("machiavelli")
         self.addCleanup(review.configure_character, "camus")
         project, authority = review.build_review_project(
-            ROOT, receipt_relative=MACHIAVELLI_AUDIT_RECEIPT
+            ROOT, receipt_relative=current_audit_receipt("machiavelli")
         )
         manifest = project["runtime"]["manifest"]
         extension = project["extensions"]["app.ethic-brawl"]["reviewCalibration"]
@@ -136,7 +133,7 @@ class CamusSpriteReviewCalibrationTests(unittest.TestCase):
             },
         )
         self.assertEqual(authority["character"], "machiavelli")
-        self.assertEqual(authority["auditReceipt"]["path"], MACHIAVELLI_AUDIT_RECEIPT.as_posix())
+        self.assertEqual(authority["auditReceipt"]["path"], current_audit_receipt("machiavelli").as_posix())
         self.assertEqual(len(authority["sourceFiles"]), 13)
         self.assertEqual(len(authority["generatedOutputs"]), 13)
         self.assertTrue(

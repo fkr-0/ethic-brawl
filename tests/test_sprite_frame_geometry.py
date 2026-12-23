@@ -142,9 +142,9 @@ class SpriteFrameGeometryTests(unittest.TestCase):
                 spec.frame_offsets[frame_index],
             )
             self.assertEqual(rebuilt.tobytes(), runtime_cell.tobytes())
-            # Current curated raster: 99.5% body ground at 239, final body row 241.
-            # The prior 240 expectation predates explicit source-edge registration.
-            self.assertEqual(runtime_geometry.ground_y, 239.0)
+            # register-sprite-ground.py puts the lowest sole on row 247; this
+            # metric is the 99.5% body percentile, a couple of rows above it.
+            self.assertEqual(runtime_geometry.ground_y, 245.0)
             self.assertEqual(runtime_geometry.suspicious_edge_components, [])
 
     def test_registration_recovers_known_translation(self) -> None:

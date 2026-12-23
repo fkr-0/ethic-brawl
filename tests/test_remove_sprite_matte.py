@@ -229,3 +229,12 @@ def test_normalization_contract_cannot_be_combined_with_raw_bounds() -> None:
         assert "mutually exclusive" in str(error)
     else:
         raise AssertionError("ambiguous normalization inputs were accepted")
+
+
+def load_tests(loader, tests, pattern):  # noqa: ANN001, ANN201
+    """Expose the plain test functions to unittest, which only collects classes."""
+
+    import unittest
+
+    functions = [value for name, value in globals().items() if name.startswith("test_")]
+    return unittest.TestSuite(unittest.FunctionTestCase(function) for function in functions)

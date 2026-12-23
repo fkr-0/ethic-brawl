@@ -198,6 +198,7 @@ def _review_source_payloads(
             source_layout=str(generated.get("source_layout", "grid")),
             source_figure_rows=tuple(int(value) for value in generated.get("source_figure_rows", [])),
             clear_enclosed_key=bool(generated.get("clear_enclosed_key", False)),
+            clear_background_pockets=bool(generated.get("clear_background_pockets", True)),
         )
         image = builder.prepare_review_source_sheet(root / str(generated["source"]), spec)
         buffer = io.BytesIO()

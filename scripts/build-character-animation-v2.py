@@ -19,7 +19,9 @@ from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageFilter
+from scipy import ndimage
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +51,7 @@ class SheetSpec:
     nominal_source_cell: tuple[int, int] | None = None
     source_layout: str = "grid"
     clear_enclosed_key: bool = False
+    clear_background_pockets: bool = True
     source_figure_rows: tuple[int, ...] = ()
     background_mode: str = "light-edge"
     background_threshold: float = 60.0
@@ -89,21 +92,13 @@ class CharacterSpec:
 CHARACTERS: dict[str, CharacterSpec] = {
     "bakunin": CharacterSpec(
         character="bakunin",
+        curation_file="characters/bakunin/animation-v2.atlas.json",
         action_curation_file="characters/bakunin/animation-v2.actions.json",
-        idle_source="016_upload_file_00000000545481f49052690ef0cb25b5.png",
-        walk_source="bakunin_walk.png",
-        run_source="bakunin_run.png",
-        jump_source="bakunin_jump.png",
-        crouch_source="bakunin_crouch.png",
     ),
     "hegel": CharacterSpec(
         character="hegel",
+        curation_file="characters/hegel/animation-v2.atlas.json",
         action_curation_file="characters/hegel/animation-v2.actions.json",
-        idle_source="023_upload_file_00000000cbfc81f4aec952df29668fad.png",
-        walk_source="hegel_walk.png",
-        run_source="hegel_run.png",
-        jump_source="hegel_jump.png",
-        crouch_source="hegel_crouch.png",
     ),
     "deleuze_guattari": CharacterSpec(
         character="deleuze_guattari",
@@ -400,6 +395,7 @@ def base_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
                     source_layout=parse_source_layout(raw_sheet, str(character.curation_file))[0],
                     source_figure_rows=parse_source_layout(raw_sheet, str(character.curation_file))[1],
                     clear_enclosed_key=bool(raw_sheet.get("clear_enclosed_key", False)),
+                    clear_background_pockets=bool(raw_sheet.get("clear_background_pockets", True)),
                     background_mode=str(background_mode),
                     background_threshold=float(background_threshold),
                     source_column_edges=source_column_edges,
@@ -889,6 +885,11 @@ def action_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
                     raw_sheet, str(character.action_curation_file)
                 )[1],
                 clear_enclosed_key=bool(raw_sheet.get("clear_enclosed_key", False)),
+                # Isolated effects are drawn with white-hot cores that match
+                # the paper colour, so they opt in instead of opting out.
+                clear_background_pockets=bool(
+                    raw_sheet.get("clear_background_pockets", kind != "special_effects")
+                ),
                 background_mode=background_mode,
                 background_threshold=background_threshold,
                 background_overrides=tuple(sorted(background_overrides)),
@@ -965,68 +966,108 @@ def nominal_cell_size(source: Image.Image, spec: SheetSpec) -> tuple[int, int] |
     )
 
 
+SHEET_KEY_UNIFORM_SHARE = 0.9
+SHEET_KEY_DISTANCE = 30.0
+SHEET_KEY_PALETTE_FACTOR = 1.5
+POCKET_KEY_DISTANCE = 22.0
+POCKET_MIN_AREA_PX = 60
+CUT_OUT_PAPER_KEY = (253.0, 253.0, 253.0)
+
+
+def flat_sheet_key(source: Image.Image) -> tuple[float, float, float] | None:
+    """Return the paper colour of an opaque sheet whose outer border is flat."""
+
+    raster = np.array(source.convert("RGBA"))
+    if (raster[:, :, 3] < 250).mean() > 0.05:
+        return None
+    border = np.concatenate((raster[0], raster[-1], raster[:, 0], raster[:, -1]))[:, :3].astype(
+        np.float64
+    )
+    key = np.median(border, axis=0)
+    distance = np.sqrt(((border - key) ** 2).sum(axis=1))
+    if (distance <= SHEET_KEY_DISTANCE).mean() < SHEET_KEY_UNIFORM_SHARE:
+        return None
+    return (float(key[0]), float(key[1]), float(key[2]))
+
+
+def pocket_key(source: Image.Image) -> tuple[float, float, float] | None:
+    """Paper colour to look for inside figures.
+
+    Sheets delivered with transparency lost their paper border, but the white
+    paper enclosed by a figure is still there.
+    """
+
+    raster = np.asarray(source.convert("RGBA"))
+    if (raster[:, :, 3] < 250).mean() > 0.05:
+        return CUT_OUT_PAPER_KEY
+    return flat_sheet_key(source)
+
+
+def clear_background_pockets(
+    cell: Image.Image, key: tuple[float, float, float]
+) -> tuple[Image.Image, int]:
+    """Clear flat paper-coloured areas enclosed by a figure.
+
+    The edge flood fill cannot reach paper between legs or behind a cane.
+    Shaded cloth, hair and skin never form a flat area this close to the paper
+    colour, so size plus a tight colour distance separates the two.
+    """
+
+    raster = np.array(cell.convert("RGBA"))
+    distance = np.sqrt(((raster[:, :, :3].astype(np.float64) - np.array(key)) ** 2).sum(axis=2))
+    labels, count = ndimage.label((raster[:, :, 3] > 16) & (distance <= POCKET_KEY_DISTANCE))
+    if count == 0:
+        return cell, 0
+    areas = np.bincount(labels.ravel())
+    areas[0] = 0
+    pockets = (areas >= POCKET_MIN_AREA_PX)[labels]
+    removed = int(pockets.sum())
+    if removed == 0:
+        return cell, 0
+    raster[pockets, 3] = 0
+    return Image.fromarray(raster, "RGBA"), removed
+
+
+def _border_connected(candidate: "np.ndarray") -> "np.ndarray":
+    """Return the 4-connected parts of ``candidate`` that reach the cell border."""
+
+    labels, count = ndimage.label(candidate)
+    if count == 0:
+        return np.zeros_like(candidate, dtype=bool)
+    reached = np.zeros(count + 1, dtype=bool)
+    for edge in (labels[0], labels[-1], labels[:, 0], labels[:, -1]):
+        reached[edge] = True
+    reached[0] = False
+    return reached[labels]
+
+
 def remove_edge_connected_light_background(
     cell: Image.Image, cleanup_transparent_edges: bool = False
 ) -> Image.Image:
     """Remove baked checkerboards and optional translucent cell-edge residue."""
 
     rgba = cell.convert("RGBA")
-    pixels = bytearray(rgba.tobytes())
-    has_existing_transparency = any(alpha < 250 for alpha in pixels[3::4])
+    pixels = np.array(rgba)
+    alpha = pixels[:, :, 3]
+    has_existing_transparency = bool((alpha < 250).any())
     if has_existing_transparency and not cleanup_transparent_edges:
         return rgba
 
-    width, height = rgba.size
-    pixel_count = width * height
-    candidate = bytearray(pixel_count)
-    for pixel_index in range(pixel_count):
-        offset = pixel_index * 4
-        red, green, blue, alpha = pixels[offset : offset + 4]
-        channel_min = min(red, green, blue)
-        channel_max = max(red, green, blue)
-        luminance = (red + green + blue) / 3
-        channel_spread = channel_max - channel_min
-        if has_existing_transparency:
-            candidate[pixel_index] = int(0 < alpha <= 180 and channel_spread <= 28)
-        else:
-            candidate[pixel_index] = int(luminance >= 205 and channel_spread <= 24)
-
-    visited = bytearray(pixel_count)
-    queue: deque[int] = deque()
-
-    def enqueue(y: int, x: int) -> None:
-        if not (0 <= y < height and 0 <= x < width):
-            return
-        pixel_index = y * width + x
-        if candidate[pixel_index] and not visited[pixel_index]:
-            visited[pixel_index] = 1
-            queue.append(pixel_index)
-
-    for x in range(width):
-        enqueue(0, x)
-        enqueue(height - 1, x)
-    for y in range(height):
-        enqueue(y, 0)
-        enqueue(y, width - 1)
-
-    while queue:
-        pixel_index = queue.popleft()
-        y, x = divmod(pixel_index, width)
-        enqueue(y - 1, x)
-        enqueue(y + 1, x)
-        enqueue(y, x - 1)
-        enqueue(y, x + 1)
-
-    for pixel_index, is_background in enumerate(visited):
-        if is_background:
-            pixels[pixel_index * 4 + 3] = 0
-    return Image.frombytes("RGBA", rgba.size, bytes(pixels))
+    rgb = pixels[:, :, :3].astype(np.int32)
+    channel_spread = rgb.max(axis=2) - rgb.min(axis=2)
+    if has_existing_transparency:
+        candidate = (alpha > 0) & (alpha <= 180) & (channel_spread <= 28)
+    else:
+        candidate = (rgb.sum(axis=2) >= 205 * 3) & (channel_spread <= 24)
+    pixels[_border_connected(candidate), 3] = 0
+    return Image.fromarray(pixels, "RGBA")
 
 
 def remove_edge_connected_sampled_background(
     cell: Image.Image,
     threshold: float,
     cleanup_transparent_edges: bool = False,
+    sheet_key: tuple[float, float, float] | None = None,
 ) -> Image.Image:
     """Remove an edge-connected background sampled from the cell border.
 
@@ -1038,6 +1079,10 @@ def remove_edge_connected_sampled_background(
     This mode builds a small palette from dominant border colors, then clears
     only similar pixels that are connected to the cell boundary. Disconnected
     line art remains intact even when it shares the background color.
+
+    ``sheet_key`` is the paper colour of a sheet with one flat background. A
+    coat or cape that touches the cell border would otherwise be sampled as
+    background itself and erase the fighter from the inside out.
     """
 
     rgba = cell.convert("RGBA")
@@ -1085,61 +1130,28 @@ def remove_edge_connected_sampled_background(
         )
         for value in selected
     ]
+    if sheet_key is not None:
+        limit_squared = (threshold * SHEET_KEY_PALETTE_FACTOR) ** 2
+        palette = [
+            sample
+            for sample in palette
+            if sum((a - b) ** 2 for a, b in zip(sample, sheet_key)) <= limit_squared
+        ]
     if not palette:
         return rgba
 
-    threshold_squared = threshold * threshold
-    translucent_threshold_squared = (threshold * 1.35) ** 2
-    candidate = bytearray(width * height)
-    for pixel_index in range(width * height):
-        offset = pixel_index * 4
-        red, green, blue, alpha = pixels[offset : offset + 4]
-        if alpha <= 8:
-            candidate[pixel_index] = 1
-            continue
-        distance_squared = min(
-            (red - sample_red) ** 2
-            + (green - sample_green) ** 2
-            + (blue - sample_blue) ** 2
-            for sample_red, sample_green, sample_blue in palette
-        )
-        limit = (
-            translucent_threshold_squared
-            if cleanup_transparent_edges and alpha < 250
-            else threshold_squared
-        )
-        candidate[pixel_index] = int(distance_squared <= limit)
-
-    visited = bytearray(width * height)
-    queue: deque[int] = deque()
-
-    def enqueue(y: int, x: int) -> None:
-        if not (0 <= y < height and 0 <= x < width):
-            return
-        pixel_index = y * width + x
-        if candidate[pixel_index] and not visited[pixel_index]:
-            visited[pixel_index] = 1
-            queue.append(pixel_index)
-
-    for x in range(width):
-        enqueue(0, x)
-        enqueue(height - 1, x)
-    for y in range(height):
-        enqueue(y, 0)
-        enqueue(y, width - 1)
-
-    while queue:
-        pixel_index = queue.popleft()
-        y, x = divmod(pixel_index, width)
-        enqueue(y - 1, x)
-        enqueue(y + 1, x)
-        enqueue(y, x - 1)
-        enqueue(y, x + 1)
-
-    for pixel_index, is_background in enumerate(visited):
-        if is_background:
-            pixels[pixel_index * 4 + 3] = 0
-    return Image.frombytes("RGBA", rgba.size, bytes(pixels))
+    raster = np.array(rgba)
+    alpha = raster[:, :, 3]
+    rgb = raster[:, :, :3].astype(np.float64)
+    distance_squared = np.min(
+        [((rgb - np.array(sample)) ** 2).sum(axis=2) for sample in palette], axis=0
+    )
+    limit = np.full(alpha.shape, threshold * threshold)
+    if cleanup_transparent_edges:
+        limit[alpha < 250] = (threshold * 1.35) ** 2
+    candidate = (alpha <= 8) | (distance_squared <= limit)
+    raster[_border_connected(candidate), 3] = 0
+    return Image.fromarray(raster, "RGBA")
 
 
 def _largest_filled_component(mask: Image.Image) -> Image.Image:
@@ -1419,54 +1431,33 @@ def remove_detached_edge_components(
 
     rgba = cell.convert("RGBA")
     width, height = rgba.size
-    alpha = rgba.getchannel("A")
-    alpha_values = alpha.tobytes()
-    foreground = bytearray(
-        1 if value > alpha_threshold else 0 for value in alpha_values
-    )
-    visited = bytearray(width * height)
+    alpha_values = rgba.getchannel("A").tobytes()
+    labels, _ = ndimage.label(np.array(rgba)[:, :, 3] > alpha_threshold)
     components: list[dict[str, object]] = []
-
-    for start in range(width * height):
-        if not foreground[start] or visited[start]:
-            continue
-        queue: deque[int] = deque([start])
-        visited[start] = 1
-        pixels: list[int] = []
-        left = width
-        right = 0
-        top = height
-        bottom = 0
-        touches: set[str] = set()
-        while queue:
-            pixel_index = queue.popleft()
-            pixels.append(pixel_index)
-            y, x = divmod(pixel_index, width)
-            left = min(left, x)
-            right = max(right, x + 1)
-            top = min(top, y)
-            bottom = max(bottom, y + 1)
-            if x == 0:
-                touches.add("left")
-            if x == width - 1:
-                touches.add("right")
-            if y == 0:
-                touches.add("top")
-            if y == height - 1:
-                touches.add("bottom")
-            for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
-                if not (0 <= ny < height and 0 <= nx < width):
-                    continue
-                neighbor = ny * width + nx
-                if foreground[neighbor] and not visited[neighbor]:
-                    visited[neighbor] = 1
-                    queue.append(neighbor)
+    for label, bounds in enumerate(ndimage.find_objects(labels), start=1):
+        rows, columns = bounds
+        ys, xs = np.nonzero(labels[bounds] == label)
+        touches = [
+            name
+            for name, touching in (
+                ("bottom", rows.stop == height),
+                ("left", columns.start == 0),
+                ("right", columns.stop == width),
+                ("top", rows.start == 0),
+            )
+            if touching
+        ]
         components.append(
             {
-                "pixels": pixels,
-                "area": len(pixels),
-                "bbox": [left, top, right - left, bottom - top],
-                "touches": sorted(touches),
+                "pixels": ((ys + rows.start) * width + xs + columns.start).tolist(),
+                "area": len(ys),
+                "bbox": [
+                    columns.start,
+                    rows.start,
+                    columns.stop - columns.start,
+                    rows.stop - rows.start,
+                ],
+                "touches": touches,
             }
         )
 
@@ -1509,6 +1500,46 @@ def remove_detached_edge_components(
     output.putalpha(Image.frombytes("L", (width, height), bytes(output_alpha)))
     evidence.sort(key=lambda item: (item["bbox"][1], item["bbox"][0]))  # type: ignore[index]
     return output, evidence
+
+
+EDGE_SLIVER_DEPTH_PX = 14
+EDGE_SLIVER_GAP_PX = 4
+
+
+def remove_edge_slivers(cell: Image.Image) -> tuple[Image.Image, int]:
+    """Drop thin loose strips at the cell border: a neighbour's sole or hem.
+
+    Only shallow pieces that do not touch the fighter qualify, so a large
+    effect that merely reaches the border is kept.
+    """
+
+    raster = np.array(cell.convert("RGBA"))
+    height, width = raster.shape[:2]
+    labels, count = ndimage.label(raster[:, :, 3] > 16)
+    if count <= 1:
+        return cell, 0
+    areas = np.bincount(labels.ravel())
+    areas[0] = 0
+    body_label = int(areas.argmax())
+    near_body = ndimage.binary_dilation(labels == body_label, iterations=EDGE_SLIVER_GAP_PX)
+    drop = np.zeros(count + 1, dtype=bool)
+    for label, (rows, columns) in enumerate(ndimage.find_objects(labels), start=1):
+        if label == body_label:
+            continue
+        shallow = (
+            rows.stop <= EDGE_SLIVER_DEPTH_PX and rows.start == 0
+            or rows.stop == height and rows.start >= height - EDGE_SLIVER_DEPTH_PX
+            or columns.stop <= EDGE_SLIVER_DEPTH_PX and columns.start == 0
+            or columns.stop == width and columns.start >= width - EDGE_SLIVER_DEPTH_PX
+        )
+        if shallow and not (near_body[rows, columns] & (labels[rows, columns] == label)).any():
+            drop[label] = True
+    slivers = drop[labels]
+    removed = int(slivers.sum())
+    if removed == 0:
+        return cell, 0
+    raster[slivers, 3] = 0
+    return Image.fromarray(raster, "RGBA"), removed
 
 
 def scale_cell(cell: Image.Image, scale: float) -> Image.Image:
@@ -1781,6 +1812,38 @@ def source_figures(source: Image.Image, spec: SheetSpec) -> list[dict[str, objec
     return cached
 
 
+_SHEET_KEY_CACHE: list[tuple[Image.Image, object, object]] = []
+
+
+def cached_sheet_keys(source: Image.Image) -> tuple[object, object]:
+    """Return ``(flat_sheet_key, pocket_key)`` for the sheet being sliced."""
+
+    if not _SHEET_KEY_CACHE or _SHEET_KEY_CACHE[0][0] is not source:
+        _SHEET_KEY_CACHE[:] = [(source, flat_sheet_key(source), pocket_key(source))]
+    return _SHEET_KEY_CACHE[0][1:]
+
+
+def finish_background(
+    cell: Image.Image,
+    source: Image.Image,
+    spec: SheetSpec,
+    report: dict[str, object] | None,
+) -> Image.Image:
+    if not spec.clear_background_pockets:
+        return cell
+    if spec.source_layout == "grid":
+        cell, slivers = remove_edge_slivers(cell)
+        if slivers and report is not None:
+            report["edge_sliver_pixels"] = slivers
+    key = cached_sheet_keys(source)[1]
+    if key is None:
+        return cell
+    cell, removed = clear_background_pockets(cell, key)
+    if removed and report is not None:
+        report["background_pocket_pixels"] = removed
+    return cell
+
+
 def figure_reference_cell(source: Image.Image, spec: SheetSpec) -> tuple[int, int]:
     if spec.nominal_source_cell is not None:
         return spec.nominal_source_cell
@@ -1814,6 +1877,7 @@ def prepare_normalized_source_cell(
         if report is not None:
             report["source_figure_box"] = figure["box"]
         cell = normalize_cell(cell, reference, report)
+        cell = finish_background(cell, source, spec, report)
         detached_edge_cleanup: list[dict[str, object]] = []
         if frame_index in spec.cleanup_detached_edge_frames:
             cell, detached_edge_cleanup = remove_detached_edge_components(cell)
@@ -1842,6 +1906,7 @@ def prepare_normalized_source_cell(
             cell,
             background_threshold,
             cleanup_transparent_edges=spec.cleanup_transparent_edges,
+            sheet_key=cached_sheet_keys(source)[0] if spec.clear_background_pockets else None,
         )
     else:
         cell = remove_edge_connected_light_background(
@@ -1852,6 +1917,7 @@ def prepare_normalized_source_cell(
         if guide_lines and report is not None:
             report["guide_lines_removed"] = len(guide_lines)
     cell = normalize_cell(cell, nominal_cell_size(source, spec), report)
+    cell = finish_background(cell, source, spec, report)
     detached_edge_cleanup: list[dict[str, object]] = []
     if frame_index in spec.cleanup_detached_edge_frames:
         cell, detached_edge_cleanup = remove_detached_edge_components(cell)
@@ -2040,6 +2106,8 @@ def build_character(character: CharacterSpec) -> dict[str, object]:
             sheet_manifest["strip_guide_lines"] = False
         if spec.nominal_source_cell is not None:
             sheet_manifest["nominal_source_cell"] = list(spec.nominal_source_cell)
+        if not spec.clear_background_pockets:
+            sheet_manifest["clear_background_pockets"] = False
         if spec.clear_enclosed_key:
             sheet_manifest["clear_enclosed_key"] = True
         if spec.source_layout == "figures":
@@ -2224,6 +2292,13 @@ def check_character(character: CharacterSpec) -> None:
         if bool(sheet_record.get("clear_enclosed_key", False)) != spec.clear_enclosed_key:
             raise RuntimeError(
                 f"Stale enclosed-key metadata for {filename}; rebuild Animation v2 assets"
+            )
+        if (
+            bool(sheet_record.get("clear_background_pockets", True))
+            != spec.clear_background_pockets
+        ):
+            raise RuntimeError(
+                f"Stale background-pocket metadata for {filename}; rebuild Animation v2 assets"
             )
         if sheet_record.get("source_layout", "grid") != spec.source_layout or (
             sheet_record.get("source_figure_rows") or []
