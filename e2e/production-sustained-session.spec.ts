@@ -255,7 +255,7 @@ test('sustains repeated Versus, AI Showcase, and full Story lifecycle without pr
     (key) => JSON.parse(localStorage.getItem(key) ?? '{}'),
     STORAGE_KEYS.PROGRESS
   );
-  expect(archived.campaignProgress).toBeNull();
+  expect(archived).toMatchObject({ format: 1, version: 1, data: { campaignProgress: null } });
 
   // Re-enter already-loaded content and hold a real Canvas fight long enough to expose
   // progressive resource, frame-time, or asset-loading regressions. No new resource fetch
@@ -310,7 +310,9 @@ test('recovers malformed Story storage while preserving unrelated save data and 
     ({ key, sentinel }) => {
       const raw = localStorage.getItem(key);
       if (!raw) throw new Error('Expected current Story save before corruption test');
-      const data = JSON.parse(raw);
+      // Supply a legacy raw aggregate deliberately; startup must migrate it
+      // before repairing the inconsistent campaign boundary.
+      const data = JSON.parse(raw).data;
       data.settings.masterVolume = 0.23;
       data.bestScores = [sentinel];
       data.unlockedItems = ['phase6-sentinel'];
@@ -331,7 +333,7 @@ test('recovers malformed Story storage while preserving unrelated save data and 
   await tapKey(page, 'Enter');
   await waitForScene(page, 'character-select');
   const recovered = await page.evaluate((key) => {
-    const data = JSON.parse(localStorage.getItem(key) ?? '{}');
+    const data = JSON.parse(localStorage.getItem(key) ?? '{}').data;
     return {
       campaignProgress: data.campaignProgress,
       settings: data.settings,
@@ -356,25 +358,22 @@ test('recovers malformed Story storage while preserving unrelated save data and 
   await waitForScene(page, 'character-select');
   expect((await getSnapshot(page)).app.storyMenuOpen).toBe(false);
 
-  // Raw malformed JSON is unrecoverable as aggregate data, but it must fail closed instead of
-  // crashing. Confirming a new fighter then replaces it with a valid current-format save while
-  // unrelated localStorage remains untouched.
-  await page.evaluate((key) => localStorage.setItem(key, '{malformed'), STORAGE_KEYS.PROGRESS);
+  // Startup recovery must preserve both unreadable primary bytes and the last
+  // known backup; only an explicit reset may discard either.
+  const backup = await page.evaluate((key) => {
+    localStorage.setItem(key, '{malformed');
+    return localStorage.getItem(`${key}.backup`);
+  }, STORAGE_KEYS.PROGRESS);
+  expect(backup).not.toBeNull();
   await page.reload();
   await waitForScene(page, 'start');
-  await selectStartItem(page, 2);
-  await tapKey(page, 'Enter');
-  await waitForScene(page, 'character-select');
-  await tapKey(page, 'Enter');
-  await waitForScene(page, 'stage-intro');
-  const repaired = await page.evaluate((key) => {
-    const raw = localStorage.getItem(key);
-    return {
-      data: raw ? JSON.parse(raw) : null,
+  const recoveredRaw = await page.evaluate(
+    (key) => ({
+      primary: localStorage.getItem(key),
+      backup: localStorage.getItem(`${key}.backup`),
       unrelated: localStorage.getItem('ethic_phase6_unrelated'),
-    };
-  }, STORAGE_KEYS.PROGRESS);
-  expect(repaired.data?.version).toBe(2);
-  expect(repaired.data?.campaignProgress?.flow?.formatVersion).toBe(2);
-  expect(repaired.unrelated).toBe('preserve-me');
+    }),
+    STORAGE_KEYS.PROGRESS
+  );
+  expect(recoveredRaw).toEqual({ primary: '{malformed', backup, unrelated: 'preserve-me' });
 });

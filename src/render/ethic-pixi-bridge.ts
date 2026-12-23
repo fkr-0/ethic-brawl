@@ -58,11 +58,18 @@ export async function createEthicPixiBridge(
     autoRender: false,
   });
   const floorTextures = new Map<string, Texture>();
-  await Promise.all(
-    STORY_STAGE_TILE_URLS.map(async (url) => {
-      floorTextures.set(url, await Assets.load<Texture>(url));
-    })
-  );
+  try {
+    await Promise.all(
+      STORY_STAGE_TILE_URLS.map(async (url) => {
+        floorTextures.set(url, await Assets.load<Texture>(url));
+      })
+    );
+  } catch (error) {
+    // A failed texture load must not leave a mounted, half-initialized bridge
+    // behind when the loader returns to Canvas2D.
+    runtime.destroy(true);
+    throw error;
+  }
   const nativeScenery = createEthicPixiScenery({
     backdrop: runtime.layer('backdrop'),
     worldBack: runtime.layer('world-back'),

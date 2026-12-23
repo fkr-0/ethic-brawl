@@ -18,6 +18,12 @@ export interface LegacyCompatibleVersionedStoreOptions<T> {
   now?: () => number;
   onCorruption?: (context: unknown) => void;
   parseLegacy: (raw: string) => T | null;
+  /** Recognizes payloads written by a newer release, with or without envelope. */
+  isNewerPayload?: (payload: unknown) => boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -48,8 +54,35 @@ export function createLegacyCompatibleVersionedStore<T>(
     });
 
   const store = makeStore(options.adapter);
+  const isFromNewerRelease = (raw: string | null): boolean => {
+    if (raw === null) return false;
+    try {
+      const value: unknown = JSON.parse(raw);
+      if (!isRecord(value)) return false;
+      if (typeof value.format !== 'number') return options.isNewerPayload?.(value) ?? false;
+      return (
+        value.format > 1 ||
+        (typeof value.version === 'number' && value.version > options.version) ||
+        (options.isNewerPayload?.(value.data) ?? false)
+      );
+    } catch {
+      return false;
+    }
+  };
+  /** Read every candidate without letting Runtime repair or migrate the disk. */
+  const loadDetached = () => {
+    const seed: Record<string, string> = {};
+    for (const key of [options.key, tempKey, backupKey]) {
+      const value = options.adapter.getItem(key);
+      if (value !== null) seed[key] = value;
+    }
+    return makeStore(createMemoryStorageAdapter(seed)).load();
+  };
   const load = () => {
     const raw = options.adapter.getItem(options.key);
+    if (isFromNewerRelease(raw)) {
+      return Object.freeze({ ...loadDetached(), legacyUpgraded: false });
+    }
     let legacyPrimary = false;
     if (raw !== null) {
       try {
@@ -62,16 +95,9 @@ export function createLegacyCompatibleVersionedStore<T>(
     if (result.source === 'default') {
       // Runtime repairs recovered candidates on read. If quota prevents that
       // repair, recover the readable data in memory without touching disk.
-      const seed: Record<string, string> = {};
-      for (const key of [options.key, tempKey, backupKey]) {
-        const value = options.adapter.getItem(key);
-        if (value !== null) seed[key] = value;
-      }
-      if (Object.keys(seed).length > 0) {
-        const fallback = makeStore(createMemoryStorageAdapter(seed)).load();
-        if (fallback.source !== 'default') {
-          return Object.freeze({ ...fallback, legacyUpgraded: false });
-        }
+      const fallback = loadDetached();
+      if (fallback.source !== 'default') {
+        return Object.freeze({ ...fallback, legacyUpgraded: false });
       }
     }
     const legacyUpgraded = legacyPrimary && result.source === 'primary' && result.migrated;
@@ -84,6 +110,11 @@ export function createLegacyCompatibleVersionedStore<T>(
 
   return Object.freeze({
     save(data: T, metadata?: Parameters<typeof store.save>[1]) {
+      // Damaged records are repaired, but a newer release's data is intact and
+      // merely unknown here: an older build must not replace it.
+      if (isFromNewerRelease(options.adapter.getItem(options.key))) {
+        throw new Error(`Refusing to overwrite ${options.key} written by a newer release`);
+      }
       // Repair a corrupt primary before saving so the last good backup is not
       // replaced by the damaged record. If repair cannot persist, fail closed.
       const result = load();

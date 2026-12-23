@@ -9,15 +9,15 @@ import type { E2EProbeSnapshot } from '@/app/e2e-probe';
 import { loadAppSettings, saveAppSettings } from '@/app/settings-persistence';
 import { resolveFightPresentationPolicy } from '@/app/presentation-policy';
 import { createInputManager, createSceneManager, type SceneName } from '@/core';
+import { getFighterAnimationSnapshot } from '@/render/renderer';
 import {
-  getFighterAnimationSnapshot,
   getGraphicsBackendStatus,
-  loadEthicPixiBridge,
   resolveFightGraphicsProfile,
   resolveFightStageEvent,
   resolveFightStageReaction,
-  type EthicPixiBridgeRuntimeStatus,
-} from '@/render';
+} from '@/render/fight-presentation';
+import { loadEthicPixiBridge } from '@/render/ethic-pixi-loader';
+import type { EthicPixiBridgeRuntimeStatus } from '@/render/ethic-pixi-contract';
 import {
   getGridSpacing,
   getSpriteLoadReport,
@@ -30,7 +30,7 @@ import {
   setSpriteRendering,
   setSpriteScaleFactor,
   validateAllCharacterSprites,
-} from '@/render/sprites';
+} from '@/render/sprites/runtime';
 import { createEthicNoticeModel, drawEthicNotice } from '@/runtime/notices';
 import { ETHIC_UI } from '@/ui/arcade-ui';
 import {
@@ -115,7 +115,19 @@ async function main() {
     );
     const characterIds = [appState.pendingSelection.player1, appState.pendingSelection.player2];
     try {
-      await Promise.all(characterIds.map((characterId) => initializeCharacterSprites(characterId)));
+      const results = await Promise.allSettled(
+        characterIds.map((characterId) => initializeCharacterSprites(characterId))
+      );
+      // A missing lazy chunk must not strand the match on its loading screen.
+      // The sprite store records the failure; Canvas and Pixi already support
+      // procedural fighters when there is no animation map.
+      if (results.some((result) => result.status === 'rejected')) {
+        notices.push({
+          topic: 'sprites',
+          message: 'SPRITE LOADER UNAVAILABLE // PROCEDURAL FALLBACK',
+          kind: 'warning',
+        });
+      }
       spriteValidationReport = validateAllCharacterSprites();
     } finally {
       hideLoading();

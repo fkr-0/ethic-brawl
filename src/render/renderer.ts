@@ -24,7 +24,7 @@ import {
 } from './fight-presentation';
 import { createFighterAnimationView } from './fighter-animation-view';
 import { resolveSpritePoseFacingRight } from './sprite-facing';
-import type { AnimationClip, AttackPhase, CharacterAnimationMap } from './sprites';
+import type { AnimationClip, AttackPhase, CharacterAnimationMap } from './sprites/runtime';
 import {
   advanceFighterPose,
   canRenderSprites,
@@ -36,7 +36,7 @@ import {
   renderFighterSprite,
   resolveFighterPoseTransform,
   resolveFighterSpriteRenderScale,
-} from './sprites';
+} from './sprites/runtime';
 import { resolveHudGauge } from '@arcade/runtime/gameplay';
 import { collectAmbientEffectsForFighter, renderAmbientEffect, renderVisualEffect } from './vfx';
 

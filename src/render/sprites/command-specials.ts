@@ -4,7 +4,7 @@
 
 import type { PlayerInput } from '@/game';
 import { getCommandSpecialClip } from './character-anim-map';
-import { getCharacterAnimationMap } from './sprite-integration';
+import { getCharacterAnimationMap } from './sprite-store';
 
 /**
  * Command special pattern
