@@ -1,7 +1,7 @@
 // GENERATED FILE — DO NOT EDIT DIRECTLY.
 // Edit source/runtime/*.js.inc and run `pnpm source:build`.
 
-export const ARCADE_RUNTIME_VERSION = '1.13.0';
+export const ARCADE_RUNTIME_VERSION = '1.14.0';
 export const ARCADE_PIXI_RUNTIME_VERSION = ARCADE_RUNTIME_VERSION;
 
 export const DEFAULT_ARCADE_LAYERS = Object.freeze([
@@ -377,6 +377,100 @@ const DEFAULT_SNAPSHOT_PRECISION = 6;
 
 const ARCADE_SPRITE_DEFAULT_VERSION = '1.0.0';
 
+const ARCADE_SPRITE_METADATA_MAX_DEPTH = 32;
+const ARCADE_SPRITE_METADATA_MAX_NODES = 10000;
+
+// JSON metadata is deliberately plain and bounded. Check every descriptor before
+// reading it, so getters, sparse arrays and non-enumerable fields cannot bypass
+// the contract. Active ancestry detects cycles but allows reusable input values.
+function copyArcadeSpriteJsonMetadata(value, path, copy = false, state = { active: new Set(), count: 0 }, depth = 0) {
+  state.count += 1;
+  if (state.count > ARCADE_SPRITE_METADATA_MAX_NODES) {
+    throw new Error(`${path}: metadata exceeds ${ARCADE_SPRITE_METADATA_MAX_NODES} nodes`);
+  }
+  if (depth > ARCADE_SPRITE_METADATA_MAX_DEPTH) {
+    throw new Error(`${path}: metadata exceeds depth ${ARCADE_SPRITE_METADATA_MAX_DEPTH}`);
+  }
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error(`${path}: expected a finite JSON number`);
+    return value;
+  }
+  if (typeof value !== 'object') {
+    throw new Error(`${path}: unsupported JSON value type ${typeof value}`);
+  }
+  if (state.active.has(value)) throw new Error(`${path}: circular metadata reference`);
+  const array = Array.isArray(value);
+  const prototype = Object.getPrototypeOf(value);
+  if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) {
+    throw new Error(`${path}: unsupported object; expected a plain JSON object or array`);
+  }
+  if (array && value.length > ARCADE_SPRITE_METADATA_MAX_NODES) {
+    throw new Error(`${path}: metadata array exceeds ${ARCADE_SPRITE_METADATA_MAX_NODES} elements`);
+  }
+  state.active.add(value);
+  try {
+    const keys = Reflect.ownKeys(value);
+    if (array) {
+      if (keys.length !== value.length + 1 || !keys.includes('length')) {
+        throw new Error(`${path}: expected a dense JSON array without extra properties`);
+      }
+      const items = [];
+      for (let i = 0; i < value.length; i += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
+        const childPath = `${path}[${i}]`;
+        if (!descriptor) throw new Error(`${childPath}: missing array element`);
+        if (!('value' in descriptor)) throw new Error(`${childPath}: accessor properties are unsupported`);
+        if (!descriptor.enumerable) throw new Error(`${childPath}: non-enumerable properties are unsupported`);
+        const child = copyArcadeSpriteJsonMetadata(descriptor.value, childPath, copy, state, depth + 1);
+        if (copy) items.push(child);
+      }
+      return copy ? Object.freeze(items) : value;
+    }
+    const entries = [];
+    for (const key of keys) {
+      if (typeof key !== 'string') throw new Error(`${path}: symbol properties are unsupported`);
+      const childPath = /^[A-Za-z_$][\w$]*$/.test(key) ? `${path}.${key}` : `${path}[${JSON.stringify(key)}]`;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!('value' in descriptor)) throw new Error(`${childPath}: accessor properties are unsupported`);
+      if (!descriptor.enumerable) throw new Error(`${childPath}: non-enumerable properties are unsupported`);
+      const child = copyArcadeSpriteJsonMetadata(descriptor.value, childPath, copy, state, depth + 1);
+      if (copy) entries.push([key, child]);
+    }
+    return copy ? Object.freeze(Object.fromEntries(entries)) : value;
+  } finally {
+    state.active.delete(value);
+  }
+}
+
+function isArcadeSpriteJsonMetadata(value, path) {
+  try {
+    copyArcadeSpriteJsonMetadata(value, path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function assertArcadeSpriteManifestMetadata(manifest) {
+  const sheets = manifest?.sheets ?? manifest?.spriteSheets;
+  if (!Array.isArray(sheets)) return;
+  for (const [sheetIndex, sheet] of sheets.entries()) {
+    if (sheet === null || typeof sheet !== 'object' || Array.isArray(sheet)) continue;
+    const sheetPath = `sheets[${sheetIndex}]`;
+    if (sheet.source !== undefined) copyArcadeSpriteJsonMetadata(sheet.source, `${sheetPath}.source`);
+    if (sheet.animations === null || typeof sheet.animations !== 'object' || Array.isArray(sheet.animations)) continue;
+    for (const [name, animation] of Object.entries(sheet.animations)) {
+      if (animation === null || typeof animation !== 'object' || !Array.isArray(animation.events)) continue;
+      for (const [index, event] of animation.events.entries()) {
+        if (event && typeof event === 'object' && event.payload !== undefined) {
+          copyArcadeSpriteJsonMetadata(event.payload, `${sheetPath}.animations.${name}.events[${index}].payload`);
+        }
+      }
+    }
+  }
+}
+
 function isArcadeSpriteRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -445,6 +539,7 @@ function validateArcadeSpriteAnimation(value, totalFrames) {
   if (!isArcadeSpriteFiniteNumber(value.fps) || value.fps <= 0) return false;
 
   const frameCount = Number(value.frames);
+  if (value.order === undefined && totalFrames !== undefined && frameCount > totalFrames) return false;
   if (value.order !== undefined) {
     if (!Array.isArray(value.order) || value.order.length !== frameCount) return false;
     for (const frame of value.order) {
@@ -496,7 +591,7 @@ export function validateArcadeSpriteManifest(manifest) {
   if (!Array.isArray(sheets)) return false;
 
   const seenIds = new Set();
-  for (const sheet of sheets) {
+  for (const [sheetIndex, sheet] of sheets.entries()) {
     if (!isArcadeSpriteRecord(sheet)) return false;
     if (typeof sheet.id !== 'string' || sheet.id.length === 0 || seenIds.has(sheet.id)) return false;
     seenIds.add(sheet.id);
@@ -511,16 +606,24 @@ export function validateArcadeSpriteManifest(manifest) {
         || !isArcadeSpritePositiveInteger(sheet.grid.columns)
         || !isArcadeSpritePositiveInteger(sheet.grid.rows)) return false;
       totalGridFrames = sheet.grid.columns * sheet.grid.rows;
+      if (!Number.isSafeInteger(totalGridFrames)) return false;
     }
 
     if (!isArcadeSpriteRecord(sheet.animations) || Object.keys(sheet.animations).length === 0) return false;
-    for (const animation of Object.values(sheet.animations)) {
+    for (const [animationName, animation] of Object.entries(sheet.animations)) {
       const frameCount = isArcadeSpriteRecord(animation) && isArcadeSpritePositiveInteger(animation.frames)
         ? animation.frames
         : 0;
       if (!validateArcadeSpriteAnimation(animation, totalGridFrames ?? frameCount)) return false;
+      if (Array.isArray(animation.events)) {
+        for (const [index, event] of animation.events.entries()) {
+          if (event?.payload !== undefined
+            && !isArcadeSpriteJsonMetadata(event.payload, `sheets[${sheetIndex}].animations.${animationName}.events[${index}].payload`)) return false;
+        }
+      }
     }
-    if (sheet.source !== undefined && !isArcadeSpriteRecord(sheet.source)) return false;
+    if (sheet.source !== undefined && (!isArcadeSpriteRecord(sheet.source)
+      || !isArcadeSpriteJsonMetadata(sheet.source, `sheets[${sheetIndex}].source`))) return false;
   }
   return true;
 }
@@ -540,7 +643,7 @@ function freezeArcadeSpriteEvent(event) {
     frame: event.frame,
     kind: event.kind,
     ...(event.name === undefined ? {} : { name: event.name }),
-    ...(event.payload === undefined ? {} : { payload: Object.freeze({ ...event.payload }) }),
+    ...(event.payload === undefined ? {} : { payload: copyArcadeSpriteJsonMetadata(event.payload, 'event.payload', true) }),
   });
 }
 
@@ -579,12 +682,15 @@ function normalizeArcadeSpriteSheet(sheet) {
       ? {}
       : { grid: Object.freeze({ columns: sheet.grid.columns, rows: sheet.grid.rows }) }),
     animations: Object.freeze(animations),
-    ...(sheet.source === undefined ? {} : { source: Object.freeze({ ...sheet.source }) }),
+    ...(sheet.source === undefined ? {} : { source: copyArcadeSpriteJsonMetadata(sheet.source, 'sheet.source', true) }),
   });
 }
 
 export function normalizeArcadeSpriteManifest(manifest) {
-  if (!validateArcadeSpriteManifest(manifest)) throw new Error('Invalid arcade sprite manifest');
+  if (!validateArcadeSpriteManifest(manifest)) {
+    assertArcadeSpriteManifestMetadata(manifest);
+    throw new Error('Invalid arcade sprite manifest');
+  }
   const sheets = arcadeSpriteSourceSheets(manifest).map(normalizeArcadeSpriteSheet);
   return Object.freeze({
     version: String(manifest.version ?? manifest.schemaVersion ?? ARCADE_SPRITE_DEFAULT_VERSION),
@@ -1440,6 +1546,588 @@ export function drawArcadeSpriteContactSheetCanvas(context, entries, options = {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Sprite geometry audit: renderer-neutral frame/clip registration heuristics.
+//
+// Pure functions over RGBA pixels. Report objects deliberately use the
+// snake_case field names of the Ethic Brawl geometry-receipt schema so the
+// Python reference implementation (scripts/audit-sprite-frame-geometry.py) and
+// this one produce interchangeable receipts.
+// ---------------------------------------------------------------------------
+
+const ARCADE_SPRITE_AUDIT_GROUND_FRACTION = 0.18;
+const ARCADE_SPRITE_AUDIT_BODY_CENTER_TOP = 0.15;
+const ARCADE_SPRITE_AUDIT_BODY_CENTER_BOTTOM = 0.78;
+const ARCADE_SPRITE_AUDIT_GROUNDED_TOKENS = Object.freeze(['idle', 'guard', 'taunt', 'recovery', 'crouch', 'defense', 'block']);
+const ARCADE_SPRITE_AUDIT_LOCOMOTION_TOKENS = Object.freeze(['walk', 'run', 'dash', 'lane']);
+const ARCADE_SPRITE_AUDIT_ARC_TOKENS = Object.freeze(['jump', 'land', 'knockdown', 'get_up', 'getup', 'air']);
+const ARCADE_SPRITE_AUDIT_ATTACK_TOKENS = Object.freeze(['attack', 'punch', 'kick', 'special', 'super', 'throw', 'hit']);
+
+function arcadeSpriteAuditRound(value, digits) {
+  const factor = 10 ** digits;
+  const scaled = value * factor;
+  const floor = Math.floor(scaled);
+  const diff = scaled - floor;
+  let rounded;
+  if (Math.abs(diff - 0.5) < 1e-9) rounded = floor % 2 === 0 ? floor : floor + 1;
+  else rounded = Math.round(scaled);
+  const result = rounded / factor;
+  return Object.is(result, -0) ? 0 : result;
+}
+
+function arcadeSpriteAuditRoundHalfEven(value) {
+  return arcadeSpriteAuditRound(value, 0);
+}
+
+function arcadeSpriteAuditMedian(values) {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function arcadeSpriteAuditQuantile(values, q) {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const position = (sorted.length - 1) * q;
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+}
+
+function arcadeSpriteAuditSigned(value) {
+  // Matches Python's format(value, '+.1f'): ties round to even, sign survives zero.
+  const negative = value < 0 || Object.is(value, -0);
+  const fixed = Math.abs(arcadeSpriteAuditRound(Math.abs(value), 1)).toFixed(1);
+  return `${negative ? '-' : '+'}${fixed}`;
+}
+
+function arcadeSpriteAuditMask(pixels, alphaThreshold) {
+  const { data, width, height } = pixels;
+  const mask = new Uint8Array(width * height);
+  for (let index = 0; index < mask.length; index += 1) {
+    if ((data[index * 4 + 3] ?? 0) > alphaThreshold) mask[index] = 1;
+  }
+  return { mask, width, height };
+}
+
+function arcadeSpriteAuditMaskBounds(mask, width, height) {
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (!mask[y * width + x]) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+    }
+  }
+  if (right < 0) return [0, 0, 0, 0];
+  return [left, top, right - left + 1, bottom - top + 1];
+}
+
+function arcadeSpriteAuditComponents(mask, width, height) {
+  const seen = new Uint8Array(width * height);
+  const found = [];
+  const queue = new Int32Array(width * height);
+  for (let start = 0; start < mask.length; start += 1) {
+    if (!mask[start] || seen[start]) continue;
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = start;
+    seen[start] = 1;
+    let left = width;
+    let top = height;
+    let right = -1;
+    let bottom = -1;
+    let sumX = 0;
+    let sumY = 0;
+    while (head < tail) {
+      const position = queue[head++];
+      const y = (position / width) | 0;
+      const x = position - y * width;
+      sumX += x;
+      sumY += y;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+      if (y + 1 < height && mask[position + width] && !seen[position + width]) { seen[position + width] = 1; queue[tail++] = position + width; }
+      if (y > 0 && mask[position - width] && !seen[position - width]) { seen[position - width] = 1; queue[tail++] = position - width; }
+      if (x + 1 < width && mask[position + 1] && !seen[position + 1]) { seen[position + 1] = 1; queue[tail++] = position + 1; }
+      if (x > 0 && mask[position - 1] && !seen[position - 1]) { seen[position - 1] = 1; queue[tail++] = position - 1; }
+    }
+    const area = tail;
+    const boxWidth = right - left + 1;
+    const boxHeight = bottom - top + 1;
+    const rowCounts = new Int32Array(boxHeight);
+    const columnCounts = new Int32Array(boxWidth);
+    const positions = new Int32Array(area);
+    for (let index = 0; index < area; index += 1) {
+      const position = queue[index];
+      positions[index] = position;
+      const y = (position / width) | 0;
+      const x = position - y * width;
+      rowCounts[y - top] += 1;
+      columnCounts[x - left] += 1;
+    }
+    let horizontalRun = 0;
+    for (const count of rowCounts) if (count > horizontalRun) horizontalRun = count;
+    let verticalRun = 0;
+    for (const count of columnCounts) if (count > verticalRun) verticalRun = count;
+    const sides = [];
+    if (left === 0) sides.push('left');
+    if (right + 1 === width) sides.push('right');
+    if (top === 0) sides.push('top');
+    if (bottom + 1 === height) sides.push('bottom');
+    const horizontalRatio = horizontalRun / Math.max(1, width);
+    const verticalRatio = verticalRun / Math.max(1, height);
+    const thinHorizontal = boxHeight <= 6 && horizontalRatio >= 0.45;
+    const thinVertical = boxWidth <= 6 && verticalRatio >= 0.45;
+    found.push({
+      area,
+      bbox: [left, top, boxWidth, boxHeight],
+      centroid: [arcadeSpriteAuditRound(sumX / area, 4), arcadeSpriteAuditRound(sumY / area, 4)],
+      aspect_ratio: arcadeSpriteAuditRound(boxWidth / Math.max(1, boxHeight), 4),
+      border_contact: sides.length > 0,
+      border_sides: sides,
+      line_like: sides.length > 0 && (thinHorizontal || thinVertical),
+      horizontal_run_ratio: arcadeSpriteAuditRound(horizontalRatio, 4),
+      vertical_run_ratio: arcadeSpriteAuditRound(verticalRatio, 4),
+      positions,
+      firstPosition: start,
+    });
+  }
+  found.sort((a, b) => (b.area - a.area) || (a.bbox[1] - b.bbox[1]) || (a.bbox[0] - b.bbox[0]) || (a.firstPosition - b.firstPosition));
+  return found.map((component, index) => {
+    const { positions, firstPosition, ...rest } = component;
+    return { index, ...rest, _positions: positions };
+  });
+}
+
+function arcadeSpriteAuditComponentMask(component, size) {
+  const mask = new Uint8Array(size);
+  for (const position of component._positions) mask[position] = 1;
+  return mask;
+}
+
+function arcadeSpriteAuditBodyMask(components, width, height) {
+  const size = width * height;
+  let candidates = components.filter((component) => !component.line_like);
+  if (candidates.length === 0) candidates = [...components];
+  if (candidates.length === 0) return { index: -1, mask: new Uint8Array(size) };
+  let main = candidates[0];
+  for (const component of candidates) if (component.area > main.area) main = component;
+  const body = arcadeSpriteAuditComponentMask(main, size);
+  const [mainLeft, mainTop, mainWidth, mainHeight] = main.bbox;
+  const mainRight = mainLeft + mainWidth;
+  const mainBottom = mainTop + mainHeight;
+  const marginX = Math.max(18, Math.trunc(mainWidth * 0.65));
+  const marginY = Math.max(14, Math.trunc(mainHeight * 0.25));
+  const minArea = Math.max(4, Math.trunc(main.area * 0.006));
+  for (const component of candidates) {
+    if (component.index === main.index || component.area < minArea) continue;
+    const [left, top, boxWidth, boxHeight] = component.bbox;
+    const right = left + boxWidth;
+    const bottom = top + boxHeight;
+    if (right >= mainLeft - marginX && left <= mainRight + marginX && bottom >= mainTop - marginY && top <= mainBottom + marginY) {
+      for (const position of component._positions) body[position] = 1;
+    }
+  }
+  return { index: main.index, mask: body };
+}
+
+function arcadeSpriteAuditBodyMetrics(bodyMask, width, height) {
+  const ys = [];
+  const xs = [];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (bodyMask[y * width + x]) { ys.push(y); xs.push(x); }
+    }
+  }
+  if (xs.length === 0) return { center: [0, 0], height: 0, width: 0, ground: 0, feetX: 0 };
+  const top = arcadeSpriteAuditQuantile(ys, 0.01);
+  const bottom = arcadeSpriteAuditQuantile(ys, 0.995);
+  const left = arcadeSpriteAuditQuantile(xs, 0.01);
+  const right = arcadeSpriteAuditQuantile(xs, 0.99);
+  const bodyHeight = Math.max(1, bottom - top + 1);
+  const bodyWidth = Math.max(1, right - left + 1);
+  const centerTop = top + bodyHeight * ARCADE_SPRITE_AUDIT_BODY_CENTER_TOP;
+  const centerBottom = top + bodyHeight * ARCADE_SPRITE_AUDIT_BODY_CENTER_BOTTOM;
+  const bandX = [];
+  const bandY = [];
+  for (let index = 0; index < ys.length; index += 1) {
+    if (ys[index] >= centerTop && ys[index] <= centerBottom) { bandX.push(xs[index]); bandY.push(ys[index]); }
+  }
+  const centerX = arcadeSpriteAuditMedian(bandX.length ? bandX : xs);
+  const centerY = arcadeSpriteAuditMedian(bandY.length ? bandY : ys);
+  const lowerCutoff = bottom - bodyHeight * ARCADE_SPRITE_AUDIT_GROUND_FRACTION;
+  const lowerX = [];
+  for (let index = 0; index < ys.length; index += 1) if (ys[index] >= lowerCutoff) lowerX.push(xs[index]);
+  const feetX = lowerX.length ? arcadeSpriteAuditMedian(lowerX) : centerX;
+  return {
+    center: [arcadeSpriteAuditRound(centerX, 4), arcadeSpriteAuditRound(centerY, 4)],
+    height: arcadeSpriteAuditRound(bodyHeight, 4),
+    width: arcadeSpriteAuditRound(bodyWidth, 4),
+    ground: arcadeSpriteAuditRound(arcadeSpriteAuditQuantile(ys, 0.995), 4),
+    feetX: arcadeSpriteAuditRound(feetX, 4),
+  };
+}
+
+/**
+ * Measure one RGBA frame: connected components, probable body, ground line,
+ * feet centre, cell-edge contacts and detached edge residue.
+ * Returns a geometry record plus the (non-enumerable) alpha and body masks
+ * needed for registration and duplicate detection.
+ */
+export function analyzeArcadeSpriteFrameGeometry(pixels, options = {}) {
+  const width = pixels?.width;
+  const height = pixels?.height;
+  if (!(Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0)) {
+    throw new TypeError('analyzeArcadeSpriteFrameGeometry requires pixels with positive integer width and height');
+  }
+  if (!pixels.data || pixels.data.length < width * height * 4) {
+    throw new TypeError('analyzeArcadeSpriteFrameGeometry requires RGBA data for every pixel');
+  }
+  const alphaThreshold = options.alphaThreshold ?? 16;
+  const { mask } = arcadeSpriteAuditMask(pixels, alphaThreshold);
+  const components = arcadeSpriteAuditComponents(mask, width, height);
+  const body = arcadeSpriteAuditBodyMask(components, width, height);
+  const alphaBox = arcadeSpriteAuditMaskBounds(mask, width, height);
+  const bodyBox = arcadeSpriteAuditMaskBounds(body.mask, width, height);
+  const metrics = arcadeSpriteAuditBodyMetrics(body.mask, width, height);
+  const edgeContacts = [...new Set(
+    components.filter((component) => !component.line_like && component.area >= 4).flatMap((component) => component.border_sides),
+  )].sort();
+  const suspiciousLine = components.filter((component) => component.line_like).map((component) => component.index);
+  const suspiciousEdge = new Set(suspiciousLine);
+  const [bodyLeft, bodyTop, bodyBoxWidth, bodyBoxHeight] = bodyBox;
+  const bodyRight = bodyLeft + bodyBoxWidth;
+  const bodyBottom = bodyTop + bodyBoxHeight;
+  for (const component of components) {
+    if (component.index === body.index) continue;
+    const [left, top, boxWidth, boxHeight] = component.bbox;
+    const right = left + boxWidth;
+    const bottom = top + boxHeight;
+    // Large pieces are only suspicious when wholly below the body (next row's shoe).
+    const whollyBelowBody = top >= bodyBottom + 8;
+    if (component.area > 128 && !whollyBelowBody) continue;
+    const edgeDistance = Math.min(left, top, width - right, height - bottom);
+    const gapX = Math.max(bodyLeft - right, left - bodyRight, 0);
+    const gapY = Math.max(bodyTop - bottom, top - bodyBottom, 0);
+    if (edgeDistance <= 8 && Math.max(gapX, gapY) >= 8) suspiciousEdge.add(component.index);
+  }
+  let opaque = 0;
+  for (const value of mask) opaque += value;
+  const offset = options.offset ?? [0, 0];
+  const geometry = {
+    frame: options.frame ?? 0,
+    source_frame: options.sourceFrame ?? options.frame ?? 0,
+    current_offset: [Math.trunc(offset[0]), Math.trunc(offset[1])],
+    current_scale: Number(options.scale ?? 1),
+    alpha_bbox: alphaBox,
+    alpha_coverage: arcadeSpriteAuditRound(opaque / (width * height), 6),
+    component_count: components.length,
+    components: components.map(({ _positions, ...rest }) => rest),
+    probable_body_component: body.index,
+    body_bbox: bodyBox,
+    body_center: metrics.center,
+    body_height: metrics.height,
+    body_width: metrics.width,
+    ground_y: metrics.ground,
+    feet_center_x: metrics.feetX,
+    edge_contacts: edgeContacts,
+    suspicious_line_components: suspiciousLine,
+    suspicious_edge_components: [...suspiciousEdge].sort((a, b) => a - b),
+    duplicate_signal: {},
+  };
+  Object.defineProperty(geometry, 'alphaMask', { value: mask, enumerable: false });
+  Object.defineProperty(geometry, 'bodyMask', { value: body.mask, enumerable: false });
+  Object.defineProperty(geometry, 'size', { value: Object.freeze({ width, height }), enumerable: false });
+  return geometry;
+}
+
+function arcadeSpriteAuditIou(a, b) {
+  let intersection = 0;
+  let union = 0;
+  for (let index = 0; index < a.length; index += 1) {
+    const left = a[index];
+    const right = b[index];
+    if (left && right) intersection += 1;
+    if (left || right) union += 1;
+  }
+  return union === 0 ? 1 : intersection / union;
+}
+
+function arcadeSpriteAuditShiftedIou(from, to, width, height, dx, dy, fromCount) {
+  let intersection = 0;
+  let shiftedCount = 0;
+  for (let y = 0; y < height; y += 1) {
+    const targetY = y + dy;
+    if (targetY < 0 || targetY >= height) continue;
+    for (let x = 0; x < width; x += 1) {
+      if (!to[y * width + x]) continue;
+      const targetX = x + dx;
+      if (targetX < 0 || targetX >= width) continue;
+      shiftedCount += 1;
+      if (from[targetY * width + targetX]) intersection += 1;
+    }
+  }
+  const union = fromCount + shiftedCount - intersection;
+  return union === 0 ? 1 : intersection / union;
+}
+
+/** Estimate the best small translation between two adjacent frame bodies. */
+export function registerArcadeSpriteFrameGeometries(fromFrame, toFrame, options = {}) {
+  const searchRadius = options.searchRadius ?? 5;
+  const { width, height } = fromFrame.size;
+  const fromMask = fromFrame.bodyMask;
+  const toMask = toFrame.bodyMask;
+  let fromCount = 0;
+  for (const value of fromMask) fromCount += value;
+  const current = arcadeSpriteAuditIou(fromMask, toMask);
+  const clamp = (value) => Math.max(-32, Math.min(32, value));
+  const estimateX = clamp(arcadeSpriteAuditRoundHalfEven(fromFrame.body_center[0] - toFrame.body_center[0]));
+  const estimateY = clamp(arcadeSpriteAuditRoundHalfEven(fromFrame.body_center[1] - toFrame.body_center[1]));
+  let bestIou = current;
+  let bestX = 0;
+  let bestY = 0;
+  for (let dy = estimateY - searchRadius; dy <= estimateY + searchRadius; dy += 1) {
+    for (let dx = estimateX - searchRadius; dx <= estimateX + searchRadius; dx += 1) {
+      const candidate = arcadeSpriteAuditShiftedIou(fromMask, toMask, width, height, dx, dy, fromCount);
+      const better = candidate > bestIou + 1e-12;
+      const tied = Math.abs(candidate - bestIou) <= 1e-12
+        && (Math.abs(dx) + Math.abs(dy) < Math.abs(bestX) + Math.abs(bestY)
+          || (Math.abs(dx) + Math.abs(dy) === Math.abs(bestX) + Math.abs(bestY)
+            && (dy < bestY || (dy === bestY && dx < bestX))));
+      if (better || tied) { bestIou = candidate; bestX = dx; bestY = dy; }
+    }
+  }
+  return {
+    from_frame: fromFrame.frame,
+    to_frame: toFrame.frame,
+    current_iou: arcadeSpriteAuditRound(current, 6),
+    best_iou: arcadeSpriteAuditRound(bestIou, 6),
+    best_shift: [bestX, bestY],
+    gain: arcadeSpriteAuditRound(bestIou - current, 6),
+  };
+}
+
+/** Classify a clip name into grounded, locomotion, arc, attack or unknown. */
+export function classifyArcadeSpriteClip(name) {
+  const normalized = String(name).toLowerCase().replaceAll('-', '_');
+  const has = (tokens) => tokens.some((token) => normalized.includes(token));
+  if (has(ARCADE_SPRITE_AUDIT_ARC_TOKENS)) return 'arc';
+  if (has(ARCADE_SPRITE_AUDIT_LOCOMOTION_TOKENS)) return 'locomotion';
+  if (has(ARCADE_SPRITE_AUDIT_ATTACK_TOKENS)) return 'attack';
+  if (has(ARCADE_SPRITE_AUDIT_GROUNDED_TOKENS)) return 'grounded';
+  return 'unknown';
+}
+
+function arcadeSpriteAuditDeviation(values, value) {
+  const center = arcadeSpriteAuditMedian(values);
+  const iqr = Math.max(1, arcadeSpriteAuditQuantile(values, 0.75) - arcadeSpriteAuditQuantile(values, 0.25));
+  return { center, delta: value - center, iqr };
+}
+
+function arcadeSpriteAuditGroundedTarget(values, tolerance = 3) {
+  if (values.length === 0) return 0;
+  const clusters = [];
+  for (const value of [...values].sort((a, b) => a - b)) {
+    const last = clusters[clusters.length - 1];
+    if (last && Math.abs(value - arcadeSpriteAuditMedian(last)) <= tolerance) last.push(value);
+    else clusters.push([value]);
+  }
+  let winner = clusters[0];
+  for (const cluster of clusters) {
+    const better = cluster.length > winner.length
+      || (cluster.length === winner.length && arcadeSpriteAuditMedian(cluster) > arcadeSpriteAuditMedian(winner));
+    if (better) winner = cluster;
+  }
+  return arcadeSpriteAuditMedian(winner);
+}
+
+/**
+ * Per-clip anomaly report and conservative transform proposals.
+ * Only grounded clips receive safe automatic proposals; authored root motion in
+ * locomotion/arc/attack clips is reported but never rewritten.
+ */
+export function proposeArcadeSpriteClip(clipName, clipFrames, geometries, registrations = []) {
+  const semantics = classifyArcadeSpriteClip(clipName);
+  const frames = clipFrames.map((index) => geometries[index]);
+  const grounds = frames.map((frame) => frame.ground_y);
+  const centers = frames.map((frame) => frame.body_center[0]);
+  const heights = frames.map((frame) => frame.body_height);
+  const feet = frames.map((frame) => frame.feet_center_x);
+  const groundMedian = arcadeSpriteAuditMedian(grounds);
+  const targetGround = semantics === 'grounded' ? arcadeSpriteAuditGroundedTarget(grounds) : groundMedian;
+  const targetCenter = arcadeSpriteAuditMedian(centers);
+  const targetHeight = arcadeSpriteAuditMedian(heights);
+  const targetFeet = arcadeSpriteAuditMedian(feet);
+  const frameSet = new Set(clipFrames);
+  const transitionByTo = new Map();
+  for (const registration of registrations) {
+    if (frameSet.has(registration.from_frame) && frameSet.has(registration.to_frame)) {
+      transitionByTo.set(registration.to_frame, registration);
+    }
+  }
+  const proposals = frames.map((frame) => {
+    const reasons = [];
+    const ground = arcadeSpriteAuditDeviation(grounds, frame.ground_y);
+    const groundDelta = frame.ground_y - targetGround;
+    const center = arcadeSpriteAuditDeviation(centers, frame.body_center[0]);
+    const heightDev = arcadeSpriteAuditDeviation(heights, frame.body_height);
+    const feetDev = arcadeSpriteAuditDeviation(feet, frame.feet_center_x);
+    const registration = transitionByTo.get(frame.frame);
+    if (Math.abs(groundDelta) >= Math.max(3, ground.iqr * 1.5)) reasons.push(`ground discontinuity ${arcadeSpriteAuditSigned(groundDelta)}px vs clip median`);
+    if (Math.abs(center.delta) >= Math.max(4, center.iqr * 2)) reasons.push(`body-center discontinuity ${arcadeSpriteAuditSigned(center.delta)}px vs clip median`);
+    if (Math.abs(heightDev.delta) >= Math.max(7, heightDev.iqr * 2)) reasons.push(`body-height discontinuity ${arcadeSpriteAuditSigned(heightDev.delta)}px vs clip median`);
+    if (Math.abs(feetDev.delta) >= Math.max(5, feetDev.iqr * 2)) reasons.push(`feet-center discontinuity ${arcadeSpriteAuditSigned(feetDev.delta)}px vs clip median`);
+    if (frame.suspicious_edge_components.length) reasons.push(`${frame.suspicious_edge_components.length} suspicious detached/cell-edge component(s)`);
+    if (frame.edge_contacts.length) reasons.push(`body edge contact: ${frame.edge_contacts.join(',')}`);
+    if (registration && registration.gain >= 0.08) {
+      const sign = (value) => (value < 0 ? `${value}` : `+${value}`);
+      reasons.push(`temporal registration improves ${registration.gain.toFixed(3)} with shift (${sign(registration.best_shift[0])},${sign(registration.best_shift[1])})`);
+    }
+    let dx = 0;
+    let dy = 0;
+    let confidence = 0;
+    let disposition = 'review';
+    if (semantics === 'grounded') {
+      const groundCorrection = arcadeSpriteAuditRoundHalfEven(targetGround - frame.ground_y);
+      const centerCorrection = arcadeSpriteAuditRoundHalfEven(targetCenter - frame.body_center[0]);
+      if (Math.abs(groundCorrection) >= 2) { dy = groundCorrection; confidence += 0.58; }
+      if (Math.abs(centerCorrection) >= 3 && Math.abs(centerCorrection) <= 8) { dx = centerCorrection; confidence += 0.16; }
+      if (Math.abs(frame.body_height - targetHeight) <= 8) confidence += 0.12;
+      if (!frame.suspicious_edge_components.length && !frame.edge_contacts.length) confidence += 0.08;
+      if (registration && Math.abs(registration.best_shift[0]) <= 2) confidence += 0.06;
+      confidence = Math.min(0.98, confidence);
+      if (dx === 0 && dy === 0) disposition = 'keep';
+      else if (confidence >= 0.82 && Math.abs(dy) <= 8 && Math.abs(dx) <= 6) disposition = 'safe-proposal';
+    } else if (semantics === 'unknown') {
+      confidence = reasons.length ? 0.15 : 0;
+      disposition = reasons.length ? 'review' : 'keep';
+    } else {
+      confidence = reasons.length ? 0.2 : 0;
+      disposition = reasons.length ? 'review' : 'keep';
+    }
+    return {
+      frame: frame.frame,
+      current: { offset: frame.current_offset, scale: frame.current_scale },
+      metrics: {
+        ground_delta: arcadeSpriteAuditRound(groundDelta, 4),
+        body_center_delta: arcadeSpriteAuditRound(center.delta, 4),
+        body_height_delta: arcadeSpriteAuditRound(heightDev.delta, 4),
+        feet_center_delta: arcadeSpriteAuditRound(feetDev.delta, 4),
+        ground_iqr: arcadeSpriteAuditRound(ground.iqr, 4),
+        body_center_iqr: arcadeSpriteAuditRound(center.iqr, 4),
+        body_height_iqr: arcadeSpriteAuditRound(heightDev.iqr, 4),
+        feet_center_iqr: arcadeSpriteAuditRound(feetDev.iqr, 4),
+      },
+      proposed_delta: { x: dx, y: dy, scale: 1 },
+      proposed: { offset: [frame.current_offset[0] + dx, frame.current_offset[1] + dy], scale: frame.current_scale },
+      confidence: arcadeSpriteAuditRound(confidence, 4),
+      disposition,
+      reasons,
+    };
+  });
+  return {
+    clip: clipName,
+    semantics,
+    frames: [...clipFrames],
+    reference: {
+      ground_y_median: arcadeSpriteAuditRound(groundMedian, 4),
+      ground_y_target: arcadeSpriteAuditRound(targetGround, 4),
+      ground_target_policy: 'dominant <=3px root cluster; lower cell root wins ties for grounded clips',
+      body_center_x_median: arcadeSpriteAuditRound(targetCenter, 4),
+      body_height_median: arcadeSpriteAuditRound(targetHeight, 4),
+      feet_center_x_median: arcadeSpriteAuditRound(targetFeet, 4),
+    },
+    proposals,
+  };
+}
+
+/** Reduce every clip finding for one frame to a single audit state. */
+export function classifyArcadeSpriteFrameFindings(frame, clipReports) {
+  const findings = [];
+  for (const report of clipReports) {
+    for (const proposal of report.proposals) {
+      if (proposal.frame !== frame) continue;
+      findings.push({
+        clip: report.clip,
+        semantics: report.semantics,
+        disposition: proposal.disposition,
+        confidence: proposal.confidence,
+        reasons: proposal.reasons,
+        proposed_delta: proposal.proposed_delta,
+        proposed: proposal.proposed,
+      });
+    }
+  }
+  const dispositions = new Set(findings.map((item) => item.disposition));
+  let confidence = 0;
+  for (const item of findings) confidence = Math.max(confidence, item.confidence);
+  let reasons = [...new Set(findings.flatMap((item) => item.reasons))].sort();
+  let classification;
+  let status;
+  if (dispositions.has('review')) { classification = 'needs-review'; status = 'unresolved'; }
+  else if (dispositions.has('safe-proposal')) { classification = 'safe-proposal'; status = 'proposed'; }
+  else if (findings.length) { classification = 'clean-current'; status = 'accepted-current'; }
+  else { classification = 'unmapped'; status = 'unresolved'; reasons = ['frame is not referenced by any audited clip']; }
+  return { classification, status, confidence: arcadeSpriteAuditRound(confidence, 4), reasons, clip_findings: findings };
+}
+
+/**
+ * Audit one 16-style sheet: every frame is analysed once, clips are compared
+ * against their own medians, loop clips register their wrap transition, and
+ * every frame receives a classification.
+ *
+ * `frames` is an array of `{ pixels, offset?, scale?, sourceFrame? }` in sheet
+ * order; `clips` maps clip name to `{ frames: number[], mode?: 'loop' | 'once' }`.
+ */
+export function auditArcadeSpriteSheet(frames, clips, options = {}) {
+  const geometries = frames.map((entry, index) => analyzeArcadeSpriteFrameGeometry(entry.pixels, {
+    alphaThreshold: options.alphaThreshold,
+    frame: index,
+    sourceFrame: entry.sourceFrame ?? index,
+    offset: entry.offset,
+    scale: entry.scale,
+  }));
+  for (let index = 0; index < geometries.length; index += 1) {
+    let bestIndex = -1;
+    let bestIou = 0;
+    for (let other = 0; other < geometries.length; other += 1) {
+      if (other === index) continue;
+      const score = arcadeSpriteAuditIou(geometries[index].bodyMask, geometries[other].bodyMask);
+      if (score > bestIou) { bestIou = score; bestIndex = other; }
+    }
+    geometries[index].duplicate_signal = {
+      nearest_frame: bestIndex,
+      iou: arcadeSpriteAuditRound(bestIou, 6),
+      near_duplicate: bestIou >= 0.985,
+    };
+  }
+  const registrations = [];
+  const clipReports = [];
+  for (const [clipName, clip] of Object.entries(clips)) {
+    if (options.clip && clipName !== options.clip) continue;
+    const clipFrames = (clip.frames ?? []).map(Number);
+    if (clipFrames.length === 0) continue;
+    const pairs = clipFrames.slice(1).map((frame, index) => [clipFrames[index], frame]);
+    if (clip.mode === 'loop' && clipFrames.length > 1) pairs.push([clipFrames[clipFrames.length - 1], clipFrames[0]]);
+    const clipRegistrations = pairs.map(([from, to]) => registerArcadeSpriteFrameGeometries(geometries[from], geometries[to], options));
+    registrations.push(...clipRegistrations);
+    clipReports.push(proposeArcadeSpriteClip(clipName, clipFrames, geometries, clipRegistrations));
+  }
+  const frameRecords = geometries.map((geometry) => ({
+    ...geometry,
+    audit: classifyArcadeSpriteFrameFindings(geometry.frame, clipReports),
+  }));
+  return { frames: frameRecords, clips: clipReports, registrations };
+}
 function normalizeSnapshotNumber(value, precision) {
   if (!Number.isFinite(value)) return 0;
   const scale = 10 ** precision;
@@ -5307,7 +5995,11 @@ export function createArcadePixiSpriteBank(options = {}) {
     : 'arcade-sprite';
   const aliases = new Map(index.ids.map((sheetId) => [sheetId, `${aliasPrefix}:${sheetId}`]));
   const frameTextures = new Map();
+  // Addresses belong to an animation's local frame, not the shared texture.
+  // Normalized manifest geometry is immutable for this bank's lifetime.
+  const frameBindings = new Map();
   let loaded = false;
+  let loading = null;
   let destroyed = false;
 
   const assertUsable = () => invariant(!destroyed, 'Pixi sprite bank is destroyed');
@@ -5324,7 +6016,28 @@ export function createArcadePixiSpriteBank(options = {}) {
   const binding = (sheetId, animationName, frameIndex = 0) => {
     assertUsable();
     invariant(loaded, 'Pixi sprite bank must be loaded before resolving frames');
-    const address = resolveArcadeSpriteFrame(sheet(sheetId), animationName, frameIndex);
+    const resolvedSheet = sheet(sheetId);
+    const animation = resolvedSheet.animations[animationName];
+    const localFrame = animation && Math.max(0, Math.floor(finiteNumber(frameIndex, 0))) % animation.frames;
+    // Keep distinct clip-local metadata even when several clips share a texture.
+    const cacheable = typeof animationName === 'string' && Number.isInteger(localFrame);
+    let clipFrames;
+    if (cacheable) {
+      let sheetFrames = frameBindings.get(sheetId);
+      if (!sheetFrames) {
+        sheetFrames = new Map();
+        frameBindings.set(sheetId, sheetFrames);
+      }
+      clipFrames = sheetFrames.get(animationName);
+      if (!clipFrames) {
+        clipFrames = new Map();
+        sheetFrames.set(animationName, clipFrames);
+      }
+      const cached = clipFrames.get(localFrame);
+      // Preserve the fresh public binding and address identities.
+      if (cached) return Object.freeze({ texture: cached.texture, address: Object.freeze({ ...cached.address }) });
+    }
+    const address = resolveArcadeSpriteFrame(resolvedSheet, animationName, frameIndex);
     invariant(address, `unknown sprite animation "${sheetId}:${animationName}"`);
     const key = arcadePixiSpriteFrameKey(address);
     let texture = frameTextures.get(key);
@@ -5343,7 +6056,16 @@ export function createArcadePixiSpriteBank(options = {}) {
       });
       frameTextures.set(key, texture);
     }
-    return Object.freeze({ texture, address });
+    const resolved = Object.freeze({ texture, address });
+    clipFrames?.set(localFrame, resolved);
+    return resolved;
+  };
+
+  const unloadAliases = async () => {
+    const results = await Promise.allSettled(index.ids.map(async (sheetId) => {
+      await runtime.unloadTexture?.(aliases.get(sheetId));
+    }));
+    return results.filter((result) => result.status === 'rejected').map((result) => result.reason);
   };
 
   const bank = {
@@ -5356,12 +6078,31 @@ export function createArcadePixiSpriteBank(options = {}) {
     async load() {
       assertUsable();
       if (loaded) return bank;
-      await Promise.all(index.ids.map(async (sheetId) => {
-        const spriteSheet = sheet(sheetId);
-        await runtime.loadTexture(aliases.get(sheetId), spriteSheet.file);
-      }));
-      loaded = true;
-      return bank;
+      if (loading) return loading;
+      // Publish the in-flight operation before invoking injected loaders.
+      const operation = Promise.resolve().then(async () => {
+        assertUsable();
+        const results = await Promise.allSettled(index.ids.map(async (sheetId) => {
+          const spriteSheet = sheet(sheetId);
+          await runtime.loadTexture(aliases.get(sheetId), spriteSheet.file);
+        }));
+        const errors = results.filter((result) => result.status === 'rejected').map((result) => result.reason);
+        if (destroyed) {
+          errors.push(new Error('Pixi sprite bank is destroyed'));
+        } else if (errors.length > 0) {
+          errors.push(...await unloadAliases());
+        }
+        if (errors.length === 1) throw errors[0];
+        if (errors.length > 1) throw new AggregateError(errors, 'Pixi sprite bank load failed');
+        loaded = true;
+        return bank;
+      });
+      loading = operation;
+      try {
+        return await operation;
+      } finally {
+        if (loading === operation) loading = null;
+      }
     },
     frame(sheetId, animationName, frameIndex = 0) {
       return binding(sheetId, animationName, frameIndex);
@@ -5383,11 +6124,28 @@ export function createArcadePixiSpriteBank(options = {}) {
       if (destroyed) return false;
       destroyed = true;
       loaded = false;
-      for (const texture of frameTextures.values()) texture.destroy?.(false);
-      frameTextures.clear();
-      if (destroyOptions.unload !== false) {
-        await Promise.all(index.ids.map((sheetId) => runtime.unloadTexture?.(aliases.get(sheetId))));
+      // A late texture fill must settle before unloading its alias. The load
+      // caller observes its own failure; destroy owns terminal cleanup.
+      if (loading) {
+        try {
+          await loading;
+        } catch {
+          // A destroyed bank can no longer become loaded.
+        }
       }
+      const errors = [];
+      for (const texture of frameTextures.values()) {
+        try {
+          texture.destroy?.(false);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+      frameTextures.clear();
+      frameBindings.clear();
+      if (destroyOptions.unload !== false) errors.push(...await unloadAliases());
+      if (errors.length === 1) throw errors[0];
+      if (errors.length > 1) throw new AggregateError(errors, 'Pixi sprite bank cleanup failed');
       return true;
     },
   };
@@ -6387,7 +7145,10 @@ export function createFixedStepLoop(options) {
     fpsTimestamp: 0,
     droppedTime: 0,
   };
-  let frameId = null;
+  // A token identifies the one outstanding RAF for the current run. Invalidated
+  // callbacks from a prior stop/restart must never schedule another frame.
+  let scheduledFrame = null;
+  let generation = 0;
 
   const advance = (elapsed) => {
     const clamped = Math.max(0, Math.min(maxFrame, finite(elapsed, 0)));
@@ -6408,33 +7169,77 @@ export function createFixedStepLoop(options) {
     return { updates, alpha };
   };
 
-  const tick = (timestamp) => {
-    if (!state.running) return;
-    const elapsed = (timestamp - state.lastTimestamp) * unitScale;
-    state.lastTimestamp = timestamp;
-    state.fpsFrames += 1;
-    if (timestamp - state.fpsTimestamp >= 1000) {
-      state.fps = state.fpsFrames;
-      state.fpsFrames = 0;
-      state.fpsTimestamp = timestamp;
+  const stopLoop = () => {
+    state.running = false;
+    generation += 1;
+    const pending = scheduledFrame;
+    scheduledFrame = null;
+    if (pending?.id != null) cancelFrame?.(pending.id);
+  };
+
+  const schedule = (runGeneration) => {
+    if (!state.running || runGeneration !== generation || scheduledFrame) return;
+    const pending = { id: null };
+    scheduledFrame = pending;
+    try {
+      const id = requestFrame((timestamp) => {
+        if (!state.running || runGeneration !== generation || scheduledFrame !== pending) return;
+        scheduledFrame = null;
+        try {
+          const elapsed = (timestamp - state.lastTimestamp) * unitScale;
+          state.lastTimestamp = timestamp;
+          state.fpsFrames += 1;
+          if (timestamp - state.fpsTimestamp >= 1000) {
+            state.fps = state.fpsFrames;
+            state.fpsFrames = 0;
+            state.fpsTimestamp = timestamp;
+          }
+          advance(elapsed);
+          schedule(runGeneration);
+        } catch (error) {
+          // An update may explicitly stop and restart the loop. A failure in
+          // its old callback must not tear down that newer generation.
+          if (runGeneration === generation) {
+            try {
+              stopLoop();
+            } catch (cleanupError) {
+              throw new AggregateError([error, cleanupError], 'fixed-step loop failed and cancellation failed');
+            }
+          }
+          throw error;
+        }
+      });
+      // requestFrame is normally asynchronous, but a test adapter may invoke
+      // its callback synchronously and replace the token before returning.
+      if (scheduledFrame === pending) pending.id = id ?? null;
+    } catch (error) {
+      if (scheduledFrame === pending) scheduledFrame = null;
+      throw error;
     }
-    advance(elapsed);
-    frameId = requestFrame?.(tick) ?? null;
   };
 
   return {
     start() {
       if (state.running) return;
       coreInvariant(typeof requestFrame === 'function', 'requestAnimationFrame is unavailable');
+      const timestamp = now();
       state.running = true;
-      state.lastTimestamp = now();
+      state.lastTimestamp = timestamp;
       state.fpsTimestamp = state.lastTimestamp;
-      frameId = requestFrame(tick);
+      const runGeneration = ++generation;
+      try {
+        schedule(runGeneration);
+      } catch (error) {
+        try {
+          stopLoop();
+        } catch (cleanupError) {
+          throw new AggregateError([error, cleanupError], 'fixed-step loop start and cancellation failed');
+        }
+        throw error;
+      }
     },
     stop() {
-      state.running = false;
-      if (frameId !== null && cancelFrame) cancelFrame(frameId);
-      frameId = null;
+      stopLoop();
     },
     pause() {
       state.paused = true;
@@ -7151,6 +7956,11 @@ export function createTouchGestureDevice(options = {}) {
     if (destroyed || normalizePointerType(event.pointerType) !== 'touch') return;
     const p = point(event);
     active.set(p.pointerId, { ...p, startX: p.x, startY: p.y, startAt: p.at });
+    if (active.size > 1) {
+      // A multi-touch sequence must not also produce single-finger tap/swipe actions.
+      for (const touch of active.values()) touch.multiTouch = true;
+      lastTap = null;
+    }
     updatePinch();
     if (preventDefault) event.preventDefault?.();
   };
@@ -7171,7 +7981,7 @@ export function createTouchGestureDevice(options = {}) {
     const end = point(event);
     active.delete(pointerId);
     updatePinch();
-    if (!cancelled) {
+    if (!cancelled && !start.multiTouch) {
       const dx = end.x - start.startX;
       const dy = end.y - start.startY;
       const distance = Math.hypot(dx, dy);
@@ -7201,10 +8011,12 @@ export function createTouchGestureDevice(options = {}) {
   target.addEventListener('pointermove', onMove);
   target.addEventListener('pointerup', onUp);
   target.addEventListener('pointercancel', onCancel);
+  target.addEventListener('lostpointercapture', onCancel);
 
   const device = {
     advance() {
       for (const touch of active.values()) {
+        if (touch.multiTouch) continue;
         const distance = Math.hypot(touch.x - touch.startX, touch.y - touch.startY);
         const duration = Math.max(0, now() - touch.startAt);
         if (!touch.longPressEmitted && distance <= moveTolerance && duration >= longPressDuration) {
@@ -7232,7 +8044,7 @@ export function createTouchGestureDevice(options = {}) {
       const event = current.findLast?.((candidate) => candidate.gesture === binding.gesture)
         ?? [...current].reverse().find((candidate) => candidate.gesture === binding.gesture);
       if (binding.gesture === 'long-press') {
-        const heldTouch = [...active.values()].find((touch) => touch.longPressEmitted);
+        const heldTouch = [...active.values()].find((touch) => touch.longPressEmitted && !touch.multiTouch);
         if (heldTouch) {
           return Object.freeze({
             held: true,
@@ -7262,6 +8074,7 @@ export function createTouchGestureDevice(options = {}) {
       target.removeEventListener('pointermove', onMove);
       target.removeEventListener('pointerup', onUp);
       target.removeEventListener('pointercancel', onCancel);
+      target.removeEventListener('lostpointercapture', onCancel);
       device.reset();
     },
   };
@@ -7288,9 +8101,11 @@ export function createVirtualTouchControls(options = {}) {
   const enabled = options.enabled ?? (options.autoHideDesktop === false || defaultTouchCapability());
   const scheme = options.scheme ?? {};
   const actionStates = new Map();
+  const activeButtonPointers = new Map();
   const pendingPressed = new Set();
   const pendingReleased = new Set();
   const listeners = [];
+  let resetJoystick = () => {};
   const overlay = documentTarget.createElement('div');
   overlay.className = options.className ?? 'arcade-touch-controls';
   if (overlay.dataset) overlay.dataset.arcadeTouchControls = '';
@@ -7317,17 +8132,27 @@ export function createVirtualTouchControls(options = {}) {
     element.textContent = button.text ?? button.label ?? action;
     element.style.cssText = `pointer-events:auto;touch-action:none;min-width:${button.size ?? 56}px;min-height:${button.size ?? 56}px`;
     bind(element, 'pointerdown', (event) => {
+      if (overlay.hidden) return;
       if (normalizePointerType(event.pointerType) !== 'touch' && options.acceptPointer !== true) return;
+      const pointerId = Math.floor(finite(event.pointerId, 0));
+      const pointers = activeButtonPointers.get(action) ?? new Set();
+      pointers.add(pointerId);
+      activeButtonPointers.set(action, pointers);
       element.setPointerCapture?.(event.pointerId);
       setState(action, true, 1);
       event.preventDefault?.();
     });
     const release = (event) => {
-      setState(action, false, 0);
+      const pointerId = Math.floor(finite(event.pointerId, 0));
+      const pointers = activeButtonPointers.get(action);
+      if (!pointers?.delete(pointerId)) return;
+      if (pointers.size === 0) activeButtonPointers.delete(action);
+      setState(action, pointers.size > 0, pointers.size > 0 ? 1 : 0);
       event.preventDefault?.();
     };
     bind(element, 'pointerup', release);
     bind(element, 'pointercancel', release);
+    bind(element, 'lostpointercapture', release);
     overlay.appendChild(element);
   }
   if (scheme.joystick) {
@@ -7349,6 +8174,7 @@ export function createVirtualTouchControls(options = {}) {
       options.onJoystick?.({ x: Math.abs(dx) < deadzone ? 0 : dx, y: Math.abs(dy) < deadzone ? 0 : dy });
     };
     bind(joystick, 'pointerdown', (event) => {
+      if (overlay.hidden || origin) return;
       if (normalizePointerType(event.pointerType) !== 'touch' && options.acceptPointer !== true) return;
       origin = { x: finite(event.clientX, 0), y: finite(event.clientY, 0), pointerId: event.pointerId };
       joystick.setPointerCapture?.(event.pointerId);
@@ -7368,6 +8194,12 @@ export function createVirtualTouchControls(options = {}) {
     };
     bind(joystick, 'pointerup', releaseJoystick);
     bind(joystick, 'pointercancel', releaseJoystick);
+    bind(joystick, 'lostpointercapture', releaseJoystick);
+    resetJoystick = () => {
+      if (!origin) return;
+      origin = null;
+      options.onJoystick?.({ x: 0, y: 0 });
+    };
     overlay.appendChild(joystick);
   }
   root.appendChild(overlay);
@@ -7404,13 +8236,17 @@ export function createVirtualTouchControls(options = {}) {
     },
     setVisible(visible) {
       overlay.hidden = !visible;
+      // Hidden controls cannot receive the matching pointerup; drop all held state.
+      if (!visible) device.reset();
     },
     reset() {
       actionStates.clear();
+      activeButtonPointers.clear();
       pendingPressed.clear();
       pendingReleased.clear();
       pressed.clear();
       released.clear();
+      resetJoystick();
     },
     destroy() {
       for (const [element, type, handler] of listeners) element.removeEventListener(type, handler);
@@ -7429,6 +8265,8 @@ export function createMobileViewportController(options = {}) {
   const manageMeta = options.manageMeta !== false;
   let createdMeta = false;
   let meta = null;
+  let previousMetaContent = null;
+  let previousMetaHadContent = false;
   if (manageMeta && documentTarget?.querySelector && documentTarget?.createElement) {
     meta = documentTarget.querySelector('meta[name="viewport"]');
     if (!meta) {
@@ -7436,8 +8274,14 @@ export function createMobileViewportController(options = {}) {
       meta.setAttribute('name', 'viewport');
       documentTarget.head?.appendChild?.(meta);
       createdMeta = true;
+    } else {
+      const attributeValue = meta.getAttribute?.('content')
+        ?? meta.attributes?.get?.('content')
+        ?? meta.attributes?.content;
+      previousMetaHadContent = attributeValue !== undefined && attributeValue !== null;
+      previousMetaContent = previousMetaHadContent ? String(attributeValue) : null;
     }
-    meta.setAttribute('content', options.viewportContent ?? 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
+    meta.setAttribute('content', options.viewportContent ?? 'width=device-width,initial-scale=1,viewport-fit=cover');
   }
   const previousOverscroll = root?.style?.overscrollBehavior;
   const previousTouchAction = target?.style?.touchAction;
@@ -7469,8 +8313,11 @@ export function createMobileViewportController(options = {}) {
     refresh: measure,
     applyCanvas(canvas, logicalWidth = snapshot.width, logicalHeight = snapshot.height) {
       const ratio = snapshot.pixelRatio;
-      canvas.width = Math.max(1, Math.round(logicalWidth * ratio));
-      canvas.height = Math.max(1, Math.round(logicalHeight * ratio));
+      const width = Math.max(1, Math.round(logicalWidth * ratio));
+      const height = Math.max(1, Math.round(logicalHeight * ratio));
+      // Even assigning the current size clears a Canvas2D backing store.
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       if (canvas.style) {
         canvas.style.width = `${logicalWidth}px`;
         canvas.style.height = `${logicalHeight}px`;
@@ -7491,7 +8338,12 @@ export function createMobileViewportController(options = {}) {
       windowTarget?.removeEventListener?.('resize', onResize);
       windowTarget?.visualViewport?.removeEventListener?.('resize', onResize);
       windowTarget?.screen?.orientation?.removeEventListener?.('change', onResize);
-      if (createdMeta) meta?.remove?.();
+      if (createdMeta) {
+        meta?.remove?.();
+      } else if (meta) {
+        if (previousMetaHadContent) meta.setAttribute?.('content', previousMetaContent);
+        else meta.removeAttribute?.('content');
+      }
       if (root?.style) root.style.overscrollBehavior = previousOverscroll ?? '';
       if (target?.style && options.touchAction) target.style.touchAction = previousTouchAction ?? '';
     },
@@ -7501,13 +8353,24 @@ export function createMobileViewportController(options = {}) {
 export function createSceneStack(options = {}) {
   const stack = [];
   const context = options.context;
-  return {
-    push(scene) {
-      coreInvariant(scene && typeof scene.name === 'string', 'scene must have a name');
-      stack.push(scene);
+  const pushScene = (scene) => {
+    coreInvariant(scene && typeof scene.name === 'string', 'scene must have a name');
+    stack.push(scene);
+    try {
       scene.onEnter?.(context);
-      return scene;
-    },
+    } catch (error) {
+      stack.pop();
+      try {
+        scene.onExit?.();
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], 'scene stack entry and cleanup failed');
+      }
+      throw error;
+    }
+    return scene;
+  };
+  return {
+    push: pushScene,
     pop() {
       const scene = stack.pop();
       scene?.onExit?.();
@@ -7516,9 +8379,7 @@ export function createSceneStack(options = {}) {
     replace(scene) {
       const previous = stack.pop();
       previous?.onExit?.();
-      stack.push(scene);
-      scene.onEnter?.(context);
-      return scene;
+      return pushScene(scene);
     },
     clear() {
       while (stack.length) stack.pop()?.onExit?.();
@@ -7554,6 +8415,7 @@ export function createTransitionSceneManager(options) {
       renderContext = context;
     },
     async start() {
+      if (transitioning) return false;
       if (current) return true;
       return manager.transitionTo(options.initialScene);
     },
@@ -7567,10 +8429,24 @@ export function createTransitionSceneManager(options) {
       const next = sceneMap.get(target);
       transitioning = true;
       try {
-        await current?.exit?.();
+        const previous = current;
+        // exit() can partially tear down a scene before rejecting. Do not
+        // silently resurrect it or publish a scene whose enter() has failed.
+        current = null;
+        params = undefined;
+        await previous?.exit?.();
+        try {
+          await next.enter?.(nextParams);
+        } catch (error) {
+          try {
+            await next.exit?.();
+          } catch (cleanupError) {
+            throw new AggregateError([error, cleanupError], `scene ${String(target)} entry and cleanup failed`);
+          }
+          throw error;
+        }
         current = next;
         params = nextParams;
-        await current.enter?.(nextParams);
         return true;
       } finally {
         transitioning = false;
@@ -7592,13 +8468,20 @@ export function createLifecycleController(options = {}) {
   const documentTarget = options.documentTarget ?? globalThis.document;
   const windowTarget = options.windowTarget ?? globalThis.window;
   if (!documentTarget || !windowTarget) return { destroy() {} };
+  let suspended = false;
+  let resumeLoop = false;
   const onVisibility = () => {
     if (documentTarget.hidden) {
-      options.loop?.pause?.();
+      if (suspended) return;
+      suspended = true;
+      resumeLoop = !options.loop?.isPaused?.();
+      if (resumeLoop) options.loop?.pause?.();
       options.input?.reset?.();
       options.onSuspend?.('hidden');
-    } else {
-      options.loop?.resume?.();
+    } else if (suspended) {
+      suspended = false;
+      if (resumeLoop) options.loop?.resume?.();
+      resumeLoop = false;
       options.onResume?.('visible');
     }
   };
@@ -7641,6 +8524,22 @@ export function createArcadeRuntimeHost(options = {}) {
   let destroying = false;
   let state = 'idle';
   let tick = 0;
+  let startingOrResuming = false;
+  let stopping = false;
+  let lifecycleRevision = 0;
+
+  const failLifecycle = (error) => {
+    // A failed loop operation or synchronous observer may leave the scheduler
+    // partly started. Fail closed and attempt cleanup without hiding the cause.
+    state = 'error';
+    lifecycleRevision += 1;
+    try {
+      options.loop?.stop?.();
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'arcade host transition and cleanup failed');
+    }
+    throw error;
+  };
 
   const host = {
     version: ARCADE_RUNTIME_VERSION,
@@ -7669,31 +8568,73 @@ export function createArcadeRuntimeHost(options = {}) {
     },
     start(reason = 'start') {
       coreInvariant(!destroyed && !destroying, 'arcade host is destroyed');
-      if (state === 'running') return false;
-      state = 'running';
-      options.loop?.start?.();
-      events.emit('host:start', Object.freeze({ reason, host }));
-      return true;
+      if (state === 'running' || startingOrResuming) return false;
+      startingOrResuming = true;
+      try {
+        const revision = lifecycleRevision;
+        if (state === 'paused' && options.loop?.resume) options.loop.resume();
+        else options.loop?.start?.();
+        if (revision !== lifecycleRevision) return false;
+        state = 'running';
+        lifecycleRevision += 1;
+        events.emit('host:start', Object.freeze({ reason, host }));
+        return true;
+      } catch (error) {
+        failLifecycle(error);
+      } finally {
+        startingOrResuming = false;
+      }
     },
     pause(reason = 'pause') {
       if (destroyed || destroying || state === 'paused') return false;
-      state = 'paused';
-      options.loop?.pause?.();
-      events.emit('host:pause', Object.freeze({ reason, host }));
-      return true;
+      try {
+        const revision = lifecycleRevision;
+        options.loop?.pause?.();
+        if (revision !== lifecycleRevision) return false;
+        state = 'paused';
+        lifecycleRevision += 1;
+        events.emit('host:pause', Object.freeze({ reason, host }));
+        return true;
+      } catch (error) {
+        failLifecycle(error);
+      }
     },
     resume(reason = 'resume') {
       coreInvariant(!destroyed && !destroying, 'arcade host is destroyed');
-      if (state === 'running') return false;
-      state = 'running';
-      options.loop?.resume?.();
-      events.emit('host:resume', Object.freeze({ reason, host }));
-      return true;
+      if (state === 'running' || startingOrResuming) return false;
+      startingOrResuming = true;
+      try {
+        const revision = lifecycleRevision;
+        // After stop/error the loop may have no RAF; resume() alone cannot
+        // create one. Restart it instead, retaining resume for paused loops.
+        if (state === 'paused') options.loop?.resume?.();
+        else options.loop?.start?.();
+        if (revision !== lifecycleRevision) return false;
+        state = 'running';
+        lifecycleRevision += 1;
+        events.emit('host:resume', Object.freeze({ reason, host }));
+        return true;
+      } catch (error) {
+        failLifecycle(error);
+      } finally {
+        startingOrResuming = false;
+      }
     },
     stop(reason = 'stop') {
-      if (destroyed || state === 'stopped') return false;
+      if (destroyed || state === 'stopped' || stopping) return false;
+      stopping = true;
+      try {
+        options.loop?.stop?.();
+      } catch (error) {
+        state = 'error';
+        lifecycleRevision += 1;
+        throw error;
+      } finally {
+        stopping = false;
+      }
+      if (destroyed) return false;
       state = 'stopped';
-      options.loop?.stop?.();
+      lifecycleRevision += 1;
       events.emit('host:stop', Object.freeze({ reason, host }));
       return true;
     },
@@ -7752,6 +8693,7 @@ export function createArcadeRuntimeHost(options = {}) {
         errors.push(error);
       }
       state = 'destroyed';
+      lifecycleRevision += 1;
       destroying = false;
       if (errors.length === 1) throw errors[0];
       if (errors.length > 1) throw new AggregateError(errors, 'arcade host cleanup failed');
@@ -8283,12 +9225,21 @@ function selectManifestAssets(normalized, options = {}) {
   for (const asset of normalized.assets) {
     if (asset.groups.some((group) => groups.has(group))) selected.add(asset.id);
   }
+  // Selection and traversal are distinct: a selected root can still have
+  // undiscovered descendants. The manifest has already been cycle-checked.
+  const expanded = new Set();
   const includeDependencies = (id) => {
+    if (expanded.has(id)) return;
     const asset = normalized.byId.get(id);
     coreInvariant(asset, `unknown asset id: ${id}`);
-    for (const dependency of [...asset.dependencies, ...(asset.fallbackId ? [asset.fallbackId] : [])]) {
-      if (!selected.has(dependency)) selected.add(dependency);
+    expanded.add(id);
+    for (const dependency of asset.dependencies) {
+      selected.add(dependency);
       includeDependencies(dependency);
+    }
+    if (asset.fallbackId) {
+      selected.add(asset.fallbackId);
+      includeDependencies(asset.fallbackId);
     }
   };
   for (const id of [...selected]) includeDependencies(id);
@@ -8316,6 +9267,7 @@ export function createAssetLoader(options = {}) {
   const cache = new Map();
   const cacheRecords = new Map();
   const pending = new Map();
+  const retaining = new Map();
   const defaultRetries = Math.max(0, Math.floor(finiteNumber(options.retries, 1)));
 
   const createCacheRecord = (id, value, dispose = null) => {
@@ -8345,9 +9297,8 @@ export function createAssetLoader(options = {}) {
     return createCacheRecord(id, value, null);
   };
 
-  const releaseCacheRecord = async (record) => {
-    record.refs = Math.max(0, record.refs - 1);
-    if (record.refs > 0) return;
+  const disposeUnretainedRecord = async (record) => {
+    if (record.refs > 0 || [...record.ids].some((id) => retaining.has(id))) return;
     for (const id of [...record.ids]) {
       if (cacheRecords.get(id) !== record) continue;
       cacheRecords.delete(id);
@@ -8357,11 +9308,45 @@ export function createAssetLoader(options = {}) {
     if (typeof record.dispose === 'function') await record.dispose(record.value);
   };
 
+  const releaseCacheRecord = async (record) => {
+    record.refs = Math.max(0, record.refs - 1);
+    await disposeUnretainedRecord(record);
+  };
+
+  // Keep the record alive until all pending consumers have attempted to
+  // retain it, including consumers loading through a fallback alias.
+  const withCacheReservation = async (id, work) => {
+    retaining.set(id, (retaining.get(id) ?? 0) + 1);
+    let failed = false;
+    let failure;
+    let value;
+    try {
+      value = await work();
+    } catch (error) {
+      failed = true;
+      failure = error;
+    }
+    const remaining = retaining.get(id) - 1;
+    if (remaining > 0) retaining.set(id, remaining);
+    else retaining.delete(id);
+    const record = cacheRecords.get(id);
+    if (record) {
+      try {
+        await disposeUnretainedRecord(record);
+      } catch (cleanupError) {
+        if (failed) throw new AggregateError([failure, cleanupError], 'asset retention and cleanup failed');
+        throw cleanupError;
+      }
+    }
+    if (failed) throw failure;
+    return value;
+  };
+
   const retainCacheRecord = (id, scope) => {
     const record = cacheRecord(id);
     coreInvariant(record, `asset cache record is missing: ${id}`);
-    record.refs += 1;
     scope.track(record, releaseCacheRecord);
+    record.refs += 1;
     return record.value;
   };
 
@@ -8401,8 +9386,8 @@ export function createAssetLoader(options = {}) {
       const loadOne = async (asset) => {
         if (loadOptions.signal?.aborted) throw abortAssetLoadError();
         if (cache.has(asset.id)) return cache.get(asset.id);
-        const pendingEntry = pending.get(asset.id);
-        if (pendingEntry) {
+        while (pending.has(asset.id)) {
+          const pendingEntry = pending.get(asset.id);
           if (pendingEntry.signal === loadOptions.signal) return pendingEntry.promise;
           try {
             await pendingEntry.promise;
@@ -8419,20 +9404,36 @@ export function createAssetLoader(options = {}) {
           const retries = Math.max(0, Math.floor(finiteNumber(asset.retries, defaultRetries)));
           for (let attempt = 0; attempt <= retries; attempt += 1) {
             if (loadOptions.signal?.aborted) throw abortAssetLoadError();
+            let value;
             try {
-              const value = await typeLoader(asset, Object.freeze({ attempt, signal: loadOptions.signal, loader }));
-              createCacheRecord(asset.id, value, asset.dispose ?? disposeScopedResource);
-              return value;
+              value = await typeLoader(asset, Object.freeze({ attempt, signal: loadOptions.signal, loader }));
             } catch (error) {
+              if (loadOptions.signal?.aborted) throw abortAssetLoadError();
               lastError = error;
+              continue;
             }
+            // A type loader may ignore its signal and still resolve after cancellation.
+            // Its result is not cache-owned until the post-await abort check passes.
+            if (loadOptions.signal?.aborted) {
+              const aborted = abortAssetLoadError();
+              try {
+                await (asset.dispose ?? disposeScopedResource)(value);
+              } catch (disposeError) {
+                throw new AggregateError([aborted, disposeError], `aborted asset "${asset.id}" cleanup failed`);
+              }
+              throw aborted;
+            }
+            createCacheRecord(asset.id, value, asset.dispose ?? disposeScopedResource);
+            return value;
           }
           if (asset.fallbackId) {
-            const fallback = await loadOne(normalized.byId.get(asset.fallbackId));
-            const fallbackRecord = cacheRecord(asset.fallbackId);
-            coreInvariant(fallbackRecord, `fallback cache record is missing: ${asset.fallbackId}`);
-            linkCacheAlias(asset.id, fallbackRecord);
-            return fallback;
+            return withCacheReservation(asset.fallbackId, async () => {
+              const fallback = await loadOne(normalized.byId.get(asset.fallbackId));
+              const fallbackRecord = cacheRecord(asset.fallbackId);
+              coreInvariant(fallbackRecord, `fallback cache record is missing: ${asset.fallbackId}`);
+              linkCacheAlias(asset.id, fallbackRecord);
+              return fallback;
+            });
           }
           throw lastError;
         })();
@@ -8447,8 +9448,13 @@ export function createAssetLoader(options = {}) {
 
       try {
         for (const asset of plan) {
-          await loadOne(asset);
-          const value = retainCacheRecord(asset.id, scope);
+          const value = await withCacheReservation(asset.id, async () => {
+            await loadOne(asset);
+            return retainCacheRecord(asset.id, scope);
+          });
+          // Retain before the final check so an abort just after cache insertion
+          // cannot leave an unowned record behind; scope cleanup owns the value.
+          if (loadOptions.signal?.aborted) throw abortAssetLoadError();
           result.set(asset.id, value);
           loadedCount += 1;
           loadedBytes += Math.max(0, finiteNumber(asset.bytes, 0));
@@ -8460,6 +9466,7 @@ export function createAssetLoader(options = {}) {
             declaredBytes,
             progress: plan.length ? loadedCount / plan.length : 1,
           }));
+          if (loadOptions.signal?.aborted) throw abortAssetLoadError();
         }
       } catch (error) {
         if (ownsScope) {

@@ -309,9 +309,11 @@ function isSavePayload(value: unknown, legacy = false): value is SaveData {
 function parseLegacySave(raw: string): SaveData | null {
   const value: unknown = JSON.parse(raw);
   if (!isRecord(value)) return null;
-  // Some pre-versus v2 saves predate localVersusRecords. Keep the other fields
-  // intact while supplying the missing collection, just as the old loader did.
-  const candidate = { localVersusRecords: [], ...value };
+  const { version: _version, ...defaults } = createDefaultSaveData();
+  if (!Object.keys(defaults).some((key) => Object.hasOwn(value, key))) return null;
+  // Older saves lack fields introduced later. Supply only what is missing, just
+  // as the old loader did, instead of rejecting the player's whole profile.
+  const candidate = { ...defaults, ...value };
   if (!isSavePayload(candidate, true)) return null;
   return hydrateSaveData(candidate);
 }
@@ -325,6 +327,8 @@ function createProgressStore() {
     defaults: createDefaultSaveData,
     validate: (value) => isSavePayload(value) && value.version === SAVE_VERSION,
     parseLegacy: parseLegacySave,
+    isNewerPayload: (value) =>
+      isRecord(value) && isFiniteNumber(value.version) && value.version > SAVE_VERSION,
     onCorruption: (context) => console.error('Failed to read versioned progress:', context),
   });
 }

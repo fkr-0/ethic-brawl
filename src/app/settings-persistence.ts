@@ -99,6 +99,10 @@ function createSettingsStore() {
     defaults: {},
     validate: (value) => parseStoredSettings(value) !== null,
     parseLegacy: (raw) => parseStoredSettings(JSON.parse(raw)),
+    isNewerPayload: (value) =>
+      isRecord(value) &&
+      typeof value.schemaVersion === 'number' &&
+      value.schemaVersion > SETTINGS_SCHEMA_VERSION,
     onCorruption: (context) => {
       console.error('Failed to read versioned settings store:', context);
     },

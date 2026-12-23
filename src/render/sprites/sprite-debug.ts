@@ -3,7 +3,7 @@
  */
 
 import { type CharacterId, getCharacterIds } from '@/content/characters/character-data';
-import { getCharacterAnimationMap } from './sprite-integration';
+import { getCharacterAnimationMap } from './sprite-store';
 import { canRenderSprites, inspectSpriteFrame, renderSpriteDebugOverlay } from './sprite-renderer';
 import type { AnimationClip } from './types';
 

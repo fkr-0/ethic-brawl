@@ -48,6 +48,8 @@ export default defineConfig(({ command }) => ({
   build: {
     outDir: 'dist',
     manifest: true,
+    // Keep image payloads independently cacheable rather than inlining them in JS.
+    assetsInlineLimit: 0,
     sourcemap: true,
     minify: 'esbuild',
     target: 'es2022',
@@ -55,6 +57,13 @@ export default defineConfig(({ command }) => ({
       output: {
         manualChunks(id) {
           if (id.includes('/vendor/arcade-runtime.')) return 'arcade-runtime';
+          // Keep the story-only stage catalog out of the initial graph: stage
+          // visual asset URLs also serve the lightweight Canvas shell.
+          if (id.includes('/src/content/stages/') && !id.includes('/story-stage-assets.')) {
+            return 'stage-content';
+          }
+          if (id.includes('/src/render/sprites/sprite-integration.')) return 'sprite-atlas-loader';
+          if (id.includes('/src/game/ai/')) return 'combat-ai';
           if (
             id.includes('/src/content/characters/') ||
             id.includes('/src/render/sprites/') ||
@@ -63,7 +72,6 @@ export default defineConfig(({ command }) => ({
           ) {
             return 'fighter-content';
           }
-          if (id.includes('/src/content/stages/')) return 'stage-content';
           if (id.includes('/src/game/campaign/')) return 'campaign-progression';
           if (id.includes('/src/content/items/') || id.includes('/src/game/items/')) return 'items';
           return undefined;
