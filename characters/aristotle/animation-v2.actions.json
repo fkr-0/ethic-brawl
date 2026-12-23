@@ -393,7 +393,7 @@
     },
     {
       "kind": "advanced_guard",
-      "source": "selected/guard_parry_break_4x4.png",
+      "source": "v3/guard_parry_break_4x4.png",
       "source_grid": [
         4,
         4
@@ -418,87 +418,87 @@
       ],
       "frame_offsets": [
         [
-          -16,
-          5
+          -4,
+          1
         ],
         [
-          -16,
-          5
+          -7,
+          1
         ],
         [
-          -15,
-          5
+          -1,
+          1
         ],
         [
-          -16,
-          5
+          -4,
+          1
         ],
         [
-          -18,
-          8
-        ],
-        [
-          -28,
-          8
-        ],
-        [
-          -18,
-          5
-        ],
-        [
-          -15,
-          5
-        ],
-        [
-          -23,
-          5
-        ],
-        [
-          -18,
-          5
-        ],
-        [
-          -11,
-          6
+          5,
+          1
         ],
         [
           -10,
-          4
+          1
         ],
         [
-          0,
-          5
+          -10,
+          1
         ],
         [
-          0,
-          5
+          -4,
+          1
         ],
         [
-          0,
-          5
+          -6,
+          1
         ],
         [
-          0,
-          5
+          4,
+          1
+        ],
+        [
+          12,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -4,
+          1
+        ],
+        [
+          -4,
+          1
+        ],
+        [
+          -4,
+          1
+        ],
+        [
+          -4,
+          1
         ]
       ],
       "frame_scales": [
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3,
-        1.3
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
       ],
       "background_mode": "background-aware",
       "background_threshold": 55,
@@ -508,6 +508,14 @@
         4,
         4,
         4
+      ],
+      "clear_enclosed_key": true,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        334,
+        334
       ]
     },
     {

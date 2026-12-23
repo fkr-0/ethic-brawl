@@ -53,6 +53,7 @@ class SheetSpec:
     nominal_source_cell: tuple[int, int] | None = None
     source_layout: str = "grid"
     clear_enclosed_key: bool = False
+    keep_key_props: bool = False  # props drawn close to the key colour survive clearing
     clear_background_pockets: bool = True
     source_figure_rows: tuple[int, ...] = ()
     background_mode: str = "light-edge"
@@ -397,6 +398,7 @@ def base_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
                     source_layout=parse_source_layout(raw_sheet, str(character.curation_file))[0],
                     source_figure_rows=parse_source_layout(raw_sheet, str(character.curation_file))[1],
                     clear_enclosed_key=bool(raw_sheet.get("clear_enclosed_key", False)),
+                    keep_key_props=bool(raw_sheet.get("keep_key_props", False)),
                     clear_background_pockets=bool(raw_sheet.get("clear_background_pockets", True)),
                     background_mode=str(background_mode),
                     background_threshold=float(background_threshold),
@@ -887,6 +889,7 @@ def action_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
                     raw_sheet, str(character.action_curation_file)
                 )[1],
                 clear_enclosed_key=bool(raw_sheet.get("clear_enclosed_key", False)),
+                keep_key_props=bool(raw_sheet.get("keep_key_props", False)),
                 # Isolated effects are drawn with white-hot cores that match
                 # the paper colour, so they opt in instead of opting out.
                 clear_background_pockets=bool(
@@ -1564,9 +1567,13 @@ FIGURE_GROUND_FRACTION = 247 / 256
 
 
 ENCLOSED_KEY_DISTANCE = 72.0
+ENCLOSED_KEY_CORE = 12  # flat key colour, allowing for compression noise
+ENCLOSED_KEY_MIN_PROP = 60  # smaller groups are fringe pixels, not props
 
 
-def clear_enclosed_key_colour(original: Image.Image, cleared: Image.Image) -> Image.Image:
+def clear_enclosed_key_colour(
+    original: Image.Image, cleared: Image.Image, keep_props: bool = False
+) -> Image.Image:
     """Clear key-coloured pockets the edge flood fill cannot reach.
 
     Flat chroma renders leave the key colour enclosed between legs, inside
@@ -1577,6 +1584,7 @@ def clear_enclosed_key_colour(original: Image.Image, cleared: Image.Image) -> Im
     """
 
     import numpy as np
+    from scipy import ndimage
 
     rgb = np.asarray(original.convert("RGB"), dtype=np.int16)
     out = np.array(cleared.convert("RGBA"))
@@ -1585,7 +1593,17 @@ def clear_enclosed_key_colour(original: Image.Image, cleared: Image.Image) -> Im
         return cleared
     key = np.median(rgb[removed], axis=0)
     distance = np.sqrt(((rgb - key) ** 2).sum(axis=2))
-    out[(distance <= ENCLOSED_KEY_DISTANCE) & ~removed, 3] = 0
+    near_key = (distance <= ENCLOSED_KEY_DISTANCE) & ~removed
+    if not keep_props:
+        out[near_key, 3] = 0
+        return Image.fromarray(out, "RGBA")
+    # A real pocket contains flat key colour; a similarly coloured prop (an
+    # orange cog on an orange key) only comes close to it.
+    pockets, count = ndimage.label(near_key, structure=np.ones((3, 3)))
+    flat = np.bincount(pockets[distance <= ENCLOSED_KEY_CORE], minlength=count + 1)
+    size = np.bincount(pockets.ravel(), minlength=count + 1)
+    keep = (size >= ENCLOSED_KEY_MIN_PROP) & (flat < size * 0.1)
+    out[near_key & ~keep[pockets], 3] = 0
     return Image.fromarray(out, "RGBA")
 
 
@@ -1605,7 +1623,7 @@ def remove_sheet_background(source: Image.Image, spec: SheetSpec) -> Image.Image
             source, cleanup_transparent_edges=spec.cleanup_transparent_edges
         )
     if spec.clear_enclosed_key:
-        cleared = clear_enclosed_key_colour(source, cleared)
+        cleared = clear_enclosed_key_colour(source, cleared, spec.keep_key_props)
     return cleared
 
 

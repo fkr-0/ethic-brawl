@@ -351,17 +351,13 @@
       }
     },
     {
-      "source": "033_upload_file_00000000fab481f4a39291feab491c91.png",
+      "source": "v3/run_start_loop_stop_4x4.png",
       "output_suffix": "run_start_loop_stop_4x4.png",
       "source_grid": [
-        5,
+        4,
         4
       ],
       "source_frames": [
-        10,
-        11,
-        12,
-        13,
         0,
         1,
         2,
@@ -370,54 +366,70 @@
         5,
         6,
         7,
-        16,
-        17,
-        18,
-        19
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
       ],
       "frame_offsets": [
         [
-          -7,
-          2
+          -11,
+          1
         ],
         [
-          1,
-          2
+          -18,
+          1
         ],
         [
-          2,
-          2
+          -21,
+          1
         ],
         [
-          2,
-          2
+          4,
+          1
         ],
         [
           -3,
-          2
+          1
         ],
         [
-          -4,
-          2
+          -9,
+          1
+        ],
+        [
+          -17,
+          1
+        ],
+        [
+          -21,
+          15
         ],
         [
           -2,
-          2
-        ],
-        [
-          1,
-          2
-        ],
-        [
-          15,
           1
         ],
         [
-          -1,
+          -9,
           1
         ],
         [
-          -4,
+          -18,
+          1
+        ],
+        [
+          -18,
+          24
+        ],
+        [
+          10,
+          1
+        ],
+        [
+          11,
           1
         ],
         [
@@ -425,42 +437,30 @@
           1
         ],
         [
-          8,
-          32
-        ],
-        [
-          6,
-          32
-        ],
-        [
-          9,
-          32
-        ],
-        [
-          13,
-          32
+          2,
+          1
         ]
       ],
       "frame_scales": [
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95,
-        0.95
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
       ],
-      "background_mode": "light-edge",
-      "background_threshold": 60.0,
+      "background_mode": "background-aware",
+      "background_threshold": 55,
       "clips": {
         "run_start_v2": {
           "frames": [
@@ -497,20 +497,20 @@
           "duration": 4
         }
       },
-      "source_row_edges": [
-        0,
-        318,
-        626,
-        913,
-        1254
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
       ],
-      "source_column_edges": [
-        0,
-        252,
-        506,
-        742,
-        984,
-        1254
+      "clear_enclosed_key": true,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        344,
+        344
       ]
     },
     {

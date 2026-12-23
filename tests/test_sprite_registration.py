@@ -126,6 +126,20 @@ class BackgroundTest(unittest.TestCase):
         self.assertEqual(cleaned.getpixel((128, 160))[3], 0)
         self.assertEqual(cleaned.getpixel((128, 200))[3], 255)
 
+    def test_a_prop_close_to_the_key_colour_survives_only_when_asked(self) -> None:
+        key, prop = (254, 113, 1), (240, 140, 5)
+        original = Image.new("RGB", (128, 128), key)
+        original.paste((20, 20, 22), (20, 20, 108, 108))
+        original.paste(key, (30, 30, 50, 50))
+        original.paste(prop, (70, 70, 90, 90))
+        cleared = original.convert("RGBA")
+        cleared.paste((0, 0, 0, 0), (0, 0, 128, 20))
+        eaten = builder.clear_enclosed_key_colour(original, cleared)
+        kept = builder.clear_enclosed_key_colour(original, cleared, keep_props=True)
+        self.assertEqual(eaten.getpixel((80, 80))[3], 0)
+        self.assertEqual(kept.getpixel((80, 80))[3], 255)
+        self.assertEqual(kept.getpixel((40, 40))[3], 0)
+
     def test_a_dark_coat_touching_the_border_is_not_sampled_as_background(self) -> None:
         cell = Image.new("RGBA", (256, 256), (*self.PAPER, 255))
         cell.paste((20, 20, 22, 255), (60, 60, 200, 256))
