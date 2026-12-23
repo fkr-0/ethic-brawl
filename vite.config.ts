@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { resolveViteBase } from './scripts/vite-base';
 import { runtimeSpriteProjection } from './scripts/vite-runtime-sprite-plugin.mjs';
 
@@ -22,10 +22,30 @@ const arcadeRuntimeCapabilities = [
   'tooling',
 ] as const;
 
+/**
+ * The vendored runtime is one file, so Rollup cannot split it: Pixi-only parts
+ * used by the optional bridge would otherwise ship in everyone's startup graph.
+ * Production builds give the bridge its own instance, tree-shaken separately.
+ * Nothing crosses between the two instances except plain data.
+ */
+function splitPixiRuntime(): Plugin {
+  const pixiOnlyImporter = /\/src\/render\/(?:ethic-pixi-[\w-]+|renderer-hardware-budget)\.ts$/;
+  return {
+    name: 'ethic-split-pixi-runtime',
+    apply: 'build',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      const wantsRuntime = source === arcadeRuntimeModule || source.startsWith('@arcade/runtime');
+      if (!wantsRuntime || !importer || !pixiOnlyImporter.test(importer)) return null;
+      return `${arcadeRuntimeModule}?instance=pixi`;
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   base: resolveViteBase(command),
   publicDir: false,
-  plugins: [runtimeSpriteProjection()],
+  plugins: [splitPixiRuntime(), runtimeSpriteProjection()],
   resolve: {
     alias: [
       ...arcadeRuntimeCapabilities.map((capability) => ({
@@ -56,10 +76,14 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('/vendor/arcade-runtime.')) return 'arcade-runtime';
+          if (id.endsWith('/vendor/arcade-runtime.mjs')) return 'arcade-runtime';
           // Keep the story-only stage catalog out of the initial graph: stage
           // visual asset URLs also serve the lightweight Canvas shell.
-          if (id.includes('/src/content/stages/') && !id.includes('/story-stage-assets.')) {
+          if (
+            id.includes('/src/content/stages/') &&
+            !id.includes('/story-stage-assets.') &&
+            !id.includes('/stage-backdrops.')
+          ) {
             return 'stage-content';
           }
           if (id.includes('/src/render/sprites/sprite-integration.')) return 'sprite-atlas-loader';
