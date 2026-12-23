@@ -2449,7 +2449,12 @@ export function createEventBus() {
     once(event, handler) {
       coreInvariant(typeof handler === 'function', 'event bus once handler must be a function');
       let unsubscribe = () => {};
+      let consumed = false;
       const wrapped = (payload) => {
+        // A nested emit may already have consumed this listener while an outer
+        // dispatch still holds it in its mutation-safe snapshot.
+        if (consumed) return;
+        consumed = true;
         unsubscribe();
         handler(payload);
       };
