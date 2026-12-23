@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   resolveAnimationPlaybackTarget,
-  resolveClipTransitionFrames,
   resolveRemainingStateProgress,
   shouldRestartAnimationClip,
   smoothAnimationPlaybackSpeed,
@@ -19,23 +18,12 @@ describe('sprite animation cadence', () => {
   it('keeps walking and running on one continuous locomotion clip', () => {
     expect(shouldRestartAnimationClip('run', 'run')).toBe(false);
     expect(shouldRestartAnimationClip('idle', 'run')).toBe(true);
-    expect(resolveClipTransitionFrames('idle', 'run')).toBe(7);
-    expect(resolveClipTransitionFrames('run', 'idle')).toBe(7);
-    expect(resolveClipTransitionFrames('run', 'attack_light_startup')).toBe(2);
-    expect(resolveClipTransitionFrames('foucault_hook_active', 'foucault_hook_recovery')).toBe(2);
-    expect(resolveClipTransitionFrames('hitstun', 'idle')).toBe(4);
   });
 
   it('maps a timed state across its full authored pose range instead of freezing early', () => {
     expect(resolveRemainingStateProgress(0, 20)).toBe(0);
     expect(resolveRemainingStateProgress(10, 10)).toBe(0.5);
     expect(resolveRemainingStateProgress(20, 0)).toBe(1);
-  });
-
-  it('keeps Animation v2 locomotion inside the continuous motion family', () => {
-    expect(resolveClipTransitionFrames('idle_v2', 'walk_forward_v2')).toBe(7);
-    expect(resolveClipTransitionFrames('walk_backward_v2', 'run_start_v2')).toBe(7);
-    expect(resolveClipTransitionFrames('run_v2', 'run_stop_v2')).toBe(7);
   });
 
   it('uses readable bounded locomotion rates instead of frame-chattering speeds', () => {

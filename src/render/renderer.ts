@@ -26,26 +26,16 @@ import { createFighterAnimationView } from './fighter-animation-view';
 import { resolveSpritePoseFacingRight } from './sprite-facing';
 import type { AnimationClip, AttackPhase, CharacterAnimationMap } from './sprites';
 import {
+  advanceFighterPose,
   canRenderSprites,
-  createAnimationPlayerState,
+  createFighterPosePlayer,
+  type FighterPosePlayer,
   getAtlasFrame,
-  getAttackPhaseClip,
   getCharacterAnimationMap,
   getSpriteScaleFactor,
-  getStateClip,
-  playClip,
   renderFighterSprite,
-  resolveAnimationPlaybackTarget,
-  resolveAttackPhase,
-  resolveAttackPhaseProgress,
-  resolveClipTransitionFrames,
-  resolveRemainingStateProgress,
+  resolveFighterPoseTransform,
   resolveFighterSpriteRenderScale,
-  seekToProgress,
-  setPlaybackSpeed,
-  shouldRestartAnimationClip,
-  smoothAnimationPlaybackSpeed,
-  updateAnimationPlayer,
 } from './sprites';
 import { resolveHudGauge } from '@arcade/runtime/gameplay';
 import { collectAmbientEffectsForFighter, renderAmbientEffect, renderVisualEffect } from './vfx';
@@ -113,17 +103,8 @@ export function renderSpecialMeter(
   );
 }
 
-/**
- * Per-fighter animation player state cache
- */
-const fighterAnimationStateCache = new Map<string, ReturnType<typeof createAnimationPlayerState>>();
-
-interface SpriteClipTransition {
-  clip: AnimationClip;
-  frame: number;
-  ttl: number;
-  totalTtl: number;
-}
+/** Per-fighter pose playback, keyed by fighter id. */
+const fighterPosePlayers = new Map<string, FighterPosePlayer>();
 
 export interface FighterAnimationSnapshot {
   fighterId: string;
@@ -132,13 +113,9 @@ export interface FighterAnimationSnapshot {
   clipFrame: number;
   clipFrameCount: number;
   atlasFrameIndex: number;
-  nextAtlasFrameIndex: number;
-  frameBlend: number;
   playbackSpeed: number;
   attackPhase: AttackPhase | null;
   attackPhaseProgress: number;
-  transitionFromClipId: string | null;
-  transitionAlpha: number;
   depthScale: number;
   stretchX: number;
   stretchY: number;
@@ -154,83 +131,17 @@ export interface FighterAnimationSnapshot {
   impactPulse: number;
 }
 
-const fighterClipTransitionCache = new Map<string, SpriteClipTransition>();
 const fighterAnimationSnapshotCache = new Map<string, FighterAnimationSnapshot>();
 
 export function getFighterAnimationSnapshot(fighterId: string): FighterAnimationSnapshot | null {
   return fighterAnimationSnapshotCache.get(fighterId) ?? null;
 }
 
-function smoothStep01(value: number): number {
-  const clamped = Math.max(0, Math.min(1, value));
-  return clamped * clamped * (3 - 2 * clamped);
-}
-
-function resolveNextClipFrame(
-  clip: AnimationClip,
-  currentFrame: number,
-  direction: 1 | -1
-): number {
-  if (clip.frames.length <= 1) return currentFrame;
-  if (clip.mode === 'loop') return (currentFrame + 1) % clip.frames.length;
-  if (clip.mode === 'pingpong') {
-    if (direction === 1) return Math.min(clip.frames.length - 1, currentFrame + 1);
-    return Math.max(0, currentFrame - 1);
-  }
-  return Math.min(clip.frames.length - 1, currentFrame + 1);
-}
-
-function resolveSpriteFrameBlend(
-  animationState: ReturnType<typeof createAnimationPlayerState>,
-  combatProgress: number | null
-): { nextFrame: number; blend: number } {
-  const clip = animationState.currentClip;
-  if (!clip || clip.frames.length <= 1) {
-    return { nextFrame: animationState.currentFrame, blend: 0 };
-  }
-
-  if (combatProgress !== null) {
-    const framePosition = Math.max(0, Math.min(1, combatProgress)) * (clip.frames.length - 1);
-    const currentFrame = Math.min(clip.frames.length - 1, Math.floor(framePosition));
-    const localProgress = framePosition - currentFrame;
-    return {
-      nextFrame: Math.min(clip.frames.length - 1, currentFrame + 1),
-      blend: smoothStep01((localProgress - 0.42) / 0.58),
-    };
-  }
-
-  const currentClipFrame = clip.frames[animationState.currentFrame];
-  const localProgress = currentClipFrame
-    ? animationState.frameTimer / Math.max(1, currentClipFrame.duration)
-    : 0;
-  return {
-    nextFrame: resolveNextClipFrame(clip, animationState.currentFrame, animationState.direction),
-    blend: smoothStep01((localProgress - 0.46) / 0.54),
-  };
-}
-
-/**
- * Get or create animation player state for a fighter
- */
-function getFighterAnimationState(
-  fighterId: string
-): ReturnType<typeof createAnimationPlayerState> {
-  const cached = fighterAnimationStateCache.get(fighterId);
-  if (cached) {
-    return cached;
-  }
-
-  const created = createAnimationPlayerState();
-  fighterAnimationStateCache.set(fighterId, created);
-  return created;
-}
-
 /**
  * Clear animation state cache (call on reset)
  */
 export function clearFighterAnimationCache(): void {
-  fighterAnimationStateCache.clear();
-  fighterClipTransitionCache.clear();
+  fighterPosePlayers.clear();
   fighterAnimationSnapshotCache.clear();
 }
 
@@ -417,56 +328,6 @@ export function renderFighter(
   }
 }
 
-function getNamedAnimationClip(
-  animMap: CharacterAnimationMap,
-  clipId: string
-): AnimationClip | null {
-  return animMap.manifest.clips.find((clip) => clip.id === clipId) ?? null;
-}
-
-function resolveAuthoredAnimationV2Clip(
-  fighter: Fighter,
-  animMap: CharacterAnimationMap,
-  currentClip: AnimationClip | null,
-  currentClipIsPlaying: boolean
-): AnimationClip | null {
-  const hasAuthoredLocomotion =
-    getNamedAnimationClip(animMap, 'walk_forward_v2') !== null ||
-    getNamedAnimationClip(animMap, 'run_v2') !== null ||
-    getNamedAnimationClip(animMap, 'jump_takeoff_v2') !== null;
-  if (!hasAuthoredLocomotion) return null;
-
-  if (fighter.laneChangeTimer > 0 && fighter.laneChangeStartLane !== fighter.targetLane) {
-    const laneClip = getNamedAnimationClip(
-      animMap,
-      fighter.targetLane > fighter.laneChangeStartLane ? 'lane_away_v2' : 'lane_toward_v2'
-    );
-    if (laneClip) return laneClip;
-  }
-
-  if (fighter.state === 'walking') {
-    const signedVelocity = fighter.moveVelocityX + fighter.velocityX;
-    const facingDirection = fighter.facing === 'right' ? 1 : -1;
-    const isBackingAway = signedVelocity !== 0 && Math.sign(signedVelocity) !== facingDirection;
-    return getNamedAnimationClip(animMap, isBackingAway ? 'walk_backward_v2' : 'walk_forward_v2');
-  }
-
-  if (fighter.state === 'running') {
-    return getNamedAnimationClip(animMap, fighter.stateFrame < 12 ? 'run_start_v2' : 'run_v2');
-  }
-
-  if (fighter.state === 'idle') {
-    if (currentClip?.id === 'run_stop_v2') {
-      return currentClipIsPlaying ? currentClip : null;
-    }
-    if (currentClip?.id === 'run_start_v2' || currentClip?.id === 'run_v2') {
-      return getNamedAnimationClip(animMap, 'run_stop_v2');
-    }
-  }
-
-  return null;
-}
-
 /**
  * Render fighter with sprite system
  */
@@ -477,152 +338,18 @@ function renderFighterWithSprite(
   frame: number,
   flashScale: number
 ): void {
-  const animState = getFighterAnimationState(fighter.id);
-  let targetClip: ReturnType<typeof getStateClip> | ReturnType<typeof getAttackPhaseClip> | null =
-    null;
-  let attackPhase: AttackPhase | null = null;
-  let attackPhaseProgress = 0;
-  let poseProgress: number | null = null;
-  let effectiveState = fighter.state as string;
-
-  if (fighter.state === 'attacking' || fighter.state === 'special') {
-    if (fighter.currentAttack) {
-      attackPhase = resolveAttackPhase(
-        fighter.attackFrame,
-        fighter.currentAttack.startup,
-        fighter.currentAttack.active,
-        fighter.currentAttack.recovery
-      );
-      attackPhaseProgress = resolveAttackPhaseProgress(
-        fighter.attackFrame,
-        fighter.currentAttack.startup,
-        fighter.currentAttack.active,
-        fighter.currentAttack.recovery
-      );
-      const airAttackClip = !fighter.isGrounded
-        ? getNamedAnimationClip(animMap, 'air_attack_v2')
-        : null;
-      if (airAttackClip) {
-        const totalAttackFrames =
-          fighter.currentAttack.startup +
-          fighter.currentAttack.active +
-          fighter.currentAttack.recovery;
-        targetClip = airAttackClip;
-        poseProgress = Math.max(
-          0,
-          Math.min(1, fighter.attackFrame / Math.max(1, totalAttackFrames - 1))
-        );
-      } else {
-        targetClip = getAttackPhaseClip(
-          animMap,
-          fighter.currentAttack.id,
-          attackPhase,
-          fighter.currentAttack.type
-        );
-        poseProgress = attackPhaseProgress;
-      }
-    }
+  let posePlayer = fighterPosePlayers.get(fighter.id);
+  if (!posePlayer) {
+    posePlayer = createFighterPosePlayer();
+    fighterPosePlayers.set(fighter.id, posePlayer);
   }
-
-  if (fighter.landingFrames > 0 && fighter.isGrounded && !fighter.currentAttack) {
-    effectiveState = 'landing';
-    const landingProgress =
-      1 - Math.min(1, fighter.landingFrames / FRAME_DATA.LANDING_IMPACT_DURATION);
-    const landingClip = getNamedAnimationClip(animMap, 'land_v2');
-    const recoveryClip = getNamedAnimationClip(animMap, 'land_recovery_v2');
-    if (landingClip && recoveryClip) {
-      const isRecovery = landingProgress >= 0.5;
-      targetClip = isRecovery ? recoveryClip : landingClip;
-      poseProgress = isRecovery ? (landingProgress - 0.5) * 2 : landingProgress * 2;
-    } else {
-      targetClip = getStateClip(animMap, 'landing');
-      poseProgress = landingProgress;
-    }
-  } else if (!targetClip && fighter.turnaroundFrames > 0) {
-    const turnClip = getNamedAnimationClip(
-      animMap,
-      fighter.facing === 'right' ? 'turn_right_v2' : 'turn_left_v2'
-    );
-    if (turnClip) {
-      effectiveState = 'idle';
-      targetClip = turnClip;
-      poseProgress = 1 - Math.min(1, fighter.turnaroundFrames / FRAME_DATA.TURNAROUND_DURATION);
-    }
-  } else if (!targetClip) {
-    targetClip = resolveAuthoredAnimationV2Clip(
-      fighter,
-      animMap,
-      animState.currentClip,
-      animState.isPlaying
-    );
-    if (targetClip && fighter.laneChangeTimer > 0) {
-      poseProgress = 1 - fighter.laneChangeTimer / FRAME_DATA.LANE_CHANGE_DURATION;
-      effectiveState = 'walking';
-    }
-    targetClip ??= getStateClip(animMap, fighter.state);
-    if (fighter.state === 'gettingUp') {
-      poseProgress = Math.min(1, fighter.stateFrame / Math.max(1, FRAME_DATA.GET_UP_DURATION - 1));
-    } else if (fighter.state === 'hitstun' && fighter.hitstunFrames > 0) {
-      poseProgress = resolveRemainingStateProgress(fighter.stateFrame, fighter.hitstunFrames);
-    } else if (fighter.state === 'knockdown') {
-      poseProgress = Math.min(
-        1,
-        fighter.stateFrame / Math.max(1, Math.floor(FRAME_DATA.KNOCKDOWN_DURATION * 0.35))
-      );
-    } else if (fighter.state === 'jumping') {
-      poseProgress = Math.max(0, Math.min(0.48, 1 - fighter.velocityY / FRAME_DATA.JUMP_VELOCITY));
-    } else if (fighter.state === 'falling') {
-      poseProgress = Math.max(
-        0.52,
-        Math.min(1, 0.52 + (-fighter.velocityY / FRAME_DATA.JUMP_VELOCITY) * 0.48)
-      );
-    }
-  }
-  const effectiveClip = targetClip;
-  const locomotionSpeed = Math.abs(fighter.moveVelocityX) + Math.abs(fighter.velocityX) * 0.35;
-  const targetPlaybackSpeed = resolveAnimationPlaybackTarget(effectiveState, locomotionSpeed);
-  const needsClipChange =
-    effectiveClip !== null &&
-    shouldRestartAnimationClip(animState.currentClip?.id ?? null, effectiveClip.id);
-
-  if (effectiveClip && needsClipChange) {
-    if (animState.currentClip) {
-      const transitionFrames = resolveClipTransitionFrames(
-        animState.currentClip.id,
-        effectiveClip.id
-      );
-      fighterClipTransitionCache.set(fighter.id, {
-        clip: animState.currentClip,
-        frame: animState.currentFrame,
-        ttl: transitionFrames,
-        totalTtl: transitionFrames,
-      });
-    }
-    const newState = playClip(animState, effectiveClip, targetPlaybackSpeed);
-    Object.assign(animState, newState);
-  } else if (effectiveClip) {
-    const playbackSpeed = smoothAnimationPlaybackSpeed(
-      animState.playbackSpeed,
-      targetPlaybackSpeed
-    );
-    Object.assign(animState, setPlaybackSpeed(animState, playbackSpeed));
-  }
-
-  if (poseProgress !== null) {
-    Object.assign(animState, seekToProgress(animState, poseProgress));
-    animState.isPlaying = true;
-  } else {
-    const updatedState = updateAnimationPlayer(animState, 1);
-    Object.assign(animState, updatedState);
-  }
-
-  const frameBlendState = resolveSpriteFrameBlend(animState, poseProgress);
+  const pose = advanceFighterPose(posePlayer, fighter, animMap, frame);
 
   const screenX = fighter.x;
   const screenY = fighter.getWorldY();
   const facingRight = fighter.facing === 'right';
   const animation = createFighterAnimationView(fighter, frame);
-  if (!animState.currentClip || !animMap.atlas) {
+  if (!pose || !animMap.atlas) {
     console.warn(`Missing clip or atlas for ${fighter.characterId}, falling back to procedural`);
     renderFighterProcedural(
       ctx,
@@ -635,7 +362,7 @@ function renderFighterWithSprite(
   }
 
   const spriteAtlas = animMap.atlas;
-  const activeClipFrame = animState.currentClip.frames[animState.currentFrame];
+  const activeClipFrame = pose.clip.frames[pose.clipFrame];
   const activeAtlasFrame = activeClipFrame ? getAtlasFrame(animMap, activeClipFrame) : null;
   const depthScale = activeAtlasFrame
     ? resolveFighterSpriteRenderScale(
@@ -646,25 +373,14 @@ function renderFighterWithSprite(
       )
     : animation.depthScale;
 
-  const stretchX = Math.max(0.86, Math.min(1.16, 1 + (animation.bodyWidthScale - 1) * 0.28));
-  const stretchY = Math.max(0.86, Math.min(1.16, 1 + (animation.bodyHeightScale - 1) * 0.24));
-  const airborneTilt = fighter.isGrounded
-    ? 0
-    : Math.max(-0.09, Math.min(0.09, -fighter.velocityY * 0.008));
-  const rotation = Math.max(
-    -0.18,
-    Math.min(0.18, animation.bodyLean * 0.18 + animation.bodyTwist * 0.1 + airborneTilt)
+  const { stretchX, stretchY, rotation, turnScaleX, turnGhostAlpha } = resolveFighterPoseTransform(
+    fighter,
+    animation,
+    pose.clip.id
   );
-  const turnaroundPhase = animation.turnaroundAmount > 0 ? 1 - animation.turnaroundAmount : 1;
-  const turnScaleX =
-    animation.turnaroundAmount > 0
-      ? 0.26 + Math.abs(Math.cos(turnaroundPhase * Math.PI)) * 0.74
-      : 1;
-  const turnGhostAlpha =
-    animation.turnaroundAmount > 0 ? Math.sin(turnaroundPhase * Math.PI) * 0.34 : 0;
   const facingSign = facingRight ? 1 : -1;
   const actionOffsetX = animation.actionOffsetX * facingSign;
-  const spriteFacingRight = resolveSpritePoseFacingRight(fighter, animState.currentClip.id);
+  const spriteFacingRight = resolveSpritePoseFacingRight(fighter, pose.clip.id);
 
   ctx.save();
   ctx.globalAlpha = fighter.state === 'knockdown' ? 0.28 : 0.22;
@@ -727,21 +443,9 @@ function renderFighterWithSprite(
     return result;
   };
 
-  const currentClip = animState.currentClip;
-  const transition = fighterClipTransitionCache.get(fighter.id);
-  const transitionAlpha = transition ? transition.ttl / transition.totalTtl : 0;
-  if (transition && transitionAlpha > 0) {
-    drawSpritePose(
-      transition.clip,
-      transition.frame,
-      0,
-      transitionAlpha * 0.28,
-      0.38,
-      resolveSpritePoseFacingRight(fighter, transition.clip.id)
-    );
-  }
+  const currentClip = pose.clip;
   if (turnGhostAlpha > 0.02) {
-    drawSpritePose(currentClip, animState.currentFrame, 0, turnGhostAlpha, 0.55, !facingRight);
+    drawSpritePose(currentClip, pose.clipFrame, 0, turnGhostAlpha, 0.55, !facingRight);
   }
 
   const velocity = fighter.moveVelocityX + fighter.velocityX;
@@ -751,7 +455,7 @@ function renderFighterWithSprite(
   if (trailAlpha > 0.04) {
     drawSpritePose(
       currentClip,
-      animState.currentFrame,
+      pose.clipFrame,
       trailDirection * trailDistance,
       trailAlpha * 0.36,
       1.2 + animation.motionBlur * 1.2,
@@ -760,7 +464,7 @@ function renderFighterWithSprite(
     );
     drawSpritePose(
       currentClip,
-      animState.currentFrame,
+      pose.clipFrame,
       trailDirection * trailDistance * 0.52,
       trailAlpha * 0.62,
       0.55 + animation.motionBlur * 0.55,
@@ -769,36 +473,25 @@ function renderFighterWithSprite(
     );
   }
 
-  const hasFrameBlend =
-    frameBlendState.nextFrame !== animState.currentFrame && frameBlendState.blend > 0.01;
-  const frameBlendOpacity = hasFrameBlend ? frameBlendState.blend * 0.82 : 0;
-  const rendered = drawSpritePose(currentClip, animState.currentFrame, 0, 1 - frameBlendOpacity);
-  if (hasFrameBlend) {
-    drawSpritePose(currentClip, frameBlendState.nextFrame, 0, frameBlendOpacity);
-  }
+  // Exactly one opaque body per frame. Cross-fading two drawings makes the
+  // fighter translucent and doubles every silhouette edge.
+  const rendered = drawSpritePose(currentClip, pose.clipFrame, 0, 1);
 
-  const currentAtlasFrame = currentClip.frames[animState.currentFrame]?.frameIndex ?? -1;
-  const nextAtlasFrame =
-    currentClip.frames[frameBlendState.nextFrame]?.frameIndex ?? currentAtlasFrame;
   fighterAnimationSnapshotCache.set(fighter.id, {
     fighterId: fighter.id,
-    state: effectiveState,
+    state: pose.state,
     clipId: currentClip.id,
-    clipFrame: animState.currentFrame,
+    clipFrame: pose.clipFrame,
     clipFrameCount: currentClip.frames.length,
-    atlasFrameIndex: currentAtlasFrame,
-    nextAtlasFrameIndex: nextAtlasFrame,
-    frameBlend: frameBlendState.blend,
-    playbackSpeed: animState.playbackSpeed,
-    attackPhase,
-    attackPhaseProgress,
-    transitionFromClipId: transition?.clip.id ?? null,
-    transitionAlpha,
+    atlasFrameIndex: pose.atlasFrameIndex,
+    playbackSpeed: pose.playbackSpeed,
+    attackPhase: pose.attackPhase,
+    attackPhaseProgress: pose.attackPhaseProgress,
     depthScale,
     stretchX,
     stretchY,
     afterImageAlpha: animation.afterImageAlpha,
-    poseProgress,
+    poseProgress: pose.poseProgress,
     landingProgress:
       fighter.landingFrames > 0
         ? 1 - Math.min(1, fighter.landingFrames / FRAME_DATA.LANDING_IMPACT_DURATION)
@@ -811,11 +504,6 @@ function renderFighterWithSprite(
     motionBlur: animation.motionBlur,
     impactPulse: animation.impactPulse,
   });
-
-  if (transition) {
-    transition.ttl -= 1;
-    if (transition.ttl <= 0) fighterClipTransitionCache.delete(fighter.id);
-  }
 
   if (!rendered) {
     // Fall back to procedural rendering when sprites fail

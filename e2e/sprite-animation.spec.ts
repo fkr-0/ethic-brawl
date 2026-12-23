@@ -49,7 +49,7 @@ async function waitForPlayerOneAnimation(
     const snapshot = await getSnapshot(page);
     const animation = snapshot.fight.player1Animation;
     if (animation) {
-      const signature = `${animation.state}:${animation.clipId}:${animation.attackPhase ?? 'none'}:${animation.frameBlend.toFixed(2)}`;
+      const signature = `${animation.state}:${animation.clipId}:${animation.attackPhase ?? 'none'}`;
       if (observed.at(-1) !== signature) observed.push(signature);
       if (predicate(animation, snapshot)) return snapshot;
     }
@@ -226,6 +226,10 @@ test('plays authored Animation v2 jump impact and recovery clips', async ({ page
     [takeoffIndex, airborneIndex, landingIndex, recoveryIndex, settledIndex],
     [...new Set(animations.map(({ clipId }) => clipId))].join(' -> ')
   ).not.toContain(-1);
+  const airFrames = animations
+    .filter(({ clipId }) => clipId === 'jump_air_v2')
+    .map(({ clipFrame }) => clipFrame);
+  expect([...new Set(airFrames)]).toEqual([0, 1, 2, 3]);
   expect(animations[takeoffIndex]?.poseProgress).not.toBeNull();
   expect(animations[recoveryIndex]?.poseProgress).not.toBeNull();
 });
@@ -283,7 +287,6 @@ test('validates every sprite cell and exercises fluid browser animation transiti
   expect(snapshot.fight.player1Character).toBe('foucault');
   expect(snapshot.fight.player2Character).toBe('machiavelli');
   expect(snapshot.fight.player1Animation?.clipFrameCount).toBe(8);
-  expect(snapshot.fight.player1Animation?.transitionFromClipId).toBeNull();
   expect(snapshot.fight.player1Animation?.depthScale).toBeGreaterThan(0.5);
   expect(snapshot.renderer.stageEventId).toBe('signal_surge');
   expect(snapshot.renderer.stageEventIntensity).toBeGreaterThanOrEqual(0);
@@ -297,28 +300,12 @@ test('validates every sprite cell and exercises fluid browser animation transiti
   expect(
     new Set(idleAnimations.map(({ atlasFrameIndex }) => atlasFrameIndex)).size
   ).toBeGreaterThan(2);
-  const idleBlend = await waitForPlayerOneAnimation(
-    page,
-    'an idle interpolation blend',
-    (animation) => animation.clipId === 'idle_v2' && animation.frameBlend > 0.05
-  );
-  expect(idleBlend.fight.player1Animation?.frameBlend).toBeLessThanOrEqual(1);
-  expect(idleAnimations.every(({ frameBlend }) => frameBlend >= 0 && frameBlend <= 1)).toBe(true);
   expect(idleAnimations.every(({ playbackSpeed }) => playbackSpeed >= 0.8)).toBe(true);
   expect(idleAnimations.every(({ playbackSpeed }) => playbackSpeed <= 0.84)).toBe(true);
 
   await page.keyboard.down('d');
-  const runBlendPromise = waitForPlayerOneAnimation(
-    page,
-    'a locomotion interpolation blend',
-    (animation) =>
-      (animation.clipId === 'walk_forward_v2' || animation.clipId === 'run_v2') &&
-      animation.frameBlend > 0.05
-  );
   const movementSamples = await collectSnapshots(page, 1_150, 48);
-  const runBlend = await runBlendPromise;
   await page.keyboard.up('d');
-  expect(runBlend.fight.player1Animation?.frameBlend).toBeGreaterThan(0.05);
   const movementAnimations = playerOneAnimations(movementSamples).filter(
     ({ clipId }) => clipId === 'walk_forward_v2' || clipId === 'run_v2'
   );
@@ -361,12 +348,6 @@ test('validates every sprite cell and exercises fluid browser animation transiti
   expect(lightAttackAnimations[0]?.actionOffsetX).toBeLessThan(0);
   expect(lightAttackAnimations[1]?.actionOffsetX).toBeGreaterThan(6);
   expect(lightAttackAnimations[1]?.motionBlur).toBeGreaterThan(0.25);
-  expect(
-    lightAttackAnimations.some(
-      ({ transitionFromClipId, transitionAlpha }) =>
-        transitionFromClipId !== null && transitionAlpha > 0
-    )
-  ).toBe(true);
   const specialSamples = await observeAttackClipSequence(page, 'i', 'attack_special');
   const specialAnimations = playerOneAnimations(specialSamples);
   expect(specialAnimations.map(({ attackPhase }) => attackPhase)).toEqual([
@@ -498,7 +479,6 @@ test('validates every sprite cell and exercises fluid browser animation transiti
     .toBe('idle_v2');
   snapshot = await getSnapshot(page);
   expect(snapshot.fight.player1Animation?.attackPhase).toBeNull();
-  expect(snapshot.fight.player1Animation?.transitionFromClipId).toBeNull();
   expect(snapshot.fight.player1Animation?.atlasFrameIndex).toBeGreaterThanOrEqual(0);
   expect(snapshot.fight.player1Animation?.atlasFrameIndex).toBeLessThanOrEqual(7);
 

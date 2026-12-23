@@ -8,6 +8,7 @@ export * from './animation-cadence';
 export * from './animation-player';
 export * from './character-anim-map';
 export * from './command-specials';
+export * from './fighter-pose';
 export * from './item-overlay-renderer';
 export * from './sprite-assets';
 export * from './sprite-debug';

@@ -7,17 +7,11 @@ import { createPixiFramePool } from '@arcade/runtime/pixi';
 import { createFighterAnimationView } from './fighter-animation-view';
 import { resolveSpritePoseFacingRight } from './sprite-facing';
 import {
-  createAnimationPlayerState,
-  getAttackPhaseClip,
+  advanceFighterPose,
+  createFighterPosePlayer,
+  type FighterPosePlayer,
   getCharacterAnimationMap,
-  getStateClip,
-  playClip,
-  resolveAttackPhase,
-  resolveAttackPhaseProgress,
-  resolveRemainingStateProgress,
-  seekToProgress,
-  setPlaybackSpeed,
-  updateAnimationPlayer,
+  resolveFighterPoseTransform,
 } from './sprites';
 import {
   getProcessedSpriteFrameCanvas,
@@ -85,7 +79,7 @@ export function createEthicPixiCombat(options: { actors: Container; projectiles:
   options.actors.sortableChildren = true;
   const fighterSprites = new Map<string, Sprite>();
   const fighterFallbacks = new Map<string, Graphics>();
-  const animationStates = new Map<string, ReturnType<typeof createAnimationPlayerState>>();
+  const posePlayers = new Map<string, FighterPosePlayer>();
   const textureCache = new Map<string, Texture>();
   let actorUpdates = 0;
   let textureUploads = 0;
@@ -142,59 +136,14 @@ export function createEthicPixiCombat(options: { actors: Container; projectiles:
     };
     const animMap = getCharacterAnimationMap(fighter.characterId as CharacterId);
     if (!animMap?.atlas) return renderFallback();
-    let state = animationStates.get(fighter.id) ?? createAnimationPlayerState();
-    let clip = null;
-    let poseProgress: number | null = null;
-    if ((fighter.state === 'attacking' || fighter.state === 'special') && fighter.currentAttack) {
-      const phase = resolveAttackPhase(
-        fighter.attackFrame,
-        fighter.currentAttack.startup,
-        fighter.currentAttack.active,
-        fighter.currentAttack.recovery
-      );
-      const totalAttackFrames =
-        fighter.currentAttack.startup +
-        fighter.currentAttack.active +
-        fighter.currentAttack.recovery;
-      const airAttackClip = !fighter.isGrounded
-        ? (animMap.manifest.clips.find((candidate) => candidate.id === 'air_attack_v2') ?? null)
-        : null;
-      if (airAttackClip) {
-        clip = airAttackClip;
-        poseProgress = Math.max(
-          0,
-          Math.min(1, fighter.attackFrame / Math.max(1, totalAttackFrames - 1))
-        );
-      } else {
-        clip = getAttackPhaseClip(
-          animMap,
-          fighter.currentAttack.id,
-          phase,
-          fighter.currentAttack.type
-        );
-        poseProgress = resolveAttackPhaseProgress(
-          fighter.attackFrame,
-          fighter.currentAttack.startup,
-          fighter.currentAttack.active,
-          fighter.currentAttack.recovery
-        );
-      }
+    let posePlayer = posePlayers.get(fighter.id);
+    if (!posePlayer) {
+      posePlayer = createFighterPosePlayer();
+      posePlayers.set(fighter.id, posePlayer);
     }
-    clip ??= getStateClip(animMap, fighter.state);
-    if (fighter.state === 'hitstun' && fighter.hitstunFrames > 0) {
-      poseProgress = resolveRemainingStateProgress(fighter.stateFrame, fighter.hitstunFrames);
-    }
-    if (!clip) return renderFallback();
-    if (state.currentClip?.id !== clip.id) state = playClip(state, clip, 1);
-    if (poseProgress !== null) {
-      state = { ...seekToProgress(state, poseProgress), isPlaying: true };
-    } else if (state.currentClip?.id === clip.id) {
-      state = updateAnimationPlayer(setPlaybackSpeed(state, 1), 1);
-    }
-    animationStates.set(fighter.id, state);
-
-    const clipFrame = clip.frames[state.currentFrame];
-    const atlasFrame = clipFrame ? animMap.atlas.frames[clipFrame.frameIndex] : null;
+    const pose = advanceFighterPose(posePlayer, fighter, animMap, frame);
+    if (!pose) return renderFallback();
+    const atlasFrame = animMap.atlas.frames[pose.atlasFrameIndex];
     if (!atlasFrame) return renderFallback();
     const source = getProcessedSpriteFrameCanvas(animMap.atlas, atlasFrame);
     if (!source) return renderFallback();
@@ -214,7 +163,8 @@ export function createEthicPixiCombat(options: { actors: Container; projectiles:
     );
     sprite.texture = textureFor(fighter.characterId, atlasFrame.index, source);
     sprite.anchor.set(atlasFrame.pivot.x, atlasFrame.pivot.y);
-    const spriteFacingRight = resolveSpritePoseFacingRight(fighter, clip.id);
+    const spriteFacingRight = resolveSpritePoseFacingRight(fighter, pose.clip.id);
+    const transform = resolveFighterPoseTransform(fighter, animation, pose.clip.id);
     sprite.position.set(
       fighter.x +
         animation.recoilOffsetX +
@@ -222,12 +172,10 @@ export function createEthicPixiCombat(options: { actors: Container; projectiles:
       fighter.getWorldY() + animation.bobOffsetY + animation.actionOffsetY
     );
     sprite.scale.set(
-      scale *
-        (spriteFacingRight ? 1 : -1) *
-        Math.max(0.86, Math.min(1.16, animation.bodyWidthScale)),
-      scale * Math.max(0.86, Math.min(1.16, animation.bodyHeightScale))
+      scale * (spriteFacingRight ? 1 : -1) * transform.stretchX * transform.turnScaleX,
+      scale * transform.stretchY
     );
-    sprite.rotation = Math.max(-0.18, Math.min(0.18, animation.bodyLean * 0.18));
+    sprite.rotation = transform.rotation;
     sprite.zIndex = fighter.lane;
     sprite.alpha = fighter.state === 'knockdown' ? 0.72 : 1;
     sprite.visible = true;
@@ -274,6 +222,7 @@ export function createEthicPixiCombat(options: { actors: Container; projectiles:
       fighterSprites.clear();
       fighterFallbacks.clear();
       textureCache.clear();
+      posePlayers.clear();
     },
   };
 }

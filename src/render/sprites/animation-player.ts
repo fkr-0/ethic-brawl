@@ -191,7 +191,8 @@ export function seekToFrame(state: AnimationPlayerState, frameIndex: number): An
 }
 
 /**
- * Seek to progress (0-1)
+ * Seek to progress (0-1), giving every frame an equal share of the range so
+ * the final drawing is held as long as the others instead of for one instant.
  */
 export function seekToProgress(
   state: AnimationPlayerState,
@@ -203,6 +204,6 @@ export function seekToProgress(
     return state;
   }
 
-  const targetFrame = Math.floor(clampedProgress * (state.currentClip.frames.length - 1));
+  const targetFrame = Math.floor(clampedProgress * state.currentClip.frames.length + 1e-9);
   return seekToFrame(state, targetFrame);
 }

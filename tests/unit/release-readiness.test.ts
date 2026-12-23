@@ -38,7 +38,7 @@ describe('major release readiness assets', () => {
       "observeAttackClipSequence(page, 'j', 'attack_light')",
       "observeAttackClipSequence(page, 'i', 'attack_special')",
       "['hitstun', 'hit_light_v2'].includes",
-      'transitionFromClipId',
+      'jump_air_v2',
       'depthScale',
     ]) {
       expect(spriteAnimationE2E).toContain(contract);

@@ -1,20 +1,3 @@
-const LOCOMOTION_CLIPS = new Set([
-  'idle',
-  'run',
-  'idle_v2',
-  'walk_forward_v2',
-  'walk_backward_v2',
-  'run_start_v2',
-  'run_v2',
-  'run_stop_v2',
-]);
-
-function isAttackPhaseClip(clipId: string): boolean {
-  return /(?:attack|strike|jab|hook|sweep).*(?:startup|active|recovery)|(?:startup|active|recovery).*?(?:attack|strike|jab|hook|sweep)/i.test(
-    clipId
-  );
-}
-
 export function resolveRemainingStateProgress(
   elapsedFrames: number,
   remainingFrames: number
@@ -57,10 +40,4 @@ export function shouldRestartAnimationClip(
   targetClipId: string
 ): boolean {
   return currentClipId !== targetClipId;
-}
-
-export function resolveClipTransitionFrames(previousClipId: string, nextClipId: string): number {
-  if (LOCOMOTION_CLIPS.has(previousClipId) && LOCOMOTION_CLIPS.has(nextClipId)) return 7;
-  if (isAttackPhaseClip(previousClipId) || isAttackPhaseClip(nextClipId)) return 2;
-  return 4;
 }
