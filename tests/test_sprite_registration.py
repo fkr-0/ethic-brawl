@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -81,6 +84,33 @@ class RegistrationTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class LabEditTest(unittest.TestCase):
+    """The sprite lab stores edits through ``apply_edit``."""
+
+    def edit(self, edit: dict, **sheet) -> dict:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "curation.json"
+            entry = {"output_suffix": "idle.png", "frame_offsets": [[2, 3]] * 16, **sheet}
+            document = {"sheets": [entry]}
+            character = mock.Mock(character="nobody")
+            with mock.patch.object(
+                registration, "curation_sheets", return_value=[(path, document, entry, "idle.png")]
+            ):
+                registration.apply_edit(character, {"sheet": "idle.png", **edit})
+            return json.loads(path.read_text("utf-8"))["sheets"][0]
+
+    def test_a_nudge_moves_and_locks_only_its_frame(self) -> None:
+        sheet = self.edit({"nudges": {"4": [1, -10]}}, registration_locked=[7])
+        self.assertEqual(sheet["frame_offsets"][4], [3, -7])
+        self.assertEqual(sheet["frame_offsets"][5], [2, 3])
+        self.assertEqual(sheet["registration_locked"], [4, 7])
+
+    def test_unusable_edits_are_refused(self) -> None:
+        for edit in ({"nudges": {"16": [0, 1]}}, {"nudges": {"1": [2]}}, {"scale": 3}):
+            with self.subTest(edit=edit), self.assertRaises(SystemExit):
+                self.edit(edit)
 
 
 class BackgroundTest(unittest.TestCase):

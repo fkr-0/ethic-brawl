@@ -40,6 +40,7 @@
     "sprites:grid": "python3 scripts/propose-source-grid.py",
     "sprites:register": "python3 scripts/register-sprite-ground.py",
     "sprites:check": "python3 scripts/register-sprite-ground.py --check",
+    "sprites:lab": "vite --config tools/sprite-lab/vite.config.ts",
     "sprites:audit": "python3 scripts/audit-sprite-frame-geometry.py",
     "sprites:review": "python3 scripts/camus-sprite-review-calibration.py",
     "sprites:test": "python3 -m unittest tests.test_sprite_registration tests.test_build_source_edges tests.test_build_figure_layout tests.test_sprite_frame_geometry tests.test_camus_sprite_review_calibration tests.test_remove_sprite_matte",

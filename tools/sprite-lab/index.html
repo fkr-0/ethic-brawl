@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Sprite lab · Ethic Brawl</title>
+    <style>
+      :root { color-scheme: dark; font: 14px/1.4 system-ui, sans-serif; --line: #3a3550; --hot: #ffcf5a; --bad: #ff7b72; }
+      * { box-sizing: border-box; }
+      body { margin: 0; height: 100vh; display: grid; grid-template-columns: 260px 1fr 250px; background: #16131f; color: #ebe7f5; }
+      nav, aside { overflow: auto; padding: 12px; border-right: 1px solid var(--line); }
+      aside { border: 0; border-left: 1px solid var(--line); }
+      main { display: grid; grid-template-rows: 1fr auto; min-width: 0; }
+      #stage { width: 100%; height: 100%; min-height: 0; display: block; }
+      #strip { display: flex; gap: 6px; padding: 10px; overflow-x: auto; border-top: 1px solid var(--line); }
+      #strip canvas { display: block; width: 96px; height: 96px; }
+      button, select { font: inherit; color: inherit; background: #262138; border: 1px solid var(--line); border-radius: 5px; padding: 5px 9px; cursor: pointer; }
+      button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--hot); outline-offset: 1px; }
+      button[aria-pressed='true'], button[aria-current='true'] { border-color: var(--hot); background: #3a3150; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      select { width: 100%; margin-bottom: 10px; }
+      #clips { display: grid; gap: 3px; }
+      #clips button { display: flex; justify-content: space-between; text-align: left; border-color: transparent; }
+      #clips b { color: var(--bad); }
+      #strip button { padding: 3px; font-size: 12px; flex: none; }
+      #strip .flag { color: var(--bad); } #strip .edit { color: var(--hot); }
+      h2 { font-size: 13px; margin: 14px 0 6px; color: #b9b0d4; }
+      .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      label { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+      kbd { background: #262138; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+      #status { min-height: 3em; } #status.error { color: var(--bad); }
+      dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; margin: 0; }
+      dd { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <select id="fighter" aria-label="Fighter"></select>
+      <button id="next" type="button">Next flagged clip (N)</button>
+      <h2>Clips</h2>
+      <div id="clips"></div>
+    </nav>
+    <main>
+      <canvas id="stage"></canvas>
+      <div id="strip"></div>
+    </main>
+    <aside>
+      <div class="row">
+        <button id="play" type="button">Pause</button>
+        <button id="prev" type="button" aria-label="Previous frame">◀</button>
+        <button id="step" type="button" aria-label="Next frame">▶</button>
+      </div>
+      <h2>Speed</h2>
+      <input id="speed" type="range" min="0.1" max="1" step="0.1" value="1" aria-label="Playback speed" />
+      <h2>Compare</h2>
+      <label><input id="onion" type="checkbox" checked /> previous frame</label>
+      <label><input id="idle" type="checkbox" /> idle pose (size check)</label>
+      <h2>Sheet size</h2>
+      <input id="scale" type="range" min="0.8" max="1.25" step="0.01" value="1" aria-label="Sheet scale" />
+      <span id="scale-value">100%</span>
+      <h2>Frame</h2>
+      <p id="frame-info"></p>
+      <div class="row">
+        <button id="save" type="button">Save (S)</button>
+        <button id="revert" type="button">Discard</button>
+        <button id="auto" type="button">Back to automatic</button>
+      </div>
+      <p id="status" role="status">Checking all sheets…</p>
+      <h2>Keys</h2>
+      <dl>
+        <dt><kbd>arrows</kbd></dt><dd>move frame 1 px</dd>
+        <dt><kbd>shift</kbd></dt><dd>with arrows, 5 px</dd>
+        <dt><kbd>space</kbd></dt><dd>play or pause</dd>
+        <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>step frames</dd>
+      </dl>
+    </aside>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

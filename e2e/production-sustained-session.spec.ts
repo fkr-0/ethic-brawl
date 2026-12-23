@@ -358,22 +358,23 @@ test('recovers malformed Story storage while preserving unrelated save data and 
   await waitForScene(page, 'character-select');
   expect((await getSnapshot(page)).app.storyMenuOpen).toBe(false);
 
-  // Startup recovery must preserve both unreadable primary bytes and the last
-  // known backup; only an explicit reset may discard either.
-  const backup = await page.evaluate((key) => {
-    localStorage.setItem(key, '{malformed');
-    return localStorage.getItem(`${key}.backup`);
-  }, STORAGE_KEYS.PROGRESS);
-  expect(backup).not.toBeNull();
+  // A damaged primary is repaired from the last good backup, so the player keeps
+  // earlier progress and is offered the recovered run; unrelated storage is untouched.
+  await page.evaluate((key) => localStorage.setItem(key, '{malformed'), STORAGE_KEYS.PROGRESS);
   await page.reload();
   await waitForScene(page, 'start');
-  const recoveredRaw = await page.evaluate(
-    (key) => ({
-      primary: localStorage.getItem(key),
-      backup: localStorage.getItem(`${key}.backup`),
+  await selectStartItem(page, 2);
+  await tapKey(page, 'Enter');
+  await expect.poll(async () => (await getSnapshot(page)).app.storyMenuOpen).toBe(true);
+  const repaired = await page.evaluate((key) => {
+    const raw = localStorage.getItem(key);
+    return {
+      data: raw ? JSON.parse(raw).data : null,
       unrelated: localStorage.getItem('ethic_phase6_unrelated'),
-    }),
-    STORAGE_KEYS.PROGRESS
-  );
-  expect(recoveredRaw).toEqual({ primary: '{malformed', backup, unrelated: 'preserve-me' });
+    };
+  }, STORAGE_KEYS.PROGRESS);
+  expect(repaired.data?.version).toBe(2);
+  expect(repaired.data?.campaignProgress?.flow?.formatVersion).toBe(2);
+  expect(repaired.data?.bestScores).toEqual([sentinelScore]);
+  expect(repaired.unrelated).toBe('preserve-me');
 });

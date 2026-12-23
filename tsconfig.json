@@ -22,6 +22,6 @@
       "@arcade/runtime/*": ["vendor/arcade-runtime.d.mts"]
     }
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"],
+  "include": ["src/**/*.ts", "tests/**/*.ts", "tools/**/*.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

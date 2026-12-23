@@ -15,7 +15,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from collections import deque
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -2053,23 +2055,38 @@ def output_name(character: str, suffix: str) -> str:
     return f"{character}_{suffix}"
 
 
-def build_character(character: CharacterSpec) -> dict[str, object]:
+def render_sheet(job: tuple[str, int]) -> list[dict[str, object]]:
+    """Slice and write one sheet; safe to run in a worker process."""
+
+    character_id, sheet_index = job
+    character = CHARACTERS[character_id]
+    spec = sheet_specs(character)[sheet_index]
+    source_path = character.render_dir / spec.source
+    if not source_path.is_file():
+        raise FileNotFoundError(f"Missing {character_id} render source: {source_path}")
+    image, frame_report = prepare_sheet(source_path, spec)
+    filename = output_name(character_id, spec.output_suffix)
+    write_png(image, character.asset_dir / filename)
+    write_png(image, character.public_dir / filename)
+    return frame_report
+
+
+def build_character(
+    character: CharacterSpec,
+    frame_reports: list[list[dict[str, object]]] | None = None,
+) -> dict[str, object]:
     specs = sheet_specs(character)
     curation = load_curation(character)
     manifest_sheets: list[dict[str, object]] = []
     for sheet_index, spec in enumerate(specs):
         source_path = character.render_dir / spec.source
-        if not source_path.is_file():
-            raise FileNotFoundError(
-                f"Missing {character.character} render source: {source_path}"
-            )
-
-        image, frame_report = prepare_sheet(source_path, spec)
+        frame_report = (
+            render_sheet((character.character, sheet_index))
+            if frame_reports is None
+            else frame_reports[sheet_index]
+        )
         filename = output_name(character.character, spec.output_suffix)
         asset_path = character.asset_dir / filename
-        public_path = character.public_dir / filename
-        write_png(image, asset_path)
-        write_png(image, public_path)
 
         sheet_manifest: dict[str, object] = {
             "sheet_index": sheet_index,
@@ -2378,9 +2395,20 @@ def main() -> None:
         )
         return
 
+    jobs = [
+        (character.character, index)
+        for character in characters
+        for index in range(len(sheet_specs(character)))
+    ]
+    with ProcessPoolExecutor(max_workers=max(1, min(12, (os.cpu_count() or 2) - 2))) as pool:
+        reports = dict(zip(jobs, pool.map(render_sheet, jobs)))
+
     frame_count = 0
     for character in characters:
-        manifest = build_character(character)
+        manifest = build_character(
+            character,
+            [report for (owner, _), report in reports.items() if owner == character.character],
+        )
         check_character(character)
         frame_count += int(manifest["authored_frame_count"])
     print(

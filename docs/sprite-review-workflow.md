@@ -7,6 +7,18 @@ automatic pipeline is not enough. It names the single transform authority,
 the tools on each side of the editor boundary, the order in which to use them,
 and what is deliberately not automated.
 
+## Quick path: the sprite lab
+
+`pnpm sprites:lab` opens a local page that plays every clip with the game's own
+animation clock. Press **N** for the next flagged clip, move a frame with the
+arrow keys, press **S**. Saving writes `frame_offsets`, locks the frame against
+automatic registration, rebuilds the fighter and re-runs `sprites:check`; if the
+build rejects the edit, everything is put back. **Back to automatic** unlocks a
+frame. "Sheet size" rescales a whole sheet and re-registers its unlocked frames.
+
+Use the longer loop below only for what the lab does not do: wrong source grids
+(`sprites:grid`, editor source-edge panel) and pixel repairs (Atlas Editor).
+
 ## Authority model (do not drift)
 
 | Layer | Files | Owner |

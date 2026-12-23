@@ -323,6 +323,55 @@ def curation_sheets(character: Any) -> list[tuple[Path, dict[str, Any], dict[str
     return found
 
 
+def apply_edit(character: Any, edit: dict[str, Any]) -> None:
+    """Store one hand correction from the sprite lab.
+
+    ``nudges`` maps frame -> [dx, dy] and locks those frames; ``unlock`` hands
+    frames back to automatic registration; ``scale`` multiplies the whole sheet.
+    """
+
+    suffix = edit["sheet"]
+    entry = next(
+        ((path, doc, sheet) for path, doc, sheet, name in curation_sheets(character) if name == suffix),
+        None,
+    )
+    if entry is None:
+        raise SystemExit(f"{character.character} has no curated sheet {suffix}")
+    path, document, sheet = entry
+    frames = range(16)
+    nudges = {int(frame): [int(v) for v in delta] for frame, delta in edit.get("nudges", {}).items()}
+    unlock = {int(frame) for frame in edit.get("unlock", [])}
+    scale = float(edit.get("scale", 1))
+    if not (set(nudges) | unlock) <= set(frames) or any(len(d) != 2 for d in nudges.values()):
+        raise SystemExit("Edit names a frame outside 0-15 or a malformed nudge")
+    scales = [round(float(v) * scale, 3) for v in sheet.get("frame_scales") or [1.0] * 16]
+    if not all(0.5 <= value <= 1.5 for value in scales):
+        raise SystemExit("Scale must keep every frame between 0.5 and 1.5")
+
+    locked = (set(sheet.get("registration_locked", [])) - unlock) | set(nudges)
+    offsets = [list(v) for v in sheet.get("frame_offsets") or [[0, 0] for _ in frames]]
+    if scale != 1 or unlock:
+        # A new size moves the feet, so recompute everything not tuned by hand.
+        sheet["frame_scales"] = scales
+        path.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", "utf-8")
+        builder = load_builder()
+        index = next(
+            i for i, s in enumerate(builder.sheet_specs(character)) if s.output_suffix == suffix
+        )
+        planned = plan_sheet((character.character, index))[2]
+        offsets = [offsets[f] if f in locked - set(nudges) else planned[f] for f in frames]
+        if scale == 1:
+            current = sheet.get("frame_offsets") or offsets
+            offsets = [planned[f] if f in unlock else list(current[f]) for f in frames]
+    for frame, (dx, dy) in nudges.items():
+        offsets[frame] = [offsets[frame][0] + dx, offsets[frame][1] + dy]
+    sheet["frame_offsets"] = offsets
+    sheet.pop("registration_locked", None)
+    if locked:
+        sheet["registration_locked"] = sorted(locked)
+    path.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", "utf-8")
+
+
 def workers() -> int:
     return max(1, min(12, (os.cpu_count() or 2) - 2))
 
@@ -333,11 +382,18 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--write", action="store_true", help="store offsets in the curation files")
     mode.add_argument("--check", action="store_true", help="fail when shipped sheets drift")
+    mode.add_argument("--apply", type=Path, help="store one sprite-lab edit (JSON file)")
     parser.add_argument("--json", type=Path, help="write the --check findings to this file")
     args = parser.parse_args()
 
     builder = load_builder()
     characters = builder.selected_characters(args.character)
+
+    if args.apply:
+        if len(characters) != 1:
+            parser.error("--apply needs exactly one --character")
+        apply_edit(characters[0], json.loads(args.apply.read_text("utf-8")))
+        return 0
 
     if args.check:
         jobs = []
