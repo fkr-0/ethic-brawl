@@ -17,6 +17,13 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def needs_local_files(*paths: str):
+    """Skip where the unpublished render sources are absent, such as in CI."""
+    missing = [path for path in paths if not (ROOT / path).exists()]
+    return unittest.skipIf(missing, f"unpublished source art is not in this checkout: {missing}")
+
 SCRIPT = ROOT / "scripts" / "camus-sprite-review-calibration.py"
 SPEC = importlib.util.spec_from_file_location("camus_sprite_review_calibration", SCRIPT)
 if SPEC is None or SPEC.loader is None:
@@ -60,6 +67,7 @@ def digest(path: Path) -> str:
 
 
 class CamusSpriteReviewCalibrationTests(unittest.TestCase):
+    @needs_local_files("docs/prompts/fighter-animation-v2/render-jobs/camus/selected/idle_turn_4x4.png")
     def test_projection_covers_exact_current_camus_runtime_authority(self) -> None:
         project, authority = review.build_review_project(
             ROOT, receipt_relative=current_audit_receipt()
@@ -111,6 +119,7 @@ class CamusSpriteReviewCalibrationTests(unittest.TestCase):
         self.assertAlmostEqual(idle["fps"], 60 / 7, places=5)
         self.assertEqual(idle["order"], list(range(8)))
 
+    @needs_local_files("docs/prompts/fighter-animation-v2/render-jobs/machiavelli/selected/idle_turn_4x4.png")
     def test_machiavelli_uses_same_generic_review_contract(self) -> None:
         review.configure_character("machiavelli")
         self.addCleanup(review.configure_character, "camus")
@@ -146,6 +155,7 @@ class CamusSpriteReviewCalibrationTests(unittest.TestCase):
             )
         )
 
+    @needs_local_files("docs/prompts/fighter-animation-v2/render-jobs/camus/selected/idle_turn_4x4.png")
     def test_noop_export_is_byte_stable(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory)
@@ -191,6 +201,7 @@ class CamusSpriteReviewCalibrationTests(unittest.TestCase):
                 13,
             )
 
+    @needs_local_files("docs/prompts/fighter-animation-v2/render-jobs/camus/selected/idle_turn_4x4.png")
     def test_review_source_plus_canonical_transform_reproduces_runtime_pixels(self) -> None:
         manifest = json.loads((ROOT / review.GENERATED_MANIFEST).read_text(encoding="utf-8"))
         builder = review._load_animation_builder(ROOT)
@@ -219,6 +230,7 @@ class CamusSpriteReviewCalibrationTests(unittest.TestCase):
                 f"review current transform drifted from generated Camus sheet {sheet_index}",
             )
 
+    @needs_local_files(".ws-bridge/visual-evidence/ethic-brawl/ethic-brawl-sprite-alignment/phase1-camus-audit/camus-geometry-receipt.json")
     def test_phase1_receipt_rejects_postmanual_curation_drift(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "drifted since the selected geometry audit"):
             review.build_review_project(ROOT)

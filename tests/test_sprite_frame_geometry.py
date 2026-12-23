@@ -15,6 +15,13 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def needs_local_files(*paths: str):
+    """Skip where the unpublished render sources are absent, such as in CI."""
+    missing = [path for path in paths if not (ROOT / path).exists()]
+    return unittest.skipIf(missing, f"unpublished source art is not in this checkout: {missing}")
+
 SCRIPT = ROOT / "scripts" / "audit-sprite-frame-geometry.py"
 BUILDER_SCRIPT = ROOT / "scripts" / "build-character-animation-v2.py"
 SPEC = importlib.util.spec_from_file_location("sprite_frame_geometry", SCRIPT)
@@ -33,6 +40,7 @@ BUILDER_SPEC.loader.exec_module(builder)
 
 
 class SpriteFrameGeometryTests(unittest.TestCase):
+    @needs_local_files("docs/prompts/fighter-animation-v2/render-jobs/leibniz/selected/idle_turn_4x4.png")
     def test_absolute_output_dir_serializes_external_evidence_paths(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             output_dir = Path(temporary_directory) / "sprite-audit"
@@ -75,6 +83,7 @@ class SpriteFrameGeometryTests(unittest.TestCase):
         self.assertEqual(cleaned.getpixel((126, 255))[3], 0)
         self.assertEqual(cleaned.getpixel((126, 228))[3], 255)
 
+    @needs_local_files("docs/prompts/fighter-animation-v2/render-jobs/camus/selected/idle_turn_4x4.png")
     def test_camus_idle_detached_edge_cleanup_preserves_actual_body_and_ground(self) -> None:
         manifest = json.loads(
             (ROOT / "assets/sprites/roster/camus/source/animation-v2/manifest.json").read_text(
