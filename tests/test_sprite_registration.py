@@ -126,6 +126,18 @@ class BackgroundTest(unittest.TestCase):
         self.assertEqual(cleaned.getpixel((128, 160))[3], 0)
         self.assertEqual(cleaned.getpixel((128, 200))[3], 255)
 
+    def test_native_alpha_drops_haze_and_solidifies_the_drawing(self) -> None:
+        sheet = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        sheet.paste((200, 90, 10, 12), (8, 8, 56, 56))
+        sheet.paste((200, 90, 10, 120), (15, 15, 49, 49))
+        sheet.paste((200, 90, 10, 252), (16, 16, 48, 48))
+        cleaned = builder.clean_native_alpha(sheet)
+        self.assertEqual(cleaned.getpixel((10, 10)), (0, 0, 0, 0))
+        self.assertEqual(cleaned.getpixel((15, 30))[3], 120)
+        self.assertEqual(cleaned.getpixel((30, 30)), (200, 90, 10, 255))
+        with self.assertRaises(RuntimeError):
+            builder.clean_native_alpha(sheet.convert("RGB"))
+
     def test_a_prop_close_to_the_key_colour_survives_only_when_asked(self) -> None:
         key, prop = (254, 113, 1), (240, 140, 5)
         original = Image.new("RGB", (128, 128), key)

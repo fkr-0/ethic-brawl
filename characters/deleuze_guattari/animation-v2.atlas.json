@@ -23,7 +23,7 @@
   },
   "sheets": [
     {
-      "source": "selected/idle_turn_4x4.png",
+      "source": "v3/idle_turn_4x4.png",
       "output_suffix": "idle_turn_4x4.png",
       "source_grid": [
         4,
@@ -32,8 +32,8 @@
       "source_frames": [
         0,
         1,
-        2,
-        3,
+        1,
+        0,
         4,
         5,
         6,
@@ -49,68 +49,68 @@
       ],
       "frame_offsets": [
         [
-          2,
-          0
-        ],
-        [
-          8,
-          -4
-        ],
-        [
-          20,
-          -3
-        ],
-        [
-          29,
-          0
-        ],
-        [
-          5,
-          0
-        ],
-        [
-          14,
-          0
-        ],
-        [
-          19,
-          -4
-        ],
-        [
-          22,
+          0,
           0
         ],
         [
           0,
-          1
-        ],
-        [
-          13,
           0
         ],
         [
-          11,
-          1
-        ],
-        [
-          16,
+          0,
           0
         ],
         [
-          1,
-          27
+          0,
+          0
         ],
         [
-          12,
-          27
+          0,
+          0
         ],
         [
-          16,
-          28
+          0,
+          0
         ],
         [
-          16,
-          27
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
         ]
       ],
       "frame_scales": [
@@ -131,7 +131,7 @@
         1.0,
         1.0
       ],
-      "background_mode": "background-aware",
+      "background_mode": "alpha",
       "background_threshold": 55,
       "clips": {
         "idle_v2": {
@@ -168,7 +168,22 @@
           "mode": "once",
           "duration": 3
         }
-      }
+      },
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": false,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        378,
+        378
+      ]
     },
     {
       "source": "selected/walk_forward_backward_4x4.png",

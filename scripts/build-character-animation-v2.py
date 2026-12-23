@@ -364,9 +364,10 @@ def base_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
                 "dark-edge",
                 "background-aware",
                 "polynomial",
+                "alpha",
             }:
                 raise RuntimeError(
-                    f"{character.curation_file}: background_mode must be light-edge, dark-edge, background-aware, or polynomial"
+                    f"{character.curation_file}: background_mode must be light-edge, dark-edge, background-aware, polynomial, or alpha"
                 )
             if (
                 not isinstance(background_threshold, (int, float))
@@ -819,9 +820,10 @@ def action_sheet_specs(character: CharacterSpec) -> tuple[SheetSpec, ...]:
             "dark-edge",
             "background-aware",
             "polynomial",
+            "alpha",
         }:
             raise RuntimeError(
-                f"{character.action_curation_file}: background_mode must be light-edge, dark-edge, background-aware, or polynomial"
+                f"{character.action_curation_file}: background_mode must be light-edge, dark-edge, background-aware, polynomial, or alpha"
             )
         if not 10 <= background_threshold <= 180:
             raise RuntimeError(
@@ -1607,9 +1609,32 @@ def clear_enclosed_key_colour(
     return Image.fromarray(out, "RGBA")
 
 
+# Renders with real transparency still carry a faint haze around each drawing
+# and stop just short of full opacity inside it. Snap both ends, keep the edge.
+ALPHA_HAZE_MAX = 40
+ALPHA_SOLID_MIN = 224
+
+
+def clean_native_alpha(source: Image.Image) -> Image.Image:
+    """Use the render's own alpha channel; fail closed when it has none."""
+
+    alpha = source.getchannel("A") if source.mode == "RGBA" else None
+    if alpha is None or sum(alpha.histogram()[:ALPHA_HAZE_MAX]) < 0.2 * source.width * source.height:
+        raise RuntimeError("background_mode alpha needs a render with a transparent background")
+    snapped = alpha.point(
+        lambda value: 0 if value < ALPHA_HAZE_MAX else 255 if value >= ALPHA_SOLID_MIN else value
+    )
+    cleaned = Image.new("RGBA", source.size, (0, 0, 0, 0))
+    cleaned.paste(source, (0, 0), snapped.point(lambda value: 255 if value else 0))
+    cleaned.putalpha(snapped)
+    return cleaned
+
+
 def remove_sheet_background(source: Image.Image, spec: SheetSpec) -> Image.Image:
     """Whole-sheet background removal used by figure-layout slicing."""
 
+    if spec.background_mode == "alpha":
+        return clean_native_alpha(source)
     if spec.background_mode == "polynomial":
         cleared = remove_polynomial_background(source, spec.background_threshold)
     elif spec.background_mode in {"dark-edge", "background-aware"}:
@@ -1648,7 +1673,9 @@ def extract_source_figures(
 
     if not spec.source_figure_rows:
         raise RuntimeError(f"{spec.source}: figure layout requires source_figure_rows")
-    cleared = remove_sheet_background(source.convert("RGBA"), spec)
+    cleared = remove_sheet_background(
+        source if spec.background_mode == "alpha" else source.convert("RGBA"), spec
+    )
     if spec.strip_guide_lines:
         cleared, _ = remove_border_guide_lines(cleared)
     rgba = np.array(cleared)
@@ -1903,6 +1930,8 @@ def prepare_normalized_source_cell(
             cell, detached_edge_cleanup = remove_detached_edge_components(cell)
         return cell, spec.background_mode, spec.background_threshold, detached_edge_cleanup
 
+    if spec.background_mode == "alpha":
+        raise RuntimeError("background_mode alpha requires source_layout figures")
     source_row, source_column = divmod(source_frame_index, spec.source_columns)
     cell = source.crop(
         (
