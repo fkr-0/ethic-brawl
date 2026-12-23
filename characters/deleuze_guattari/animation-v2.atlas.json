@@ -186,94 +186,94 @@
       ]
     },
     {
-      "source": "selected/walk_forward_backward_4x4.png",
+      "source": "v3/walk_forward_backward_4x4.png",
       "output_suffix": "walk_forward_backward_4x4.png",
       "source_grid": [
         4,
         4
       ],
       "source_frames": [
-        0,
-        1,
-        2,
-        3,
         4,
         5,
         6,
         7,
-        8,
-        9,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15
+        4,
+        5,
+        6,
+        7,
+        7,
+        6,
+        5,
+        4,
+        7,
+        6,
+        5,
+        4
       ],
       "frame_offsets": [
         [
-          1,
-          2
+          0,
+          0
         ],
         [
-          -1,
-          1
+          0,
+          0
         ],
         [
-          1,
-          1
+          0,
+          0
         ],
         [
-          5,
-          2
+          0,
+          0
         ],
         [
-          2,
-          2
+          0,
+          0
         ],
         [
-          2,
-          3
+          0,
+          0
         ],
         [
-          1,
-          2
+          0,
+          0
         ],
         [
-          2,
-          2
+          0,
+          0
         ],
         [
-          -4,
-          1
+          0,
+          0
         ],
         [
-          -4,
-          1
+          0,
+          0
         ],
         [
-          -4,
-          1
+          0,
+          0
         ],
         [
-          -4,
-          3
+          0,
+          0
         ],
         [
-          -3,
-          3
+          0,
+          0
         ],
         [
-          -5,
-          3
+          0,
+          0
         ],
         [
-          -7,
-          1
+          0,
+          0
         ],
         [
-          -7,
-          3
+          0,
+          0
         ]
       ],
       "frame_scales": [
@@ -294,7 +294,7 @@
         1.0,
         1.0
       ],
-      "background_mode": "background-aware",
+      "background_mode": "alpha",
       "background_threshold": 55,
       "clips": {
         "walk_forward_v2": {
@@ -332,10 +332,19 @@
         4,
         4,
         4
+      ],
+      "clear_enclosed_key": false,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review.",
+        "Rows 3-4 of this render repeat the idle turn; backward walk plays the forward stride in reverse until the retake arrives."
+      ],
+      "nominal_source_cell": [
+        381,
+        381
       ]
     },
     {
-      "source": "selected/run_start_loop_stop_4x4.png",
+      "source": "v3/run_start_loop_stop_4x4.png",
       "output_suffix": "run_start_loop_stop_4x4.png",
       "source_grid": [
         4,
@@ -361,68 +370,68 @@
       ],
       "frame_offsets": [
         [
-          -7,
-          10
+          0,
+          0
         ],
         [
-          -11,
-          10
+          0,
+          0
         ],
         [
-          -24,
-          10
+          0,
+          0
         ],
         [
-          7,
-          10
+          0,
+          0
         ],
         [
-          -25,
-          14
+          0,
+          0
         ],
         [
-          -14,
-          14
+          0,
+          0
         ],
         [
-          -21,
-          14
+          0,
+          0
         ],
         [
-          3,
-          14
+          0,
+          6
         ],
         [
-          -14,
-          12
+          0,
+          0
         ],
         [
-          -16,
-          12
+          0,
+          0
         ],
         [
-          -16,
-          12
+          0,
+          0
         ],
         [
-          3,
-          12
+          0,
+          16
         ],
         [
-          2,
-          43
+          0,
+          0
         ],
         [
-          -5,
-          43
+          0,
+          0
         ],
         [
-          -16,
-          43
+          0,
+          0
         ],
         [
-          6,
-          46
+          0,
+          0
         ]
       ],
       "frame_scales": [
@@ -443,7 +452,7 @@
         1.0,
         1.0
       ],
-      "background_mode": "background-aware",
+      "background_mode": "alpha",
       "background_threshold": 55,
       "clips": {
         "run_start_v2": {
@@ -481,19 +490,20 @@
           "duration": 4
         }
       },
-      "source_row_edges": [
-        0,
-        321,
-        620,
-        912,
-        1254
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
       ],
-      "source_column_edges": [
-        0,
-        310,
-        593,
-        890,
-        1254
+      "clear_enclosed_key": false,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        357,
+        357
       ]
     },
     {
