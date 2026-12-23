@@ -22,7 +22,7 @@ env:
 
 jobs:
   appimage:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout workflow revision
         uses: actions/checkout@v5
