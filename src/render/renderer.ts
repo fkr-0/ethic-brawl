@@ -23,6 +23,11 @@ import {
   resolveFightStageEvent,
 } from './fight-presentation';
 import { createFighterAnimationView } from './fighter-animation-view';
+import {
+  drawPaintedBackdrop,
+  getPaintedBackdropStatus,
+  getStageImage,
+} from './stage-backdrop-canvas';
 import { resolveSpritePoseFacingRight } from './sprite-facing';
 import type { AnimationClip, AttackPhase, CharacterAnimationMap } from './sprites/runtime';
 import {
@@ -170,26 +175,40 @@ export function renderBackground(
   ctx: CanvasRenderingContext2D,
   camera: Camera,
   frame = 0,
-  profile: FightGraphicsProfile = resolveFightGraphicsProfile()
+  profile: FightGraphicsProfile = resolveFightGraphicsProfile(),
+  parallaxScale = 1
 ): void {
-  renderFightBackdrop(ctx, camera, frame, profile);
+  const { backdrop } = profile;
+  if (getPaintedBackdropStatus(backdrop) === 'unavailable') {
+    renderFightBackdrop(ctx, camera, frame, profile);
+    return;
+  }
+  renderFightBackdrop(ctx, camera, frame, profile, {
+    draw: () => drawPaintedBackdrop(ctx, backdrop, camera.x, parallaxScale),
+  });
 }
 
 /**
  * Render ground/arena
  */
-const floorTileImageCache = new Map<string, HTMLImageElement>();
-
-function getFloorTileImage(url: string): HTMLImageElement | null {
-  if (typeof Image === 'undefined') return null;
-  let image = floorTileImageCache.get(url);
-  if (!image) {
-    image = new Image();
-    image.decoding = 'async';
-    image.src = url;
-    floorTileImageCache.set(url, image);
+function renderLaneLines(
+  ctx: CanvasRenderingContext2D,
+  profile: FightGraphicsProfile,
+  alpha: number
+): void {
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.strokeStyle = `${profile.floorHighlight}AA`;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([10, 10]);
+  for (let lane = 0; lane < 3; lane++) {
+    const y = getLaneGroundY(lane as 0 | 1 | 2);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(CANVAS_WIDTH, y);
+    ctx.stroke();
   }
-  return image.complete && image.naturalWidth > 0 ? image : null;
+  ctx.restore();
 }
 
 export function renderArena(
@@ -198,12 +217,17 @@ export function renderArena(
   profile: FightGraphicsProfile = resolveFightGraphicsProfile(),
   frame = 0
 ): void {
+  if (getPaintedBackdropStatus(profile.backdrop) !== 'unavailable') {
+    renderLaneLines(ctx, profile, 0.35);
+    return;
+  }
+
   // Ground
   ctx.fillStyle = profile.floorColor;
   ctx.fillRect(0, CANVAS_HEIGHT - 100, CANVAS_WIDTH, 100);
 
   if (profile.floorTileUrl) {
-    const tileImage = getFloorTileImage(profile.floorTileUrl);
+    const tileImage = getStageImage(profile.floorTileUrl);
     const pattern = tileImage ? ctx.createPattern(tileImage, 'repeat') : null;
     if (pattern) {
       ctx.save();
@@ -220,20 +244,7 @@ export function renderArena(
   ctx.fillStyle = floorGradient;
   ctx.fillRect(0, CANVAS_HEIGHT - 100, CANVAS_WIDTH, 100);
 
-  // Lane lines
-  ctx.strokeStyle = `${profile.floorHighlight}AA`;
-  ctx.lineWidth = 1;
-  ctx.setLineDash([10, 10]);
-
-  for (let lane = 0; lane < 3; lane++) {
-    const y = getLaneGroundY(lane as 0 | 1 | 2);
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(CANVAS_WIDTH, y);
-    ctx.stroke();
-  }
-
-  ctx.setLineDash([]);
+  renderLaneLines(ctx, profile, 1);
 
   const stageEvent = resolveFightStageEvent(frame, profile);
   ctx.save();
@@ -983,7 +994,13 @@ export function renderFightScene(
 
   // Background
   if (presentation.renderBackground !== false) {
-    renderBackground(ctx, camera, fightState.frameCount, graphicsProfile);
+    renderBackground(
+      ctx,
+      camera,
+      fightState.frameCount,
+      graphicsProfile,
+      presentation.parallaxScale
+    );
   }
 
   // Arena

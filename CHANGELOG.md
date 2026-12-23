@@ -10,6 +10,7 @@ All notable changes to Ethic Brawl are documented here.
 
 ### Added
 
+- Fights now take place in painted parallax scenes (far scenery, near scenery and a perspective floor that reaches every lane) in both the Canvas and Pixi renderers. See `docs/stage-backdrops.md`.
 - Promoted all five post-Babylon Story routes from authored previews into reward-gated playable campaigns with three philosopher duels each, route-specific combat rules, rewards, and durable unlock-chain progression.
 - Added stage-specific philosophical depth contracts covering pre-fight exchanges, combat commentary, post-fight verdicts, doctrine-aware conviction copy for all 13 release philosophers, recurring callbacks, and distinct arena-tile direction.
 - Added five themed enemy archetypes and five dilemma hazards: Scarcity Arbiter / triage gate, Nihilist Scrapper / trolley switchyard, Compliance Auditor / Prisoner's Dilemma checkpoint, Determinism Drone / deterministic conveyor, and Sovereign Executor / veil-of-ignorance floor.

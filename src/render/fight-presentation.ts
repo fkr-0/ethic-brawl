@@ -2,6 +2,7 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH } from '@/app/config';
 import type { FightState } from '@/game/fight/fight-controller';
 import type { StoryStageId } from '@/content/stages/story-stage-data';
 import { getStoryStageEncounterTileUrl } from '@/content/stages/story-stage-assets';
+import { resolveStageBackdrop, type StageBackdrop } from '@/content/stages/stage-backdrops';
 import type { Fighter } from '@/game/fight/fighter';
 import type { Camera } from './camera';
 
@@ -297,6 +298,8 @@ export interface FightPresentationOptions {
   renderHud?: boolean;
   screenFeedbackScale?: number;
   fighterFlashScale?: number;
+  /** 0 holds the painted backdrop still; 1 is full parallax. */
+  parallaxScale?: number;
 }
 
 function renderForegroundCrowd(
@@ -478,6 +481,7 @@ export interface FightGraphicsProfile {
   theme: FightArenaThemeId;
   encounterIndex: number;
   floorTileUrl?: string;
+  backdrop: StageBackdrop;
   skyTop: string;
   skyMiddle: string;
   skyBottom: string;
@@ -520,7 +524,9 @@ export interface CombatScreenFeedbackState {
   dominantSide: 1 | 2 | null;
 }
 
-const NEON_ARENA_PROFILE: FightGraphicsProfile = {
+type BaseGraphicsProfile = Omit<FightGraphicsProfile, 'backdrop'>;
+
+const NEON_ARENA_PROFILE: BaseGraphicsProfile = {
   id: 'neon_arena',
   backend: 'canvas2d',
   theme: 'neon_arena',
@@ -551,7 +557,7 @@ const NEON_ARENA_PROFILE: FightGraphicsProfile = {
   seed: 1337,
 };
 
-const BABYLON_PROFILES: readonly FightGraphicsProfile[] = [
+const BABYLON_PROFILES: readonly BaseGraphicsProfile[] = [
   {
     id: 'babylon_market',
     backend: 'canvas2d',
@@ -683,7 +689,11 @@ export function resolveFightGraphicsProfile(
   const floorTileUrl = options.stageId
     ? getStoryStageEncounterTileUrl(options.stageId, encounterIndex)
     : null;
-  return floorTileUrl ? { ...baseProfile, floorTileUrl } : baseProfile;
+  return {
+    ...baseProfile,
+    backdrop: resolveStageBackdrop(options.stageId, encounterIndex),
+    ...(floorTileUrl ? { floorTileUrl } : {}),
+  };
 }
 
 export function calculateWrappedParallaxX(
@@ -737,7 +747,8 @@ export function renderFightBackdrop(
   ctx: CanvasRenderingContext2D,
   camera: Camera,
   frame: number,
-  profile: FightGraphicsProfile
+  profile: FightGraphicsProfile,
+  painting?: { draw(): void }
 ): void {
   const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
   sky.addColorStop(0, profile.skyTop);
@@ -746,16 +757,50 @@ export function renderFightBackdrop(
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  const repeatWidth = 1280;
-  const random = createSeededRandom(profile.seed);
+  // The painting already has its own skyline, so only motion and light go on top.
+  painting?.draw();
+  if (!painting) renderFarBuildings(ctx, camera, profile);
 
+  const stageEvent = resolveFightStageEvent(frame, profile);
+  renderStageEventBackdrop(ctx, camera, frame, profile, stageEvent);
+  renderAtmosphere(ctx, camera, frame, profile);
+  if (!painting) renderMidScenery(ctx, camera, frame, profile);
+
+  ctx.save();
+  ctx.fillStyle = profile.dust;
+  for (let index = 0; index < 34; index += 1) {
+    const phase = frame * (0.12 + (index % 5) * 0.02) + index * 47;
+    const x = positiveModulo(index * 83 + phase, CANVAS_WIDTH + 80) - 40;
+    const y = 82 + positiveModulo(index * 61 + phase * 0.22, CANVAS_HEIGHT - 150);
+    ctx.globalAlpha = 0.035 + (index % 4) * 0.012;
+    ctx.fillRect(x, y, 2 + (index % 3), 2 + (index % 2));
+  }
+  ctx.restore();
+
+  ctx.fillStyle = profile.haze;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+}
+
+const BACKDROP_REPEAT_WIDTH = 1280;
+
+function renderFarBuildings(
+  ctx: CanvasRenderingContext2D,
+  camera: Camera,
+  profile: FightGraphicsProfile
+): void {
+  const random = createSeededRandom(profile.seed);
   ctx.save();
   ctx.globalAlpha = 0.72;
   for (let index = 0; index < 18; index += 1) {
     const width = 54 + Math.floor(random() * 62);
     const height = 86 + Math.floor(random() * 122);
     const worldX = index * 92 + random() * 45;
-    const x = calculateWrappedParallaxX(worldX, camera.x, profile.farParallaxSpeed, repeatWidth);
+    const x = calculateWrappedParallaxX(
+      worldX,
+      camera.x,
+      profile.farParallaxSpeed,
+      BACKDROP_REPEAT_WIDTH
+    );
     const y = CANVAS_HEIGHT - 102 - height;
     ctx.fillStyle = profile.farColor;
     ctx.fillRect(x, y, width, height);
@@ -763,10 +808,14 @@ export function renderFightBackdrop(
     ctx.fillRect(x + 12, y + 16, 5, Math.max(8, height - 32));
   }
   ctx.restore();
+}
 
-  const stageEvent = resolveFightStageEvent(frame, profile);
-  renderStageEventBackdrop(ctx, camera, frame, profile, stageEvent);
-
+function renderAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  camera: Camera,
+  frame: number,
+  profile: FightGraphicsProfile
+): void {
   ctx.save();
   switch (profile.atmosphereMotif) {
     case 'market_streamers':
@@ -826,13 +875,28 @@ export function renderFightBackdrop(
       break;
   }
   ctx.restore();
+}
 
+function renderMidScenery(
+  ctx: CanvasRenderingContext2D,
+  camera: Camera,
+  frame: number,
+  profile: FightGraphicsProfile
+): void {
+  const random = createSeededRandom(profile.seed);
+  // Skip the values the far row uses so both rows keep their established shapes.
+  for (let skipped = 0; skipped < 18 * 3; skipped += 1) random();
   ctx.save();
   for (let index = 0; index < 12; index += 1) {
     const width = 82 + Math.floor(random() * 70);
     const height = 124 + Math.floor(random() * 150);
     const worldX = index * 128 + random() * 55;
-    const x = calculateWrappedParallaxX(worldX, camera.x, profile.midParallaxSpeed, repeatWidth);
+    const x = calculateWrappedParallaxX(
+      worldX,
+      camera.x,
+      profile.midParallaxSpeed,
+      BACKDROP_REPEAT_WIDTH
+    );
     const y = CANVAS_HEIGHT - 96 - height;
     ctx.fillStyle = profile.midColor;
     ctx.fillRect(x, y, width, height);
@@ -862,7 +926,12 @@ export function renderFightBackdrop(
   for (let index = 0; index < profile.signWords.length; index += 1) {
     const word = profile.signWords[index] ?? '';
     const worldX = 120 + index * 310;
-    const x = calculateWrappedParallaxX(worldX, camera.x, profile.signParallaxSpeed, repeatWidth);
+    const x = calculateWrappedParallaxX(
+      worldX,
+      camera.x,
+      profile.signParallaxSpeed,
+      BACKDROP_REPEAT_WIDTH
+    );
     const y = 128 + (index % 3) * 48;
     ctx.globalAlpha = 0.48 + Math.sin(frame * 0.04 + index) * 0.12;
     ctx.fillStyle = index % 2 === 0 ? profile.accent : profile.secondaryAccent;
@@ -881,20 +950,6 @@ export function renderFightBackdrop(
     ctx.stroke();
   }
   ctx.restore();
-
-  ctx.save();
-  ctx.fillStyle = profile.dust;
-  for (let index = 0; index < 34; index += 1) {
-    const phase = frame * (0.12 + (index % 5) * 0.02) + index * 47;
-    const x = positiveModulo(index * 83 + phase, CANVAS_WIDTH + 80) - 40;
-    const y = 82 + positiveModulo(index * 61 + phase * 0.22, CANVAS_HEIGHT - 150);
-    ctx.globalAlpha = 0.035 + (index % 4) * 0.012;
-    ctx.fillRect(x, y, 2 + (index % 3), 2 + (index % 2));
-  }
-  ctx.restore();
-
-  ctx.fillStyle = profile.haze;
-  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 }
 
 export function renderAttackTelegraph(

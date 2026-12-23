@@ -36,9 +36,10 @@ export function resolveFightPresentationPolicy(settings: SettingsState): FightPr
 
 export function presentationPolicyToRenderOptions(
   policy: FightPresentationPolicy
-): Pick<FightPresentationOptions, 'screenFeedbackScale' | 'fighterFlashScale'> {
+): Pick<FightPresentationOptions, 'screenFeedbackScale' | 'fighterFlashScale' | 'parallaxScale'> {
   return {
     screenFeedbackScale: policy.screenFeedbackScale,
     fighterFlashScale: policy.fighterFlashScale,
+    parallaxScale: policy.cameraEffectScale,
   };
 }

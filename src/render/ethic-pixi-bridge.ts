@@ -79,6 +79,7 @@ export async function createEthicPixiBridge(
     width: options.width,
     height: options.height,
     floorTextures,
+    loadTexture: (url) => Assets.load<Texture>(url),
   });
   const hardwareBudget = createEthicHardwareBudgetMonitor(getBrowserHardwareProfile());
   const performanceSampler = createBrowserPerformanceSampler({ refreshEverySamples: 120 });
@@ -144,7 +145,8 @@ export async function createEthicPixiBridge(
             state,
             options.fightRuntime.getCamera(),
             resolveFightGraphicsProfile(presentation),
-            presentation.screenFeedbackScale ?? 1
+            presentation.screenFeedbackScale ?? 1,
+            presentation.parallaxScale ?? 1
           );
           const combat = nativeCombat.sync(state);
           const model = nativeHud.update(state, timeMs);
@@ -153,6 +155,7 @@ export async function createEthicPixiBridge(
           canvas.dataset.nativeScenery = 'true';
           canvas.dataset.nativeScreenFeedback = 'true';
           canvas.dataset.sceneryProfile = scenery.profileId;
+          canvas.dataset.sceneryBackdrop = scenery.backdrop;
           canvas.dataset.actorCount = String(combat.actors);
           canvas.dataset.projectileCount = String(combat.projectiles.active);
           canvas.dataset.nativeHud = 'true';

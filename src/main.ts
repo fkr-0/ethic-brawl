@@ -318,7 +318,10 @@ async function main() {
     () => {
       const currentScene = sceneManager.getCurrentScene();
       const profileOptions = {
-        theme: appState.gameMode === 'stage' ? ('babylon' as const) : ('neon_arena' as const),
+        theme:
+          appState.gameMode === 'stage'
+            ? (appState.campaignView?.arenaTheme ?? ('neon_arena' as const))
+            : ('neon_arena' as const),
         stageId: appState.campaignView?.routeId,
         encounterIndex: appState.stageEncounterIndex,
         ...fightRuntime.getPresentationOptions(),
