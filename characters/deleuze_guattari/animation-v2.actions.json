@@ -419,133 +419,7 @@
     },
     {
       "kind": "advanced_guard",
-      "source": "selected/guard_parry_break_4x4.png",
-      "source_grid": [
-        4,
-        4
-      ],
-      "source_frames": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15
-      ],
-      "frame_offsets": [
-        [
-          1,
-          10
-        ],
-        [
-          -4,
-          10
-        ],
-        [
-          -14,
-          11
-        ],
-        [
-          5,
-          10
-        ],
-        [
-          9,
-          16
-        ],
-        [
-          -4,
-          16
-        ],
-        [
-          0,
-          16
-        ],
-        [
-          10,
-          16
-        ],
-        [
-          5,
-          7
-        ],
-        [
-          6,
-          7
-        ],
-        [
-          9,
-          7
-        ],
-        [
-          12,
-          7
-        ],
-        [
-          1,
-          33
-        ],
-        [
-          1,
-          33
-        ],
-        [
-          1,
-          33
-        ],
-        [
-          1,
-          33
-        ]
-      ],
-      "frame_scales": [
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0
-      ],
-      "background_mode": "background-aware",
-      "background_threshold": 55,
-      "source_row_edges": [
-        0,
-        314,
-        628,
-        914,
-        1254
-      ],
-      "source_column_edges": [
-        0,
-        308,
-        627,
-        966,
-        1254
-      ]
-    },
-    {
-      "kind": "damage_recovery",
-      "source": "selected/reactions_knockdown_4x4.png",
+      "source": "v3/guard_parry_break_4x4.png",
       "source_grid": [
         4,
         4
@@ -571,67 +445,67 @@
       "frame_offsets": [
         [
           0,
-          11
+          0
         ],
         [
           0,
-          11
+          0
         ],
         [
           0,
-          11
+          0
         ],
         [
           0,
-          11
+          0
         ],
         [
-          26,
-          1
+          0,
+          0
         ],
         [
-          26,
-          1
+          0,
+          0
         ],
         [
-          26,
-          1
+          0,
+          0
         ],
         [
-          26,
-          1
+          0,
+          0
         ],
         [
-          9,
-          39
+          0,
+          0
         ],
         [
-          9,
-          39
+          0,
+          0
         ],
         [
-          9,
-          39
+          0,
+          0
         ],
         [
-          9,
-          39
+          0,
+          0
         ],
         [
-          1,
-          41
+          0,
+          0
         ],
         [
-          29,
-          33
+          0,
+          0
         ],
         [
-          12,
-          34
+          0,
+          0
         ],
         [
-          13,
-          43
+          0,
+          0
         ]
       ],
       "frame_scales": [
@@ -652,119 +526,7 @@
         1.0,
         1.0
       ],
-      "background_mode": "background-aware",
-      "background_threshold": 55
-    },
-    {
-      "kind": "specials",
-      "source": "selected/specials_4x4.png",
-      "source_grid": [
-        4,
-        4
-      ],
-      "source_frames": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15
-      ],
-      "frame_offsets": [
-        [
-          -4,
-          52
-        ],
-        [
-          -4,
-          52
-        ],
-        [
-          -4,
-          52
-        ],
-        [
-          -4,
-          52
-        ],
-        [
-          0,
-          43
-        ],
-        [
-          0,
-          43
-        ],
-        [
-          0,
-          43
-        ],
-        [
-          0,
-          43
-        ],
-        [
-          -11,
-          62
-        ],
-        [
-          -11,
-          62
-        ],
-        [
-          -11,
-          62
-        ],
-        [
-          -11,
-          62
-        ],
-        [
-          0,
-          3
-        ],
-        [
-          0,
-          3
-        ],
-        [
-          0,
-          3
-        ],
-        [
-          0,
-          3
-        ]
-      ],
-      "frame_scales": [
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0
-      ],
-      "background_mode": "background-aware",
+      "background_mode": "alpha",
       "background_threshold": 55,
       "source_layout": "figures",
       "source_figure_rows": [
@@ -772,6 +534,268 @@
         4,
         4,
         4
+      ],
+      "clear_enclosed_key": false,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        371,
+        371
+      ]
+    },
+    {
+      "kind": "damage_recovery",
+      "source": "v3/reactions_knockdown_4x4.png",
+      "source_grid": [
+        4,
+        4
+      ],
+      "source_frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "frame_offsets": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "frame_scales": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "background_mode": "alpha",
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": false,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        373,
+        373
+      ]
+    },
+    {
+      "kind": "specials",
+      "source": "v3/specials_4x4.png",
+      "source_grid": [
+        4,
+        4
+      ],
+      "source_frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "frame_offsets": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "frame_scales": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "background_mode": "alpha",
+      "background_threshold": 55,
+      "source_layout": "figures",
+      "source_figure_rows": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "clear_enclosed_key": false,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        382,
+        382
       ]
     },
     {

@@ -507,7 +507,7 @@
       ]
     },
     {
-      "source": "selected/jump_land_recovery_4x4.png",
+      "source": "v3/jump_land_recovery_4x4.png",
       "output_suffix": "jump_land_recovery_4x4.png",
       "source_grid": [
         4,
@@ -533,68 +533,68 @@
       ],
       "frame_offsets": [
         [
-          -19,
-          1
+          0,
+          0
         ],
         [
-          -33,
-          1
+          0,
+          0
         ],
         [
-          -26,
-          1
+          0,
+          0
         ],
         [
-          -28,
-          1
+          0,
+          0
         ],
         [
-          -12,
-          1
+          0,
+          0
         ],
         [
-          -13,
-          1
+          0,
+          0
         ],
         [
-          -16,
-          1
+          0,
+          10
         ],
         [
-          -25,
-          1
+          0,
+          0
         ],
         [
-          -23,
-          2
+          0,
+          9
         ],
         [
-          -22,
-          1
+          0,
+          0
         ],
         [
-          -18,
-          1
+          0,
+          0
         ],
         [
-          -17,
-          1
+          0,
+          0
         ],
         [
-          -18,
-          3
+          0,
+          0
         ],
         [
-          -13,
-          4
+          0,
+          0
         ],
         [
-          -16,
-          2
+          0,
+          0
         ],
         [
-          -21,
-          3
+          0,
+          0
         ]
       ],
       "frame_scales": [
@@ -615,7 +615,7 @@
         1.0,
         1.0
       ],
-      "background_mode": "background-aware",
+      "background_mode": "alpha",
       "background_threshold": 55,
       "clips": {
         "jump_takeoff_v2": {
@@ -665,10 +665,18 @@
         4,
         4,
         4
+      ],
+      "clear_enclosed_key": false,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        389,
+        389
       ]
     },
     {
-      "source": "selected/lane_guard_crouch_4x4.png",
+      "source": "v3/lane_guard_crouch_4x4.png",
       "output_suffix": "lane_guard_crouch_4x4.png",
       "source_grid": [
         4,
@@ -694,68 +702,68 @@
       ],
       "frame_offsets": [
         [
-          -7,
-          3
+          0,
+          0
         ],
         [
-          -10,
-          2
+          0,
+          0
         ],
         [
-          -3,
-          2
+          0,
+          0
         ],
         [
-          -7,
-          3
+          0,
+          0
         ],
         [
-          -11,
-          1
+          0,
+          0
         ],
         [
-          -9,
-          2
+          0,
+          0
         ],
         [
-          -6,
-          2
+          0,
+          0
         ],
         [
-          -8,
-          2
+          0,
+          0
         ],
         [
-          -15,
-          2
+          0,
+          0
         ],
         [
-          -16,
-          2
+          0,
+          0
         ],
         [
-          -13,
-          2
+          0,
+          0
         ],
         [
-          -15,
-          2
+          0,
+          0
         ],
         [
-          -12,
-          3
+          0,
+          0
         ],
         [
-          -14,
-          2
+          0,
+          0
         ],
         [
-          -13,
-          2
+          0,
+          0
         ],
         [
-          -13,
-          3
+          0,
+          0
         ]
       ],
       "frame_scales": [
@@ -776,7 +784,7 @@
         1.0,
         1.0
       ],
-      "background_mode": "background-aware",
+      "background_mode": "alpha",
       "background_threshold": 55,
       "clips": {
         "lane_away_v2": {
@@ -826,6 +834,14 @@
         4,
         4,
         4
+      ],
+      "clear_enclosed_key": false,
+      "review_notes": [
+        "v3 re-render accepted by accept-render.py; needs gameplay-scale motion review."
+      ],
+      "nominal_source_cell": [
+        379,
+        379
       ]
     }
   ]
